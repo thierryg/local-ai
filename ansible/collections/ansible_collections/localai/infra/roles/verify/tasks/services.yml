@@ -1,0 +1,156 @@
+---
+- name: Record service checks as skipped where services cannot run
+  ansible.builtin.set_fact:
+    localai_verify_checks: >-
+      {{ localai_verify_checks + [{'name': 'services', 'status': 'skip',
+          'detail': 'runtimes, API, monitoring and log shipping not probed: systemd is not PID 1 or the root is relocated ('
+                    ~ localai_root ~ '); see docs/deployment/ansible.md#what-containers-cannot-prove'}] }}
+  when: not localai_verify_expect_services | bool
+
+- name: Probe running services
+  when: localai_verify_expect_services | bool
+  block:
+    - name: Select the enabled runtimes
+      vars:
+        localai_verify_rt: "{{ localai_effective_config.runtimes | default({}) }}"
+        localai_verify_health_paths: {llama_cpp: /health, vllm: /health, ollama: /api/version}
+      ansible.builtin.set_fact:
+        localai_verify_runtimes: >-
+          {{ ['llama_cpp', 'vllm', 'ollama'] | select('in', localai_verify_rt)
+             | map('extract', localai_verify_rt) | zip(['llama_cpp', 'vllm', 'ollama'] | select('in', localai_verify_rt))
+             | selectattr('0.enabled') | map('localai.infra.runtime_endpoint', localai_verify_health_paths) | list }}
+
+    - name: Probe runtime health endpoints
+      ansible.builtin.uri:
+        url: "{{ item.base }}{{ item.health }}"
+        timeout: "{{ localai_verify_http_timeout }}"
+        status_code: [200]
+      loop: "{{ localai_verify_runtimes }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: localai_verify_runtime_health
+      failed_when: false
+
+    - name: Read the API token
+      ansible.builtin.slurp:
+        src: "{{ localai_api_token_file }}"
+      register: localai_verify_token
+      failed_when: false
+      no_log: true
+      become: true
+
+    - name: List served models with the token
+      ansible.builtin.uri:
+        url: "{{ item.base }}/v1/models"
+        headers:
+          Authorization: "Bearer {{ localai_verify_token.content | default('') | b64decode | trim }}"
+        timeout: "{{ localai_verify_http_timeout }}"
+        status_code: [200]
+        return_content: false
+      loop: "{{ localai_verify_runtimes }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: localai_verify_models_api
+      failed_when: false
+      no_log: true
+
+    - name: List served models without a token (must be refused)
+      ansible.builtin.uri:
+        url: "{{ item.base }}/v1/models"
+        timeout: "{{ localai_verify_http_timeout }}"
+        status_code: [401, 403]
+      loop: "{{ localai_verify_runtimes }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: localai_verify_models_noauth
+      failed_when: false
+      when: localai_effective_config.security.require_token | default(true)
+
+    - name: Record runtime and API checks
+      ansible.builtin.set_fact:
+        localai_verify_checks: >-
+          {{ localai_verify_checks
+             + (localai_verify_runtime_health.results | map('localai.infra.http_check', 'runtime.health') | list)
+             + (localai_verify_models_api.results | map('localai.infra.http_check', 'api.v1-models-with-token') | list)
+             + (localai_verify_models_noauth.results | default([]) | map('localai.infra.http_check', 'api.v1-models-without-token-refused') | list) }}
+
+    - name: Probe the monitoring stack
+      when:
+        - localai_effective_config.monitoring.enabled | default(true)
+        - localai_effective_config.monitoring.stack | default('prometheus-grafana') == 'prometheus-grafana'
+      block:
+        - name: Probe readiness endpoints
+          ansible.builtin.uri:
+            url: "http://127.0.0.1:{{ item.port }}{{ item.path }}"
+            timeout: "{{ localai_verify_http_timeout }}"
+            status_code: [200]
+          loop:
+            - {name: prometheus, port: "{{ localai_verify_stack_ports.prometheus }}", path: /-/ready}
+            - {name: alertmanager, port: "{{ localai_verify_stack_ports.alertmanager }}", path: /-/ready}
+            - {name: loki, port: "{{ localai_verify_stack_ports.loki }}", path: /ready}
+            - {name: alloy, port: "{{ localai_verify_stack_ports.alloy }}", path: /-/ready}
+            - {name: grafana, port: "{{ localai_verify_stack_ports.grafana }}", path: /api/health}
+          loop_control:
+            label: "{{ item.name }}"
+          register: localai_verify_stack
+          failed_when: false
+
+        - name: Read Prometheus targets
+          ansible.builtin.uri:
+            url: "http://127.0.0.1:{{ localai_verify_stack_ports.prometheus }}/api/v1/targets?state=active"
+            timeout: "{{ localai_verify_http_timeout }}"
+            return_content: true
+          register: localai_verify_targets
+          failed_when: false
+
+        - name: Query Loki for recent local-ai logs
+          ansible.builtin.uri:
+            url: >-
+              http://127.0.0.1:{{ localai_verify_stack_ports.loki }}/loki/api/v1/query_range?query={{
+              localai_verify_loki_query | urlencode }}&limit=5&since={{ localai_verify_loki_window_hours }}h
+            timeout: "{{ localai_verify_http_timeout }}"
+            return_content: true
+          register: localai_verify_loki
+          failed_when: false
+
+        - name: Record monitoring checks
+          vars:
+            localai_verify_active: "{{ (localai_verify_targets.json | default({})).data.activeTargets | default([]) }}"
+            localai_verify_down: "{{ localai_verify_active | rejectattr('health', 'equalto', 'up') | list }}"
+            localai_verify_streams: "{{ ((localai_verify_loki.json | default({})).data | default({})).result | default([]) }}"
+          ansible.builtin.set_fact:
+            localai_verify_checks: >-
+              {{ localai_verify_checks
+                 + (localai_verify_stack.results | map('localai.infra.http_check', 'monitoring.ready') | list)
+                 + [{'name': 'monitoring.prometheus-targets',
+                     'status': ('fail' if localai_verify_targets.status | default(-1) != 200 or localai_verify_active | length == 0
+                                else 'fail' if localai_verify_down | length > 0 else 'pass'),
+                     'detail': ('Prometheus API unreachable' if localai_verify_targets.status | default(-1) != 200
+                                else (localai_verify_active | length) ~ ' active target(s), down: '
+                                     ~ (localai_verify_down | map(attribute='scrapeUrl') | join(', ') or 'none'))},
+                    {'name': 'logs.shipping-loki',
+                     'status': ('fail' if localai_verify_loki.status | default(-1) != 200
+                                else 'pass' if localai_verify_streams | length > 0 else 'warn'),
+                     'detail': ('Loki query failed (HTTP ' ~ localai_verify_loki.status | default(-1) ~ ')' if localai_verify_loki.status | default(-1) != 200
+                                else (localai_verify_streams | length) ~ ' stream(s) for ' ~ localai_verify_loki_query
+                                     ~ ' in the last ' ~ localai_verify_loki_window_hours ~ 'h')}] }}
+
+    - name: Re-hash installed models against models.lock
+      ansible.builtin.command:
+        argv: ["{{ localai_cli }}", --json, --no-color, models, verify]
+        stdin: ""
+      environment: "{{ localai_cli_environment }}"
+      register: localai_verify_models_hash
+      changed_when: false
+      check_mode: false
+      failed_when: false
+      when: localai_verify_models_integrity
+      become: true
+
+    - name: Record model integrity
+      ansible.builtin.set_fact:
+        localai_verify_checks: >-
+          {{ localai_verify_checks + [{'name': 'models.integrity',
+              'status': {0: 'pass', 10: 'fail'}[localai_verify_models_hash.rc] | default('warn'),
+              'detail': 'local-ai models verify exit ' ~ localai_verify_models_hash.rc}] }}
+      when: localai_verify_models_integrity

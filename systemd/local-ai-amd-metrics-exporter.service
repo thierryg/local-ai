@@ -1,0 +1,23 @@
+# Managed by local-ai-infra (`local-ai monitoring install`). Rendered from systemd/ in the
+# source tree; @...@ placeholders are substituted at install time.
+# AMD Device Metrics Exporter @VERSION@ in the official container, pinned by digest;
+# published on 127.0.0.1:5000 only. Flags follow upstream docs/installation/docker.md
+# (--privileged, /dev/dri, /dev/kfd, /sys read-only).
+
+[Unit]
+Description=local-ai AMD Device Metrics Exporter (container)
+Documentation=https://github.com/ROCm/device-metrics-exporter
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStartPre=-@ENGINE@ rm -f local-ai-amd-metrics-exporter
+ExecStart=@ENGINE@ run --rm --name local-ai-amd-metrics-exporter --privileged --device=/dev/dri --device=/dev/kfd -v /sys:/sys:ro -p 127.0.0.1:5000:5000 @IMAGE@
+ExecStop=@ENGINE@ stop -t 10 local-ai-amd-metrics-exporter
+Restart=on-failure
+RestartSec=15s
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

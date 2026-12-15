@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}{{ name }} configuration{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ name }} · configuration</h1>
+<p class="muted">Only safe settings are editable here. Ports, binaries and extra arguments are changed with the installer (<code>local-ai install</code>). Changes are validated, previewed as a diff, backed up and journaled in <code>{{ path }}</code>.</p></div>
+{{ m.unavailable(error) }}
+<form method="post" action="/admin/runtimes/{{ name }}/config" class="card form">
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  {% for f in fields %}
+    <div class="field">
+    {% if f.kind == "bool" %}
+      <input type="hidden" name="{{ f.key }}" value="false">
+      <label><input type="checkbox" name="{{ f.key }}" value="true"{% if values.get(f.key) %} checked{% endif %}> {{ f.label }}</label>
+    {% elif f.kind == "choice" %}
+      <label for="f-{{ f.key }}">{{ f.label }}</label>
+      <select id="f-{{ f.key }}" name="{{ f.key }}">{% for c in f.choices %}<option{% if values.get(f.key) == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+    {% else %}
+      <label for="f-{{ f.key }}">{{ f.label }}</label>
+      <input id="f-{{ f.key }}" name="{{ f.key }}" value="{{ values.get(f.key, '') }}" {% if f.kind in ('int', 'float') %}inputmode="decimal"{% endif %} maxlength="64" required>
+    {% endif %}
+    </div>
+  {% endfor %}
+  <div class="actions"><button class="btn primary" type="submit">Preview change</button> <a class="btn" href="/admin/runtimes">Cancel</a></div>
+</form>
+{% endblock %}

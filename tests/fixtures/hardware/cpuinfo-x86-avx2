@@ -1,0 +1,16 @@
+processor	: 0
+vendor_id	: GenuineIntel
+cpu family	: 6
+model		: 186
+model name	: 13th Gen Intel(R) Core(TM) i7-1360P
+cpu MHz		: 1600.000
+flags		: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge lm sse sse2 ssse3 fma cx16 sse4_1 sse4_2 popcnt aes xsave avx f16c avx2 avx_vnni
+
+processor	: 1
+vendor_id	: GenuineIntel
+cpu family	: 6
+model		: 186
+model name	: 13th Gen Intel(R) Core(TM) i7-1360P
+cpu MHz		: 1600.000
+flags		: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge lm sse sse2 ssse3 fma cx16 sse4_1 sse4_2 popcnt aes xsave avx f16c avx2 avx_vnni
+

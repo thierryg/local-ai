@@ -1,0 +1,4 @@
+NAME="NixOS"
+ID=nixos
+VERSION_ID="26.11"
+PRETTY_NAME="NixOS 26.11 (Zokor)"

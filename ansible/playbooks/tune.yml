@@ -1,0 +1,12 @@
+---
+# Apply (default) or revert host and runtime optimizations, then report drift.
+#   ansible-playbook playbooks/tune.yml -e localai_tuning_profile=safe
+#   ansible-playbook playbooks/tune.yml -e localai_tuning_action=revert
+- name: Tune the inference servers
+  hosts: localai_servers
+  serial: "{{ localai_deploy_serial | default(1) }}"
+  gather_facts: true
+  tasks:
+    - name: Run local-ai tune
+      ansible.builtin.import_role:
+        name: localai.infra.tuning

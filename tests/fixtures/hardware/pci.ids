@@ -1,0 +1,20 @@
+# Trimmed excerpt of https://pci-ids.ucw.cz/v2.2/pci.ids (version 2026.12.14) for tests.
+10de  NVIDIA Corporation
+	1b06  GP102 [GeForce GTX 1080 Ti]
+	2331  GH100 [H100 PCIe]
+	2684  AD102 [GeForce RTX 4090]
+1002  Advanced Micro Devices, Inc. [AMD/ATI]
+	744c  Navi 31 [Radeon RX 7900 XT/7900 XTX/7900 GRE/7900M]
+	74a1  Aqua Vanjaram [Instinct MI300X]
+1ac1  Global Unichip Corp.
+	089a  Coral Edge TPU
+15b3  Mellanox Technologies
+	a2d6  MT42822 BlueField-2 integrated ConnectX-6 Dx network controller
+1de0  Groq
+	0000  TSP [GroqChip]
+8086  Intel Corporation
+	56a0  DG2 [Arc A770]
+	7d1d  Core Ultra Processors (Series 200H/200V/PS) NPU
+	a7a0  Raptor Lake-P [Iris Xe Graphics]
+C 03  Display controller
+	00  VGA compatible controller

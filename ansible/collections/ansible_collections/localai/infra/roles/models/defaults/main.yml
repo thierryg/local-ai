@@ -1,0 +1,14 @@
+---
+# Day-2 model management through `local-ai models` (download pinned to a commit SHA,
+# hashed, recorded in models.lock). The served set is models.selected in config.yaml
+# (localai_models, role config); playbooks/models.yml re-runs the server role afterwards so
+# the runtimes are reconfigured with the new set.
+
+# Install every model of localai_models that is not installed yet.
+localai_models_install_missing: true
+# Catalog ids to remove from the store (all revisions). Remove them from localai_models too.
+localai_models_absent: []
+# Revisions to activate: [{id: ..., revision: <installed commit SHA or prefix>}]
+localai_models_switch: []
+# Seconds to wait for one download.
+localai_models_timeout: 14400

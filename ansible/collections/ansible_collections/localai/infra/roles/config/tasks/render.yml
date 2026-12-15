@@ -1,0 +1,9 @@
+---
+# Entry point `render`: write the config.yaml this role would install to a local path,
+# without touching any host (CI contract tests, change review). Validate it with
+# files/../tool/files/localai_config_check.py and the tool's interpreter.
+- name: Render config.yaml for review
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: "{{ localai_config_render_dest }}"
+    mode: "0600"

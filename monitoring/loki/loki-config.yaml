@@ -1,0 +1,58 @@
+# local-ai-infra Loki configuration: single binary, filesystem storage, loopback only.
+# Loki 3.7.11 (latest stable on 2026-12-15; 4.0 is still a release candidate).
+# auth_enabled: false is safe ONLY because every listener is bound to 127.0.0.1;
+# never expose this port without an authenticating reverse proxy.
+
+auth_enabled: false
+
+server:
+  http_listen_address: 127.0.0.1
+  http_listen_port: 3100
+  grpc_listen_address: 127.0.0.1
+  grpc_listen_port: 9096
+  log_level: info
+
+memberlist:
+  bind_addr: ["127.0.0.1"]
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /var/lib/local-ai/loki
+  replication_factor: 1
+  storage:
+    filesystem:
+      chunks_directory: /var/lib/local-ai/loki/chunks
+      rules_directory: /var/lib/local-ai/loki/rules
+  ring:
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+    - from: "2026-01-01"
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+limits_config:
+  retention_period: 744h          # rendered from settings.monitoring.loki_retention
+  reject_old_samples: true
+  reject_old_samples_max_age: 168h
+  ingestion_rate_mb: 8
+  ingestion_burst_size_mb: 16
+
+compactor:
+  working_directory: /var/lib/local-ai/loki/compactor
+  compaction_interval: 10m
+  retention_enabled: true
+  retention_delete_delay: 2h
+  delete_request_store: filesystem
+
+ruler:
+  alertmanager_url: http://127.0.0.1:9093
+
+analytics:
+  reporting_enabled: false

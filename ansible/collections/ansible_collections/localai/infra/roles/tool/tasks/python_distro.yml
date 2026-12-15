@@ -1,0 +1,28 @@
+---
+- name: Install the distribution Python and venv support
+  ansible.builtin.package:
+    name: "{{ localai_tool_platform_packages }}"
+    state: present
+  become: true
+
+- name: Use the distribution interpreter
+  ansible.builtin.set_fact:
+    localai_tool_base_python: "{{ localai_tool_platform_python }}"
+
+- name: Read the interpreter version
+  ansible.builtin.command:
+    argv: ["{{ localai_tool_base_python }}", -c, "import sys; print('%d.%d' % sys.version_info[:2])"]
+  register: localai_tool_python_version
+  changed_when: false
+  check_mode: false
+  failed_when: localai_tool_python_version.rc != 0 and not ansible_check_mode
+
+- name: Check the interpreter is recent enough for local-ai-infra
+  ansible.builtin.assert:
+    that:
+      - localai_tool_python_version.stdout is version(localai_python_min_version, '>=')
+    fail_msg: >-
+      {{ localai_tool_base_python }} is Python {{ localai_tool_python_version.stdout }};
+      local-ai-infra needs >= {{ localai_python_min_version }}. Set localai_python_provider: uv.
+    quiet: true
+  when: localai_tool_python_version.rc == 0

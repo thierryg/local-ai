@@ -1,0 +1,26 @@
+---
+argument_specs:
+  main:
+    short_description: Install, remove and switch models with local-ai models
+    options:
+      localai_models_install_missing:
+        type: bool
+        default: true
+        description: Download models of localai_models that are not installed.
+      localai_models_absent:
+        type: list
+        elements: str
+        default: []
+        description: Catalog ids to remove (all revisions).
+      localai_models_switch:
+        type: list
+        elements: dict
+        default: []
+        description: Revisions to activate (imperative; pass with -e, not in group_vars).
+        options:
+          id: {type: str, required: true, description: "Catalog id."}
+          revision: {type: str, required: true, description: "Installed commit SHA or prefix."}
+      localai_models_timeout:
+        type: int
+        default: 14400
+        description: Seconds allowed per download.

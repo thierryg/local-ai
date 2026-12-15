@@ -1,0 +1,21 @@
+# Preflight report: {{ inventory_hostname }}
+
+Verdict: **{{ localai_preflight_summary.verdict }}**
+({{ localai_preflight_summary.counts.pass }} pass, {{ localai_preflight_summary.counts.warn }} warn,
+{{ localai_preflight_summary.counts.fail }} fail, {{ localai_preflight_summary.counts.skip }} skip)
+
+| Check | Status | Detail |
+|---|---|---|
+{% for c in localai_preflight_checks %}
+| {{ c.name }} | {{ c.status }} | {{ c.detail | replace('|', '/') }} |
+{% endfor %}
+{% if localai_preflight_readiness is defined and localai_preflight_readiness.checks is defined %}
+
+## local-ai system check ({{ localai_preflight_readiness.verdict | default('?') }})
+
+| Id | Status | Detail | Remediation |
+|---|---|---|---|
+{% for c in localai_preflight_readiness.checks %}
+| {{ c.id }} | {{ c.status }} | {{ (c.detail | default('', true) | string) | replace('|', '/') }} | {{ (c.remediation | default('', true) | string) | replace('|', '/') }} |
+{% endfor %}
+{% endif %}

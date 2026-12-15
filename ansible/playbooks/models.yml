@@ -1,0 +1,21 @@
+---
+# Add, remove or switch models. Edit localai_models (served set) and localai_models_absent,
+# then run this playbook: config.yaml is updated, missing models are downloaded (pinned,
+# hashed), removed ones deleted, and `local-ai install` reconfigures the runtimes.
+#   ansible-playbook playbooks/models.yml -e '{"localai_models_switch": [{"id": "x", "revision": "abc123"}]}'
+- name: Manage models
+  hosts: localai_servers
+  serial: "{{ localai_deploy_serial | default('100%') }}"
+  gather_facts: true
+  tasks:
+    - name: Update config.yaml (models.selected)
+      ansible.builtin.import_role:
+        name: localai.infra.config
+
+    - name: Download, remove and switch models
+      ansible.builtin.import_role:
+        name: localai.infra.models
+
+    - name: Reconfigure the runtimes with the served set
+      ansible.builtin.import_role:
+        name: localai.infra.server

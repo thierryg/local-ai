@@ -1,0 +1,14 @@
+---
+# ansible-lint configuration of the test playbooks (Molecule scenarios and contract test).
+# Same rules as ansible/.ansible-lint; the kinds below make ansible-lint treat the scenario
+# and contract playbooks as playbooks (directory expansion would otherwise skip them).
+profile: production
+strict: true
+offline: true
+kinds:
+  - yaml: "**/molecule/*/molecule.yml"
+  - playbook: "**/molecule/*/*.yml"
+  - playbook: "**/contract/*.yml"
+# Same justification as ansible/.ansible-lint: one collection-wide `localai_` prefix.
+skip_list:
+  - var-naming[no-role-prefix]

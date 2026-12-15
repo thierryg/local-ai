@@ -1,0 +1,8 @@
+---
+# Undo one committed operation with `local-ai rollback OP_ID` (journal replay: restore
+# backups, remove created files, run recorded undo commands; files changed since are never
+# overwritten). Two explicit inputs are required:
+#   localai_rollback_op_id:  the operation id (`local-ai rollback --list`), or "last-install"
+#                            for the id recorded by the server role on this host
+#   localai_rollback_confirm: the same operation id typed again
+# (no default: both must be given explicitly, e.g. with -e)

@@ -1,0 +1,85 @@
+---
+# Shared paths and CLI conventions of the localai.infra collection.
+# Every other role depends on this one, so these values are visible to all of them.
+
+# Root of the tool's managed tree (LOCAL_AI_ROOT). "/" in production. A relocated root
+# (e.g. /srv/localai-root) is used for image builds and container tests: the tool writes
+# every file under it and only requires the systemctl binary, not a running systemd.
+localai_root: /
+
+# Layout of the tool (src/local_ai_infra/core/paths.py). Derived from localai_root.
+localai_prefix: "{{ '' if localai_root in ['/', ''] else (localai_root | regex_replace('/+$', '')) }}"
+localai_etc_dir: "{{ localai_prefix }}/etc/local-ai"
+localai_config_file: "{{ localai_etc_dir }}/config.yaml"
+localai_tokens_dir: "{{ localai_etc_dir }}/tokens"
+localai_api_token_file: "{{ localai_tokens_dir }}/api.token"
+localai_hf_token_file: "{{ localai_tokens_dir }}/hf_token"
+localai_state_dir: "{{ localai_prefix }}/var/lib/local-ai"
+localai_journal_dir: "{{ localai_state_dir }}/journal"
+localai_log_dir: "{{ localai_prefix }}/var/log/local-ai"
+localai_backup_dir: "{{ localai_prefix }}/var/backups/local-ai"
+
+# Files owned by Ansible (never written by the tool).
+localai_ansible_secrets_dir: "{{ localai_etc_dir }}/ansible"
+localai_admin_password_file: "{{ localai_ansible_secrets_dir }}/admin-password"
+localai_ansible_state_dir: "{{ localai_prefix }}/var/lib/local-ai-ansible"
+localai_ansible_backup_dir: "{{ localai_prefix }}/var/backups/local-ai-ansible"
+
+# The tool itself (installed by the "tool" role; not relocated).
+localai_install_dir: /opt/local-ai
+localai_venv_dir: "{{ localai_install_dir }}/venv"
+localai_cli: "{{ localai_venv_dir }}/bin/local-ai"
+localai_venv_python: "{{ localai_venv_dir }}/bin/python"
+localai_helper_dir: "{{ localai_install_dir }}/ansible"
+localai_config_checker: "{{ localai_helper_dir }}/localai_config_check.py"
+
+# Service account (server.service_user / server.service_group of the tool's schema).
+localai_service_user: local-ai
+localai_service_group: local-ai
+
+# Environment of every local-ai invocation. NO_COLOR keeps JSON and logs free of escapes.
+localai_cli_environment:
+  LOCAL_AI_ROOT: "{{ localai_root }}"
+  NO_COLOR: "1"
+  LC_ALL: C.UTF-8
+
+# Exit-code policy (src/local_ai_infra/core/errors.py). 14 = DEGRADED (warnings).
+localai_warning_is_failure: false
+
+# Controller directory for per-host and fleet reports (preflight, verify).
+localai_report_dir: "{{ playbook_dir }}/../reports"
+
+# ---- Deployment model shared by several roles --------------------------------------------
+# Runtimes to enable; the first one is runtimes.default (decision D-01: llama.cpp first).
+# Roles: config (runtimes.*.enabled/default), server (`install --runtime`).
+localai_runtimes:
+  - llama.cpp
+
+# Served models = models.selected: [{id, runtime, quantization, context_length, alias}].
+# Roles: config (writes them), models (downloads missing ones).
+localai_models: []
+
+# Monitoring and logging stack. Roles: server (`install --no-monitoring` /
+# `--monitoring-components`), monitoring (`monitoring install --components`).
+localai_monitoring_install: true
+localai_monitoring_components: []
+
+# Web administration console (Caddy TLS front). Roles: server (`install --web-*`),
+# webconsole (`web setup`), verify (HTTPS checks).
+localai_web_enabled: true
+localai_web_port: null
+localai_web_domain: ""
+localai_web_tls_mode: internal
+localai_web_acme_email: ""
+localai_web_tls_cert: ""
+localai_web_tls_key: ""
+localai_web_admin_user: ""
+# Secret (Ansible Vault). Written 0600 to localai_admin_password_file by role config and
+# passed as --admin-password-file (never on a command line).
+localai_web_admin_password: ""
+
+# Host and runtime tuning. Roles: server (`install --tuning-profile ...`), tuning (`tune apply`).
+localai_tuning_enabled: true
+localai_tuning_profile: balanced
+localai_tuning_include: []
+localai_tuning_exclude: []

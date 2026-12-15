@@ -1,0 +1,9 @@
+---
+- name: Validate the managed root
+  ansible.builtin.assert:
+    that:
+      - localai_root is match('^/')
+      - "'..' not in localai_root"
+    fail_msg: "localai_root must be an absolute path without '..' (got {{ localai_root }})"
+    quiet: true
+  tags: [always]

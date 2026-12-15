@@ -1,0 +1,17 @@
+---
+localai_config_document: >-
+  {{ ({
+        'server': localai_server | combine({'service_user': localai_service_user,
+                                            'service_group': localai_service_group}),
+        'runtimes': {
+          'default': localai_runtimes | first,
+          'llama_cpp': (localai_runtime_settings.llama_cpp | default({})) | combine({'enabled': 'llama.cpp' in localai_runtimes}),
+          'vllm': (localai_runtime_settings.vllm | default({})) | combine({'enabled': 'vllm' in localai_runtimes}),
+          'ollama': (localai_runtime_settings.ollama | default({})) | combine({'enabled': 'ollama' in localai_runtimes}),
+        },
+        'models': localai_models_policy | combine({'selected': localai_models}),
+        'monitoring': localai_monitoring,
+        'security': localai_security,
+        'clients': localai_clients,
+      } | localai.infra.prune)
+     | combine(localai_config_extra, recursive=True) }}

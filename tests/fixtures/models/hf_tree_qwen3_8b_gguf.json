@@ -1,0 +1,9 @@
+[
+  {"type": "file", "oid": "b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0", "size": 1570, "path": ".gitattributes"},
+  {"type": "file", "oid": "c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1", "size": 11343, "path": "LICENSE"},
+  {"type": "file", "oid": "d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2", "size": 9874, "path": "README.md"},
+  {"type": "file", "oid": "e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3", "size": 5027783488, "path": "Qwen3-8B-Q4_K_M.gguf",
+   "lfs": {"oid": "1111111111111111111111111111111111111111111111111111111111111111", "size": 5027783488, "pointerSize": 135}},
+  {"type": "file", "oid": "f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4", "size": 8709519168, "path": "Qwen3-8B-Q8_0.gguf",
+   "lfs": {"oid": "2222222222222222222222222222222222222222222222222222222222222222", "size": 8709519168, "pointerSize": 135}}
+]

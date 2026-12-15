@@ -1,0 +1,33 @@
+# local-ai-infra packaged defaults.
+# Override in /etc/local-ai/config.yaml (same structure) or with
+# LOCAL_AI__<SECTION>__<KEY>=value environment variables.
+server:
+  bind_address: 127.0.0.1      # loopback only (D-02); LAN needs allow_lan: true
+  api_port: 8443
+  tls: true
+  allow_lan: false
+runtimes:
+  default: llama.cpp
+  llama_cpp:
+    enabled: true
+    port: 9931                 # upstream default of llama-server
+  vllm:
+    enabled: false
+    port: 8000
+  ollama:
+    enabled: false
+    port: 11434
+models:
+  selected: []
+  min_free_disk_gib: 20
+  vram_safety_margin: 0.10
+monitoring:
+  enabled: true
+  stack: prometheus-grafana
+  agent_port: 9464
+security:
+  require_token: true
+  allow_pickle: []
+  allow_remote_code: []
+clients:
+  max_context_tokens: 32768

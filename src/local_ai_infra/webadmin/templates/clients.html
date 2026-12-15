@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Clients{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>Clients &amp; agents</h1>
+<p class="muted">How every known client, coding agent, IDE extension and assistant can (or cannot) use this server. Open a client for its setup steps, ready-to-use settings files and a backend compatibility test. Support levels come from the clients compatibility research (verified 2026-12-15); they describe protocols, not a validation of the client itself.</p></div>
+<section class="card" aria-labelledby="h-ep">
+  <h2 id="h-ep">Endpoints</h2>
+  <dl class="kv">
+    <dt>OpenAI-compatible base URL</dt><dd><code id="ep-openai">{{ ep.openai }}</code> <button class="btn small" type="button" data-copy="ep-openai">Copy</button></dd>
+    <dt>Anthropic-compatible base URL</dt><dd><code id="ep-base">{{ ep.base }}</code> <button class="btn small" type="button" data-copy="ep-base">Copy</button> <span class="muted small">(clients append <code>/v1/messages</code>)</span></dd>
+    <dt>Models served</dt><dd>{% for mname in ep.models %}<code>{{ mname }}</code> {% else %}<span class="muted">none yet</span>{% endfor %}</dd>
+  </dl>
+</section>
+{{ m.unavailable(clients_error) }}
+<p class="small"><strong>Legend:</strong> {{ m.level("native", level_of) }} works out of the box · {{ m.level("via-adapter", level_of) }} needs a translating gateway · {{ m.level("experimental", level_of) }} documented by third parties only · {{ m.level("unverified", level_of) }} not confirmed · {{ m.level("not-supported", level_of) }} cannot use this server</p>
+{% for label, rows in groups %}
+<section class="card" aria-labelledby="h-cat-{{ loop.index }}">
+  <h2 id="h-cat-{{ loop.index }}">{{ label }}</h2>
+  <div class="table-wrap"><table class="matrix">
+    <thead><tr><th scope="col">Client</th>{% for code, api in apis %}<th scope="col">{{ api }}</th>{% endfor %}<th scope="col">Configured via</th><th scope="col"></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <th scope="row"><a href="/admin/clients/{{ r.name }}">{{ r.display_name }}</a>{% if r.version_checked %}<br><span class="muted small">checked {{ r.version_checked }}</span>{% endif %}</th>
+        {% for code, api in apis %}<td>{{ m.level(r.support.get(code, "unverified"), level_of) }}</td>{% endfor %}
+        <td>{% if r.supported and r.required_api %}<code>{{ r.required_api }}</code>{% else %}{{ m.status("crit", "Not supported") }}{% endif %}</td>
+        <td><a class="btn small" href="/admin/clients/{{ r.name }}">Details</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endfor %}
+<section class="card" aria-labelledby="h-tok">
+  <h2 id="h-tok">API tokens</h2>
+  <p class="muted small">One token per client and workstation. Secrets are shown once at creation and stored hashed (SHA-256). Admin-scope tokens authorize the <code>/admin/api</code> automation API.</p>
+  <form method="post" action="/admin/clients/tokens" class="row">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <label for="client">Label</label>
+    <input id="client" name="client" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9 ._\-]{0,63}" placeholder="e.g. ci-pipeline">
+    <label for="scope">Scope</label>
+    <select id="scope" name="scope"><option value="inference">inference (API clients)</option><option value="admin">admin (automation API)</option></select>
+    <button class="btn primary" type="submit">Create token</button>
+  </form>
+  {{ m.unavailable(error) }}
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Label</th><th scope="col">Scope</th><th scope="col">Token</th><th scope="col">Created</th><th scope="col">Status</th><th scope="col"></th></tr></thead>
+    <tbody>
+    {% for t in tokens %}
+      <tr><td>{{ t.client }}<br><code class="small">{{ t.id }}</code></td><td>{{ t.scope }}</td><td><code>{{ t.hint }}</code></td><td>{{ t.created }}<br><span class="muted small">by {{ t.created_by }}</span></td>
+      <td>{{ m.status("ok", "Active") if t.active else m.status("off", "Revoked " ~ t.revoked) }}</td>
+      <td>{% if t.active %}{{ m.action_form("/admin/clients/tokens/" ~ t.id ~ "/revoke", csrf, "Revoke", {}, confirm="Revoke the token " ~ t.client ~ "?", danger=true) }}{% endif %}</td></tr>
+    {% else %}<tr><td colspan="6" class="muted">No token yet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

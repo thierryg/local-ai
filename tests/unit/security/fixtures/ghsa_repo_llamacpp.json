@@ -1,0 +1,783 @@
+[
+ {
+  "ghsa_id": "GHSA-3p4r-fq3f-q74v",
+  "cve_id": "CVE-2026-27940",
+  "url": "https://api.github.com/repos/ggml-org/llama.cpp/security-advisories/GHSA-3p4r-fq3f-q74v",
+  "html_url": "https://github.com/ggml-org/llama.cpp/security/advisories/GHSA-3p4r-fq3f-q74v",
+  "summary": "Heap Buffer Overflow via Integer Overflow in `mem_size` Calculation \u2014 Bypass of CVE-2025-53630 Fix",
+  "severity": "high",
+  "identifiers": [
+   {
+    "value": "GHSA-3p4r-fq3f-q74v",
+    "type": "GHSA"
+   },
+   {
+    "value": "CVE-2026-27940",
+    "type": "CVE"
+   }
+  ],
+  "state": "published",
+  "created_at": null,
+  "updated_at": "2026-03-12T11:17:52Z",
+  "published_at": "2026-03-12T11:17:52Z",
+  "closed_at": null,
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "llama.cpp"
+    },
+    "vulnerable_version_range": "<= b8145",
+    "patched_versions": ">= b8146",
+    "vulnerable_functions": []
+   }
+  ],
+  "cvss_severities": {
+   "cvss_v3": {
+    "vector_string": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+    "score": 7.8
+   },
+   "cvss_v4": {
+    "vector_string": null,
+    "score": null
+   }
+  },
+  "cwes": [
+   {
+    "cwe_id": "CWE-122",
+    "name": "Heap-based Buffer Overflow"
+   },
+   {
+    "cwe_id": "CWE-190",
+    "name": "Integer Overflow or Wraparound"
+   }
+  ],
+  "cwe_ids": [
+   "CWE-122",
+   "CWE-190"
+  ],
+  "comments": 14,
+  "cvss": {
+   "vector_string": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+   "score": 7.8
+  }
+ },
+ {
+  "ghsa_id": "GHSA-j8rj-fmpv-wcxw",
+  "cve_id": "CVE-2026-34159",
+  "url": "https://api.github.com/repos/ggml-org/llama.cpp/security-advisories/GHSA-j8rj-fmpv-wcxw",
+  "html_url": "https://github.com/ggml-org/llama.cpp/security/advisories/GHSA-j8rj-fmpv-wcxw",
+  "summary": "Unauthenticated RCE via GRAPH_COMPUTE buffer=0 bypass in llama.cpp RPC backend",
+  "severity": "critical",
+  "identifiers": [
+   {
+    "value": "GHSA-j8rj-fmpv-wcxw",
+    "type": "GHSA"
+   },
+   {
+    "value": "CVE-2026-34159",
+    "type": "CVE"
+   }
+  ],
+  "state": "published",
+  "created_at": null,
+  "updated_at": "2026-03-26T16:10:09Z",
+  "published_at": "2026-03-26T09:59:34Z",
+  "closed_at": null,
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "llama.cpp"
+    },
+    "vulnerable_version_range": "<= b7991",
+    "patched_versions": "",
+    "vulnerable_functions": []
+   }
+  ],
+  "cvss_severities": {
+   "cvss_v3": {
+    "vector_string": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+    "score": 9.8
+   },
+   "cvss_v4": {
+    "vector_string": null,
+    "score": null
+   }
+  },
+  "cwes": [
+   {
+    "cwe_id": "CWE-119",
+    "name": "Improper Restriction of Operations within the Bounds of a Memory Buffer"
+   }
+  ],
+  "cwe_ids": [
+   "CWE-119"
+  ],
+  "comments": 12,
+  "cvss": {
+   "vector_string": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+   "score": 9.8
+  }
+ },
+ {
+  "ghsa_id": "GHSA-96jg-mvhq-q7q7",
+  "cve_id": "CVE-2026-33298",
+  "url": "https://api.github.com/repos/ggml-org/llama.cpp/security-advisories/GHSA-96jg-mvhq-q7q7",
+  "html_url": "https://github.com/ggml-org/llama.cpp/security/advisories/GHSA-96jg-mvhq-q7q7",
+  "summary": "Heap Buffer Overflow via Integer Overflow in GGUF Tensor Parsing",
+  "severity": "high",
+  "identifiers": [
+   {
+    "value": "GHSA-96jg-mvhq-q7q7",
+    "type": "GHSA"
+   },
+   {
+    "value": "CVE-2026-33298",
+    "type": "CVE"
+   }
+  ],
+  "state": "published",
+  "created_at": null,
+  "updated_at": "2026-03-18T21:48:49Z",
+  "published_at": "2026-03-18T18:37:01Z",
+  "closed_at": null,
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "ggml-org/llama.cpp"
+    },
+    "vulnerable_version_range": "< b7437",
+    "patched_versions": "b7824",
+    "vulnerable_functions": []
+   }
+  ],
+  "cvss_severities": {
+   "cvss_v3": {
+    "vector_string": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+    "score": 7.8
+   },
+   "cvss_v4": {
+    "vector_string": null,
+    "score": null
+   }
+  },
+  "cwes": [
+   {
+    "cwe_id": "CWE-122",
+    "name": "Heap-based Buffer Overflow"
+   },
+   {
+    "cwe_id": "CWE-190",
+    "name": "Integer Overflow or Wraparound"
+   }
+  ],
+  "cwe_ids": [
+   "CWE-122",
+   "CWE-190"
+  ],
+  "comments": 12,
+  "cvss": {
+   "vector_string": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+   "score": 7.8
+  }
+ },
+ {
+  "ghsa_id": "GHSA-8947-pfff-2f3c",
+  "cve_id": "CVE-2026-21869",
+  "url": "https://api.github.com/repos/ggml-org/llama.cpp/security-advisories/GHSA-8947-pfff-2f3c",
+  "html_url": "https://github.com/ggml-org/llama.cpp/security/advisories/GHSA-8947-pfff-2f3c",
+  "summary": "Out-of-bounds Write in llama.cpp llama-server",
+  "severity": "low",
+  "identifiers": [
+   {
+    "value": "GHSA-8947-pfff-2f3c",
+    "type": "GHSA"
+   },
+   {
+    "value": "CVE-2026-21869",
+    "type": "CVE"
+   }
+  ],
+  "state": "published",
+  "created_at": null,
+  "updated_at": "2026-04-26T07:06:11Z",
+  "published_at": "2026-01-05T14:00:09Z",
+  "closed_at": null,
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "ggml-org/llama.cpp",
+     "name": "llama.cpp"
+    },
+    "vulnerable_version_range": "<= 55d4206c8",
+    "patched_versions": ">= c78fb90",
+    "vulnerable_functions": []
+   }
+  ],
+  "cvss_severities": {
+   "cvss_v3": {
+    "vector_string": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:N",
+    "score": null
+   },
+   "cvss_v4": {
+    "vector_string": null,
+    "score": null
+   }
+  },
+  "cwes": [
+   {
+    "cwe_id": "CWE-787",
+    "name": "Out-of-bounds Write"
+   }
+  ],
+  "cwe_ids": [
+   "CWE-787"
+  ],
+  "comments": 8,
+  "cvss": {
+   "vector_string": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:N",
+   "score": null
+  }
+ },
+ {
+  "ghsa_id": "GHSA-vgg9-87g3-85w8",
+  "cve_id": "CVE-2025-53630",
+  "url": "https://api.github.com/repos/ggml-org/llama.cpp/security-advisories/GHSA-vgg9-87g3-85w8",
+  "html_url": "https://github.com/ggml-org/llama.cpp/security/advisories/GHSA-vgg9-87g3-85w8",
+  "summary": "Integer Overflow in GGUF Parser can lead to Heap Out-of-Bounds Read/Write in gguf",
+  "severity": "high",
+  "identifiers": [
+   {
+    "value": "GHSA-vgg9-87g3-85w8",
+    "type": "GHSA"
+   },
+   {
+    "value": "CVE-2025-53630",
+    "type": "CVE"
+   }
+  ],
+  "state": "published",
+  "created_at": null,
+  "updated_at": "2025-07-10T15:38:10Z",
+  "published_at": "2025-07-10T05:22:33Z",
+  "closed_at": null,
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "llama.cpp",
+     "name": ""
+    },
+    "vulnerable_version_range": "<26a48ad",
+    "patched_versions": "26a48ad",
+    "vulnerable_functions": []
+   }
+  ],
+  "cvss_severities": {
+   "cvss_v3": {
+    "vector_string": null,
+    "score": null
+   },
+   "cvss_v4": {
+    "vector_string": null,
+    "score": null
+   }
+  },
+  "cwes": [
+   {
+    "cwe_id": "CWE-122",
+    "name": "Heap-based Buffer Overflow"
+   },
+   {
+    "cwe_id": "CWE-680",
+    "name": "Integer Overflow to Buffer Overflow"
+   }
+  ],
+  "cwe_ids": [
+   "CWE-122",
+   "CWE-680"
+  ],
+  "comments": 4,
+  "cvss": {
+   "vector_string": null,
+   "score": null
+  }
+ },
+ {
+  "ghsa_id": "GHSA-7rxv-5jhh-j6xx",
+  "cve_id": "CVE-2025-52566",
+  "url": "https://api.github.com/repos/ggml-org/llama.cpp/security-advisories/GHSA-7rxv-5jhh-j6xx",
+  "html_url": "https://github.com/ggml-org/llama.cpp/security/advisories/GHSA-7rxv-5jhh-j6xx",
+  "summary": "Tokenizer signed vs. unsigned heap overflow",
+  "severity": "high",
+  "identifiers": [
+   {
+    "value": "GHSA-7rxv-5jhh-j6xx",
+    "type": "GHSA"
+   },
+   {
+    "value": "CVE-2025-52566",
+    "type": "CVE"
+   }
+  ],
+  "state": "published",
+  "created_at": null,
+  "updated_at": "2025-06-23T16:04:05Z",
+  "published_at": "2025-06-23T16:04:05Z",
+  "closed_at": null,
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "llama.cpp",
+     "name": ""
+    },
+    "vulnerable_version_range": "<b5721",
+    "patched_versions": "b5721",
+    "vulnerable_functions": []
+   }
+  ],
+  "cvss_severities": {
+   "cvss_v3": {
+    "vector_string": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:H",
+    "score": 8.6
+   },
+   "cvss_v4": {
+    "vector_string": null,
+    "score": null
+   }
+  },
+  "cwes": [
+   {
+    "cwe_id": "CWE-119",
+    "name": "Improper Restriction of Operations within the Bounds of a Memory Buffer"
+   },
+   {
+    "cwe_id": "CWE-195",
+    "name": "Signed to Unsigned Conversion Error"
+   }
+  ],
+  "cwe_ids": [
+   "CWE-119",
+   "CWE-195"
+  ],
+  "comments": 15,
+  "cvss": {
+   "vector_string": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:H",
+   "score": 8.6
+  }
+ },
+ {
+  "ghsa_id": "GHSA-g4cc-763q-h9h6",
+  "cve_id": null,
+  "url": "https://api.github.com/repos/ggml-org/llama.cpp/security-advisories/GHSA-g4cc-763q-h9h6",
+  "html_url": "https://github.com/ggml-org/llama.cpp/security/advisories/GHSA-g4cc-763q-h9h6",
+  "summary": "Heap-based Buffer Over-read in llama_model_load",
+  "severity": "medium",
+  "identifiers": [
+   {
+    "value": "GHSA-g4cc-763q-h9h6",
+    "type": "GHSA"
+   }
+  ],
+  "state": "published",
+  "created_at": null,
+  "updated_at": "2025-06-25T08:31:33Z",
+  "published_at": "2025-06-25T06:26:17Z",
+  "closed_at": null,
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "llama.cpp",
+     "name": ""
+    },
+    "vulnerable_version_range": "c33fe8b8",
+    "patched_versions": "c33fe8b8",
+    "vulnerable_functions": []
+   }
+  ],
+  "cvss_severities": {
+   "cvss_v3": {
+    "vector_string": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:H",
+    "score": 6.6
+   },
+   "cvss_v4": {
+    "vector_string": null,
+    "score": null
+   }
+  },
+  "cwes": [
+   {
+    "cwe_id": "CWE-125",
+    "name": "Out-of-bounds Read"
+   }
+  ],
+  "cwe_ids": [
+   "CWE-125"
+  ],
+  "comments": 2,
+  "cvss": {
+   "vector_string": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:H",
+   "score": 6.6
+  }
+ },
+ {
+  "ghsa_id": "GHSA-8wwf-w4qm-gpqr",
+  "cve_id": "CVE-2025-49847",
+  "url": "https://api.github.com/repos/ggml-org/llama.cpp/security-advisories/GHSA-8wwf-w4qm-gpqr",
+  "html_url": "https://github.com/ggml-org/llama.cpp/security/advisories/GHSA-8wwf-w4qm-gpqr",
+  "summary": "Buffer Overflow in llama.cpp via Malicious GGUF Model \u2013 Exploitable via Vocabulary Loading (`llama_vocab::impl::token_to_piece`)",
+  "severity": "high",
+  "identifiers": [
+   {
+    "value": "GHSA-8wwf-w4qm-gpqr",
+    "type": "GHSA"
+   },
+   {
+    "value": "CVE-2025-49847",
+    "type": "CVE"
+   }
+  ],
+  "state": "published",
+  "created_at": null,
+  "updated_at": "2025-06-17T02:28:40Z",
+  "published_at": "2025-06-14T09:55:24Z",
+  "closed_at": null,
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "llama.cpp"
+    },
+    "vulnerable_version_range": "All versions before patch",
+    "patched_versions": ">= b5662",
+    "vulnerable_functions": []
+   }
+  ],
+  "cvss_severities": {
+   "cvss_v3": {
+    "vector_string": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+    "score": 8.8
+   },
+   "cvss_v4": {
+    "vector_string": null,
+    "score": null
+   }
+  },
+  "cwes": [
+   {
+    "cwe_id": "CWE-119",
+    "name": "Improper Restriction of Operations within the Bounds of a Memory Buffer"
+   },
+   {
+    "cwe_id": "CWE-195",
+    "name": "Signed to Unsigned Conversion Error"
+   }
+  ],
+  "cwe_ids": [
+   "CWE-119",
+   "CWE-195"
+  ],
+  "comments": 13,
+  "cvss": {
+   "vector_string": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+   "score": 8.8
+  }
+ },
+ {
+  "ghsa_id": "GHSA-wcr5-566p-9cwj",
+  "cve_id": "CVE-2024-42479",
+  "url": "https://api.github.com/repos/ggml-org/llama.cpp/security-advisories/GHSA-wcr5-566p-9cwj",
+  "html_url": "https://github.com/ggml-org/llama.cpp/security/advisories/GHSA-wcr5-566p-9cwj",
+  "summary": "Write-what-where in rpc_server::set_tensor",
+  "severity": "critical",
+  "identifiers": [
+   {
+    "value": "GHSA-wcr5-566p-9cwj",
+    "type": "GHSA"
+   },
+   {
+    "value": "CVE-2024-42479",
+    "type": "CVE"
+   }
+  ],
+  "state": "published",
+  "created_at": null,
+  "updated_at": "2024-08-20T06:25:28Z",
+  "published_at": "2024-08-12T14:18:18Z",
+  "closed_at": null,
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "< b3561",
+    "patched_versions": ">= b3561",
+    "vulnerable_functions": []
+   }
+  ],
+  "cvss_severities": {
+   "cvss_v3": {
+    "vector_string": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+    "score": 9.8
+   },
+   "cvss_v4": {
+    "vector_string": null,
+    "score": null
+   }
+  },
+  "cwes": [
+   {
+    "cwe_id": "CWE-123",
+    "name": "Write-what-where Condition"
+   }
+  ],
+  "cwe_ids": [
+   "CWE-123"
+  ],
+  "comments": 21,
+  "cvss": {
+   "vector_string": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+   "score": 9.8
+  }
+ },
+ {
+  "ghsa_id": "GHSA-5vm9-p64x-gqw9",
+  "cve_id": "CVE-2024-42478",
+  "url": "https://api.github.com/repos/ggml-org/llama.cpp/security-advisories/GHSA-5vm9-p64x-gqw9",
+  "html_url": "https://github.com/ggml-org/llama.cpp/security/advisories/GHSA-5vm9-p64x-gqw9",
+  "summary": "Arbitrary Address Read in rpc_server::get_tensor",
+  "severity": "medium",
+  "identifiers": [
+   {
+    "value": "GHSA-5vm9-p64x-gqw9",
+    "type": "GHSA"
+   },
+   {
+    "value": "CVE-2024-42478",
+    "type": "CVE"
+   }
+  ],
+  "state": "published",
+  "created_at": null,
+  "updated_at": "2024-08-20T06:26:38Z",
+  "published_at": "2024-08-12T14:18:08Z",
+  "closed_at": null,
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "< b3561",
+    "patched_versions": ">= b3561",
+    "vulnerable_functions": []
+   }
+  ],
+  "cvss_severities": {
+   "cvss_v3": {
+    "vector_string": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+    "score": 5.3
+   },
+   "cvss_v4": {
+    "vector_string": null,
+    "score": null
+   }
+  },
+  "cwes": [
+   {
+    "cwe_id": "CWE-125",
+    "name": "Out-of-bounds Read"
+   }
+  ],
+  "cwe_ids": [
+   "CWE-125"
+  ],
+  "comments": 1,
+  "cvss": {
+   "vector_string": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+   "score": 5.3
+  }
+ },
+ {
+  "ghsa_id": "GHSA-mqp6-7pv6-fqjf",
+  "cve_id": "CVE-2024-42477",
+  "url": "https://api.github.com/repos/ggml-org/llama.cpp/security-advisories/GHSA-mqp6-7pv6-fqjf",
+  "html_url": "https://github.com/ggml-org/llama.cpp/security/advisories/GHSA-mqp6-7pv6-fqjf",
+  "summary": "global-buffer-overflow in ggml_type_size",
+  "severity": "medium",
+  "identifiers": [
+   {
+    "value": "GHSA-mqp6-7pv6-fqjf",
+    "type": "GHSA"
+   },
+   {
+    "value": "CVE-2024-42477",
+    "type": "CVE"
+   }
+  ],
+  "state": "published",
+  "created_at": null,
+  "updated_at": "2024-08-20T06:26:00Z",
+  "published_at": "2024-08-12T14:17:57Z",
+  "closed_at": null,
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "< b3561",
+    "patched_versions": ">= b3561",
+    "vulnerable_functions": []
+   }
+  ],
+  "cvss_severities": {
+   "cvss_v3": {
+    "vector_string": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+    "score": 5.3
+   },
+   "cvss_v4": {
+    "vector_string": null,
+    "score": null
+   }
+  },
+  "cwes": [
+   {
+    "cwe_id": "CWE-125",
+    "name": "Out-of-bounds Read"
+   }
+  ],
+  "cwe_ids": [
+   "CWE-125"
+  ],
+  "comments": 1,
+  "cvss": {
+   "vector_string": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+   "score": 5.3
+  }
+ },
+ {
+  "ghsa_id": "GHSA-49q7-2jmh-92fp",
+  "cve_id": "CVE-2024-41130",
+  "url": "https://api.github.com/repos/ggml-org/llama.cpp/security-advisories/GHSA-49q7-2jmh-92fp",
+  "html_url": "https://github.com/ggml-org/llama.cpp/security/advisories/GHSA-49q7-2jmh-92fp",
+  "summary": "Null pointer dereference in gguf_init_from_file",
+  "severity": "medium",
+  "identifiers": [
+   {
+    "value": "GHSA-49q7-2jmh-92fp",
+    "type": "GHSA"
+   },
+   {
+    "value": "CVE-2024-41130",
+    "type": "CVE"
+   }
+  ],
+  "state": "published",
+  "created_at": null,
+  "updated_at": "2024-07-22T16:22:34Z",
+  "published_at": "2024-07-22T16:22:34Z",
+  "closed_at": null,
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "<=b3426",
+    "patched_versions": "b3427",
+    "vulnerable_functions": []
+   }
+  ],
+  "cvss_severities": {
+   "cvss_v3": {
+    "vector_string": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:L/A:L",
+    "score": 5.4
+   },
+   "cvss_v4": {
+    "vector_string": null,
+    "score": null
+   }
+  },
+  "cwes": [
+   {
+    "cwe_id": "CWE-476",
+    "name": "NULL Pointer Dereference"
+   }
+  ],
+  "cwe_ids": [
+   "CWE-476"
+  ],
+  "comments": 1,
+  "cvss": {
+   "vector_string": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:L/A:L",
+   "score": 5.4
+  }
+ },
+ {
+  "ghsa_id": "GHSA-p5mv-gjc5-mwqv",
+  "cve_id": "CVE-2024-32878",
+  "url": "https://api.github.com/repos/ggml-org/llama.cpp/security-advisories/GHSA-p5mv-gjc5-mwqv",
+  "html_url": "https://github.com/ggml-org/llama.cpp/security/advisories/GHSA-p5mv-gjc5-mwqv",
+  "summary": "Use of Uninitialized Variable Vulnerability in gguf_init_from_file",
+  "severity": "high",
+  "identifiers": [
+   {
+    "value": "GHSA-p5mv-gjc5-mwqv",
+    "type": "GHSA"
+   },
+   {
+    "value": "CVE-2024-32878",
+    "type": "CVE"
+   }
+  ],
+  "state": "published",
+  "created_at": null,
+  "updated_at": "2024-04-26T10:17:10Z",
+  "published_at": "2024-04-26T10:17:10Z",
+  "closed_at": null,
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "llama.cpp"
+    },
+    "vulnerable_version_range": "b2715",
+    "patched_versions": "b2740",
+    "vulnerable_functions": []
+   }
+  ],
+  "cvss_severities": {
+   "cvss_v3": {
+    "vector_string": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:H/A:L",
+    "score": 7.1
+   },
+   "cvss_v4": {
+    "vector_string": null,
+    "score": null
+   }
+  },
+  "cwes": [],
+  "cwe_ids": [],
+  "comments": 12,
+  "cvss": {
+   "vector_string": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:H/A:L",
+   "score": 7.1
+  }
+ }
+]

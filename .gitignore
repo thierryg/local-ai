@@ -1,0 +1,23 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/*
+!dist/.gitkeep
+*.egg-info/
+# Never commit secrets, tokens or model weights
+*.token
+secrets/
+# Anchored: an unanchored "models/" would also hide src/local_ai_infra/models (and drop it
+# from the hatch-built wheel).
+/models/
+*.gguf
+*.safetensors
+# Ansible IaC test tooling (local venv and Molecule/collection caches)
+tests/iac/.venv/
+tests/iac/.cache/

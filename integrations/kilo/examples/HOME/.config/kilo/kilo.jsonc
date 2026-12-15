@@ -1,0 +1,22 @@
+{
+  "$schema": "https://app.kilo.ai/config.json",
+  "model": "openai-compatible/local-model",
+  "provider": {
+    "openai-compatible": {
+      "options": {
+        "apiKey": "{env:LOCAL_AI_API_KEY}",
+        "baseURL": "https://127.0.0.1:8443/v1"
+      },
+      "models": {
+        "local-model": {
+          "name": "local-model (local-ai)",
+          "tool_call": true,
+          "limit": {
+            "context": 32768,
+            "output": 8192
+          }
+        }
+      }
+    }
+  }
+}

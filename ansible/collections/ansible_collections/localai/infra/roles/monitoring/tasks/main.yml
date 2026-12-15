@@ -1,0 +1,44 @@
+---
+- name: Snapshot the journal before the change
+  ansible.builtin.include_role:
+    name: localai.infra.common
+    tasks_from: journal_snapshot
+  vars:
+    localai_journal_snapshot_var: localai_monitoring_journal_before
+  tags: [localai_monitoring]
+
+- name: Install or repair the monitoring stack
+  ansible.builtin.command:
+    argv: >-
+      {{ [localai_cli, '--json', '--yes', '--no-color'] + (['--dry-run'] if ansible_check_mode else [])
+         + ['monitoring', 'install']
+         + (['--components', localai_monitoring_components | join(',')] if localai_monitoring_components | length > 0 else [])
+         + (['--allow-unverified-download'] if localai_monitoring_allow_unverified_download else [])
+         + (['--no-verify'] if localai_monitoring_no_verify else []) }}
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  register: localai_monitoring_out
+  check_mode: false
+  async: "{{ localai_monitoring_timeout }}"
+  poll: 10
+  # The command does not report "changed": the journal comparison below does.
+  changed_when: false
+  failed_when: localai_monitoring_out.rc not in ([0] if localai_warning_is_failure else [0, 14])
+  become: true
+  tags: [localai_monitoring]
+
+- name: Snapshot the journal after the change
+  ansible.builtin.include_role:
+    name: localai.infra.common
+    tasks_from: journal_snapshot
+  vars:
+    localai_journal_snapshot_var: localai_monitoring_journal_after
+  tags: [localai_monitoring]
+
+- name: Report the journaled changes
+  ansible.builtin.debug:
+    msg:
+      operations: "{{ localai_monitoring_journal_after | localai.infra.new_operations(localai_monitoring_journal_before) }}"
+      checks: "{{ (localai_monitoring_out.stdout | localai.infra.cli_json).checks | default([]) }}"
+  changed_when: localai_monitoring_journal_after | localai.infra.new_operations(localai_monitoring_journal_before) | length > 0
+  tags: [localai_monitoring]

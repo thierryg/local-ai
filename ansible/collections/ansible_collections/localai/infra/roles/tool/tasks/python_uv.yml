@@ -1,0 +1,77 @@
+---
+- name: Check that a checksum is pinned for this architecture
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['architecture'] in localai_uv_sha256
+      - localai_uv_sha256[ansible_facts['architecture']] | length == 64
+    fail_msg: "no pinned uv sha256 for {{ ansible_facts['architecture'] }} (localai_uv_sha256)"
+    quiet: true
+
+- name: Install archive tools
+  ansible.builtin.package:
+    name: [tar, gzip, ca-certificates]
+    state: present
+  become: true
+
+- name: Download uv (pinned release, verified sha256)
+  ansible.builtin.get_url:
+    url: "{{ localai_uv_url }}"
+    dest: "{{ localai_install_dir }}/dist/uv-{{ localai_uv_version }}-{{ ansible_facts['architecture'] }}.tar.gz"
+    checksum: "sha256:{{ localai_uv_sha256[ansible_facts['architecture']] }}"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+
+- name: Create the uv directory
+  ansible.builtin.file:
+    path: "{{ localai_install_dir }}/uv/{{ localai_uv_version }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Unpack uv
+  ansible.builtin.unarchive:
+    src: "{{ localai_install_dir }}/dist/uv-{{ localai_uv_version }}-{{ ansible_facts['architecture'] }}.tar.gz"
+    dest: "{{ localai_install_dir }}/uv/{{ localai_uv_version }}"
+    remote_src: true
+    extra_opts: [--strip-components=1]
+    creates: "{{ localai_install_dir }}/uv/{{ localai_uv_version }}/uv"
+  become: true
+
+- name: Install the uv-managed interpreter
+  ansible.builtin.command:
+    argv:
+      - "{{ localai_install_dir }}/uv/{{ localai_uv_version }}/uv"
+      - python
+      - install
+      - "{{ localai_uv_python_version }}"
+  environment:
+    UV_PYTHON_INSTALL_DIR: "{{ localai_install_dir }}/python"
+    UV_NO_PROGRESS: "1"
+  register: localai_tool_uv_install
+  changed_when: "'Installed' in localai_tool_uv_install.stderr"
+  become: true
+
+- name: Locate the uv-managed interpreter
+  ansible.builtin.command:
+    argv:
+      - "{{ localai_install_dir }}/uv/{{ localai_uv_version }}/uv"
+      - python
+      - find
+      - --python-preference
+      - only-managed
+      - "{{ localai_uv_python_version }}"
+  environment:
+    UV_PYTHON_INSTALL_DIR: "{{ localai_install_dir }}/python"
+  register: localai_tool_uv_find
+  changed_when: false
+  check_mode: false
+  failed_when: localai_tool_uv_find.rc != 0 and not ansible_check_mode
+  become: true
+
+- name: Use the uv-managed interpreter
+  ansible.builtin.set_fact:
+    localai_tool_base_python: "{{ localai_tool_uv_find.stdout | trim }}"

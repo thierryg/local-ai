@@ -1,0 +1,41 @@
+# local-ai-infra Alertmanager example (Alertmanager 0.35.1, verified 2026-12-15).
+# Listens on 127.0.0.1:9093 with clustering disabled (--cluster.listen-address=) in
+# local-ai-alertmanager.service. Replace the receiver with your channel (email, webhook...).
+# Secrets (SMTP password, webhook token) belong in files referenced with *_file keys,
+# never inline in this file.
+
+route:
+  receiver: local-log
+  group_by: ["alertname", "instance"]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: ['severity="critical"']
+      receiver: local-log
+      repeat_interval: 1h
+
+inhibit_rules:
+  # A down target explains the absence of its other alerts.
+  - source_matchers: ['alertname="LocalAITargetDown"']
+    target_matchers: ['severity="warning"']
+    equal: ["instance"]
+
+receivers:
+  # Default: no outbound notification. Alerts are visible in Grafana and the Alertmanager UI.
+  - name: local-log
+  # Example webhook receiver (uncomment and adapt):
+  # - name: ops-webhook
+  #   webhook_configs:
+  #     - url: "https://hooks.example.invalid/alertmanager"
+  #       http_config:
+  #         authorization:
+  #           credentials_file: /etc/local-ai/tokens/alertmanager-webhook
+  # Example email receiver:
+  # - name: ops-email
+  #   email_configs:
+  #     - to: ops@example.invalid
+  #       from: local-ai@example.invalid
+  #       smarthost: smtp.example.invalid:587
+  #       auth_username: local-ai
+  #       auth_password_file: /etc/local-ai/tokens/smtp-password

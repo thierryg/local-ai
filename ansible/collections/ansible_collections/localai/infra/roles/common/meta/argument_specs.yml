@@ -1,0 +1,136 @@
+---
+argument_specs:
+  main:
+    short_description: Shared paths, CLI conventions and deployment model
+    description:
+      - Dependency of every other role. Holds the variables several roles share, validated once.
+    options:
+      localai_root:
+        type: path
+        default: /
+        description:
+          - Root of the tool's managed tree (LOCAL_AI_ROOT). C(/) in production.
+          - A relocated root (image builds, container tests) receives every file the tool writes and only needs the systemctl binary.
+      localai_install_dir:
+        type: path
+        default: /opt/local-ai
+        description: Directory of the tool's virtual environment, wheels and Ansible helper.
+      localai_service_user:
+        type: str
+        default: local-ai
+        description: "Service account (server.service_user), pattern C(^[a-z_][a-z0-9_-]{0,31}$)."
+      localai_service_group:
+        type: str
+        default: local-ai
+        description: Service group (server.service_group).
+      localai_cli_environment:
+        type: dict
+        description: Environment of every local-ai invocation (LOCAL_AI_ROOT, NO_COLOR, LC_ALL).
+      localai_warning_is_failure:
+        type: bool
+        default: false
+        description: Treat exit code 14 (DEGRADED, warnings) and warn checks as failures.
+      localai_report_dir:
+        type: path
+        description: Controller directory receiving per-host and fleet reports (preflight, verify).
+      localai_runtimes:
+        type: list
+        elements: str
+        choices: [llama.cpp, vllm, ollama]
+        default: [llama.cpp]
+        description: Runtimes to enable; the first one becomes runtimes.default.
+      localai_models:
+        type: list
+        elements: dict
+        default: []
+        description: Served models (models.selected).
+        options:
+          id:
+            type: str
+            required: true
+            description: Catalog id (C(local-ai models list)).
+          runtime:
+            type: str
+            choices: [llama.cpp, vllm, ollama]
+            description: Runtime serving the model (default runtime when absent).
+          quantization:
+            type: str
+            description: Quantization, e.g. Q4_K_M.
+          context_length:
+            type: int
+            description: Context length (>= 256).
+          alias:
+            type: str
+            description: Name exposed through the API.
+      localai_monitoring_install:
+        type: bool
+        default: true
+        description: Install the monitoring and logging stack (false = C(install --no-monitoring)).
+      localai_monitoring_components:
+        type: list
+        elements: str
+        default: []
+        description: Subset of monitoring components (empty = the tool's plan).
+      localai_web_enabled:
+        type: bool
+        default: true
+        description: Install the web administration console (false = C(install --no-web)).
+      localai_web_port:
+        type: int
+        description: HTTPS port of the console (tool default 9443).
+      localai_web_domain:
+        type: str
+        default: ""
+        description: Public DNS name of the console (required for letsencrypt).
+      localai_web_tls_mode:
+        type: str
+        choices: [letsencrypt, internal, provided]
+        default: internal
+        description: Certificate source of the Caddy front.
+      localai_web_acme_email:
+        type: str
+        default: ""
+        description: ACME account e-mail (letsencrypt; not a secret).
+      localai_web_tls_cert:
+        type: str
+        default: ""
+        description: Certificate chain path on the host (provided mode).
+      localai_web_tls_key:
+        type: str
+        default: ""
+        description: Private key path on the host (provided mode).
+      localai_web_admin_user:
+        type: str
+        default: ""
+        description: Console administrator login (tool default when empty).
+      localai_web_admin_password:
+        type: str
+        default: ""
+        no_log: true
+        description: Console administrator password. Ansible Vault only; written 0600 and passed by file.
+      localai_tuning_enabled:
+        type: bool
+        default: true
+        description: Let the installer apply host optimizations (false = C(install --no-tuning)).
+      localai_tuning_profile:
+        type: str
+        choices: [safe, balanced, max]
+        default: balanced
+        description: Optimization risk profile.
+      localai_tuning_include:
+        type: list
+        elements: str
+        default: []
+        description: Optimization ids to force.
+      localai_tuning_exclude:
+        type: list
+        elements: str
+        default: []
+        description: Optimization ids to skip.
+  journal_snapshot:
+    short_description: Snapshot of the operation journal (local-ai rollback --list)
+    options:
+      localai_journal_snapshot_var:
+        type: str
+        required: true
+        description: Name of the fact receiving the list of journal entries.

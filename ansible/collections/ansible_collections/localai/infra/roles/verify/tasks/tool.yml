@@ -1,0 +1,76 @@
+---
+- name: Read the tool version
+  ansible.builtin.command:
+    argv: ["{{ localai_cli }}", --version]
+  environment: "{{ localai_cli_environment }}"
+  register: localai_verify_version
+  changed_when: false
+  check_mode: false
+  failed_when: false
+
+- name: Validate config.yaml with the tool's schema
+  ansible.builtin.command:
+    argv: ["{{ localai_venv_python }}", "{{ localai_config_checker }}", validate, "{{ localai_config_file }}"]
+  register: localai_verify_config
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  become: true
+
+- name: Run the readiness report (real host)
+  ansible.builtin.command:
+    argv: ["{{ localai_cli }}", --json, --no-color, system, check]
+    stdin: ""
+  environment: "{{ localai_cli_environment | combine({'LOCAL_AI_ROOT': '/'}) }}"
+  register: localai_verify_readiness
+  changed_when: false
+  check_mode: false
+  failed_when: false
+
+- name: Read the journaled operations
+  ansible.builtin.command:
+    argv: ["{{ localai_cli }}", --json, --no-color, rollback, --list]
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  register: localai_verify_journal_list
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  become: true
+
+- name: Record tool, configuration and readiness checks
+  vars:
+    localai_verify_version_text: "{{ (localai_verify_version.stdout | default('')).split() | last | default('') }}"
+    localai_verify_config_json: "{{ localai_verify_config.stdout | default('') | localai.infra.cli_json }}"
+    localai_verify_readiness_json: "{{ localai_verify_readiness.stdout | default('') | localai.infra.cli_json }}"
+    localai_verify_failed_ids: >-
+      {{ localai_verify_readiness_json.checks | default([]) | selectattr('status', 'equalto', 'fail') | map(attribute='id') | list }}
+  ansible.builtin.set_fact:
+    localai_effective_config: "{{ localai_verify_config_json.effective | default({}) }}"
+    localai_verify_checks: >-
+      {{ localai_verify_checks + [
+          {'name': 'tool.version',
+           'status': ('fail' if localai_verify_version.rc | default(1) != 0
+                      else ('fail' if localai_verify_tool_version | length > 0 and localai_verify_version_text != localai_verify_tool_version
+                            else 'pass')),
+           'detail': (localai_verify_version.stdout | default(localai_verify_version.msg | default('not installed')))
+                     ~ ((' (expected ' ~ localai_verify_tool_version ~ ')') if localai_verify_tool_version | length > 0 else '')},
+          {'name': 'config.schema',
+           'status': 'pass' if localai_verify_config.rc | default(1) == 0 else 'fail',
+           'detail': (localai_config_file ~ ' valid') if localai_verify_config.rc | default(1) == 0
+                     else (localai_verify_config_json.error | default(localai_verify_config.stderr | default('validation failed')))},
+          {'name': 'readiness.system-check',
+           'status': ('warn' if localai_verify_readiness.rc == 4 and localai_verify_failed_ids | length > 0
+                                and localai_verify_failed_ids | difference(localai_preflight_waived_checks | default([])) | length == 0
+                      else {0: 'pass', 14: 'warn', 4: 'fail'}[localai_verify_readiness.rc] | default('fail')),
+           'detail': 'verdict ' ~ (localai_verify_readiness_json.verdict | default('?')) ~ ', exit ' ~ (localai_verify_readiness.rc | default('?'))
+                     ~ ((', failed: ' ~ (localai_verify_failed_ids | join(','))) if localai_verify_failed_ids else '')
+                     ~ ((', waived: ' ~ (localai_preflight_waived_checks | join(','))) if localai_preflight_waived_checks | default([]) else '')},
+          {'name': 'journal.operations',
+           'status': ('skip' if localai_verify_journal_list.rc | default(1) == 2
+                      else ('pass' if localai_verify_journal_list.rc | default(1) == 0 else 'warn')),
+           'detail': ('`local-ai rollback` not available in this tool version'
+                      if localai_verify_journal_list.rc | default(1) == 2
+                      else ((localai_verify_journal_list.stdout | default('') | localai.infra.cli_json | length) ~ ' journaled operation(s)'
+                            if localai_verify_journal_list.rc | default(1) == 0 else 'cannot list the journal'))}
+        ] }}

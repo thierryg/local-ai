@@ -1,0 +1,80 @@
+# Vulnerability data sources used by `local-ai security scan` (docs/security/sbom-and-vulnerabilities.md).
+#
+# Policy (operator requirement, 2026-12-15): CVE checks are made against sites that publish CVEs
+# officially. Sources of record, in priority order:
+#   1. CVE Program (CVE.org): authoritative CVE record (state, CNA, dates, CNA/ADP metrics).
+#   2. NVD (NIST) API 2.0: CPE-based matching + NVD CVSS / CWE enrichment.
+#   3. CISA KEV catalog: known-exploited flag.
+#   4. CNA advisories for their ecosystems: GitHub Security Advisories (GitHub is a CNA),
+#      distribution OVAL feeds (Canonical, Debian, Red Hat).
+# OSV.dev is NOT a source of record: optional candidate discovery only (--use-osv), every
+# candidate is confirmed against CVE.org before it is reported.
+#
+# Every endpoint below was exercised live on 2026-12-15 (HTTP 200 and response shape checked).
+# TTLs are in seconds. `interval` = minimum seconds between two requests to the same source.
+
+cve_org:
+  # CVE Services public read endpoint (no authentication needed for published records).
+  # Responses carry `ratelimit-policy: 25000;w=60` (observed 2026-12-15).
+  url: "https://cveawg.mitre.org/api/cve/{id}"
+  record_url: "https://www.cve.org/CVERecord?id={id}"
+  ttl: 259200          # 3 days
+  interval: 0.05
+  # Optional offline mirror: a checkout / extracted release of
+  # https://github.com/CVEProject/cvelistV5 (cves/<year>/<NNxxx>/<id>.json). Daily baseline
+  # zips ("<date>_all_CVEs_at_midnight.zip") and hourly deltas are published as release assets.
+  mirror: "/var/lib/local-ai/security/cvelistV5"
+
+nvd:
+  url: "https://services.nvd.nist.gov/rest/json/cves/2.0"
+  cpe_url: "https://services.nvd.nist.gov/rest/json/cpes/2.0"
+  detail_url: "https://nvd.nist.gov/vuln/detail/{id}"
+  # NVD documents 5 requests / rolling 30 s without an API key and 50 / 30 s with one
+  # (developers/start-here). That page is not machine-readable (JavaScript); the limits are
+  # applied conservatively: 6 s and 0.6 s between requests.
+  interval_without_key: 6.0
+  interval_with_key: 0.6
+  api_key_file: "/etc/local-ai/security/nvd-api-key"
+  ttl: 86400
+  results_per_page: 2000
+  # Per-CVE NVD enrichment (CVSS/CWE) is only requested when CVE.org gave no CVSS; bounded
+  # to keep scans short without an API key.
+  enrich_max_without_key: 20
+  enrich_max_with_key: 300
+
+kev:
+  url: "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+  ttl: 43200
+
+ghsa:
+  url: "https://api.github.com/advisories"
+  repo_url: "https://api.github.com/repos/{repo}/security-advisories"
+  # Unauthenticated: 60 requests/hour (x-ratelimit-limit observed 2026-12-15). A token
+  # (fine-grained, no scope needed) raises it; read from GITHUB_TOKEN or this file.
+  token_file: "/etc/local-ai/security/github-token"
+  ttl: 86400
+  interval: 1.0
+  batch: 40
+
+oval:
+  ttl: 86400
+  feeds:
+    ubuntu: "https://security-metadata.canonical.com/oval/com.ubuntu.{codename}.cve.oval.xml.bz2"
+    debian: "https://www.debian.org/security/oval/oval-definitions-{codename}.xml.bz2"
+    rhel: "https://security.access.redhat.com/data/oval/v2/RHEL{major}/rhel-{major}.oval.xml.bz2"
+  # Distributions mapped to a feed. Rocky/Alma use Red Hat's feed (approximation: their
+  # package versions track RHEL; documented limit).
+  family:
+    ubuntu: ubuntu
+    debian: debian
+    rhel: rhel
+    rocky: rhel
+    almalinux: rhel
+
+osv:
+  # Candidate discovery only (disabled by default).
+  url: "https://api.osv.dev/v1/querybatch"
+  ttl: 86400
+
+huggingface:
+  ttl: 86400

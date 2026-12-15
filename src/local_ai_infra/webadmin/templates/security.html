@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Security{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>Security</h1>
+<p class="muted">Known vulnerabilities (CVE) of every component installed on this server — runtimes, Python packages, binaries, containers, OS packages — checked against official CVE publishers, plus AI model checks and SBOMs generated on the server.</p></div>
+{{ m.unavailable(error) }}
+<nav class="tabs" aria-label="Security sections">
+{% for t in tabs %}<a href="/admin/security?tab={{ t }}"{% if t == tab %} aria-current="page"{% endif %}>{{ {"overview": "Overview", "findings": "Findings", "models": "AI models", "sbom": "SBOM", "suppressions": "Suppressions"}[t] }}</a> {% endfor %}
+</nav>
+
+{% if tab == "overview" %}
+{% for a in sec.alerts %}{{ m.notice("warn", a) }}{% endfor %}
+<div class="grid">
+<section class="card" aria-labelledby="h-status">
+  <h2 id="h-status">Status</h2>
+  <p class="big">{{ m.status(sec.status_class, sec.status|upper) }}</p>
+  <dl class="kv">
+    {% for s in severities %}<dt>{{ s|capitalize }}</dt><dd>{{ sec.totals[s] }}</dd>{% endfor %}
+    <dt>Known exploited (KEV)</dt><dd>{{ sec.kev }}</dd>
+    <dt>Last scan</dt><dd>{% if sec.scanned %}{{ sec.created_at }}{% if sec.age is not none %} ({{ (sec.age // 3600)|int }} h ago){% endif %}{% else %}never{% endif %}</dd>
+    {% if sec.sources_age is not none %}<dt>Offline data age</dt><dd>{{ (sec.sources_age // 3600)|int }} h</dd>{% endif %}
+  </dl>
+  {{ m.action_form("/admin/security/scan", csrf, "Scan now", {}, confirm="Run a vulnerability scan of all installed components and AI models? It may download vulnerability feeds.", cls="btn primary") }}
+  {{ m.action_form("/admin/security/scan", csrf, "Scan offline (cached feeds)", {"offline": "1"}) }}
+</section>
+<section class="card" aria-labelledby="h-feeds">
+  <h2 id="h-feeds">Sources of record &amp; freshness</h2>
+  <div class="table-wrap"><table class="compact">
+    <thead><tr><th scope="col">Feed</th><th scope="col">Fetched</th><th scope="col">Freshness</th></tr></thead>
+    <tbody>{% for fd in sec.feeds %}
+      <tr><td>{% if fd.url %}<a href="{{ fd.url }}" target="_blank" rel="noopener noreferrer">{{ fd.name }}</a>{% else %}{{ fd.name }}{% endif %}{% if not fd.official %} <span class="badge warn">third-party</span>{% endif %}</td>
+      <td>{{ fd.fetched_at or "-" }}</td>
+      <td>{{ m.status(fd.status, ((fd.age // 3600)|int ~ " h old") if fd.age is not none else "unknown") }}{% if fd.detail %} <span class="small muted">{{ fd.detail }}</span>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="3" class="muted">No feed information yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="small muted">Official publishers: CVE.org (CVE records), NVD, CISA KEV, CNA advisories (e.g. GitHub GHSA) and distribution security trackers.</p>
+</section>
+<section class="card" aria-labelledby="h-gen">
+  <h2 id="h-gen">Generate an SBOM</h2>
+  <form method="post" action="/admin/security/sbom" class="row" data-confirm="Generate an SBOM of this server?">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <label for="format">Format</label>
+    <select id="format" name="format">{% for k, label in sbom_formats.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select>
+    <label><input type="checkbox" name="include_os" value="1" checked> include OS packages</label>
+    <button class="btn" type="submit">Generate SBOM</button>
+  </form>
+</section>
+</div>
+
+{% elif tab == "findings" %}
+<form method="get" action="/admin/security" class="row">
+  <input type="hidden" name="tab" value="findings">
+  <label for="severity">Severity</label>
+  <select id="severity" name="severity"><option value="">all</option>{% for s in severities %}<option{% if s == severity %} selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+  <label for="component">Component</label>
+  <input id="component" name="component" value="{{ component }}" maxlength="100">
+  <button class="btn" type="submit">Filter</button>
+</form>
+<section class="card" aria-labelledby="h-conf">
+  <h2 id="h-conf">Confirmed by official publishers ({{ findings|length }})</h2>
+  {{ m.findings_table(findings, "No confirmed vulnerability." if sec.scanned else "No scan yet: run Scan now.") }}
+</section>
+<section class="card" aria-labelledby="h-unconf">
+  <h2 id="h-unconf">Unconfirmed (third-party) ({{ unconfirmed|length }})</h2>
+  <p class="small muted">Reported by third-party aggregators only, not (yet) confirmed by a CVE record, NVD, a CNA or a distribution tracker. Not counted with confirmed CVEs.</p>
+  {{ m.findings_table(unconfirmed, "None.") }}
+</section>
+
+{% elif tab == "models" %}
+<section class="card" aria-labelledby="h-models">
+  <h2 id="h-models">AI models</h2>
+  {{ m.notice("info", models_note) }}
+  {% if sec.models %}{{ m.rows_table(sec.models) }}{% else %}<p class="muted">No model report yet: run Scan now.</p>{% endif %}
+</section>
+
+{% elif tab == "sbom" %}
+<section class="card" aria-labelledby="h-sboms">
+  <h2 id="h-sboms">Generated SBOMs</h2>
+  {{ m.unavailable(sbom_error) }}
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Created</th><th scope="col">Format</th><th scope="col">Components</th><th scope="col">SHA-256</th><th scope="col"></th></tr></thead>
+    <tbody>{% for b in sboms %}
+      <tr><td>{{ b.created_at }}</td><td>{{ b.format_label }}</td><td>{{ b.component_count }}</td><td><code class="small">{{ b.sha256 }}</code></td>
+      <td><a class="btn small" href="/admin/security/sbom/{{ b.id }}/download" download>Download</a>
+        {% if not loop.first %}{{ m.action_form("/admin/security/sbom/" ~ b.id ~ "/delete", csrf, "Delete", {}, confirm="Delete this SBOM?", danger=true) }}{% endif %}</td></tr>
+    {% else %}<tr><td colspan="5" class="muted">No SBOM yet: generate one from the Overview tab.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+{% elif tab == "suppressions" %}
+<section class="card" aria-labelledby="h-supp">
+  <h2 id="h-supp">Suppressions</h2>
+  {{ m.unavailable(suppressions_error) }}
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Vulnerability</th><th scope="col">Component</th><th scope="col">Justification</th><th scope="col">Expires</th><th scope="col">By</th></tr></thead>
+    <tbody>{% for s in suppressions %}
+      <tr><td>{{ s.vuln_id or s.id }}</td><td>{{ s.component or "*" }}</td><td>{{ s.justification }}</td><td>{{ s.expires }}</td><td>{{ s.actor or s.created_by or "" }}</td></tr>
+    {% else %}<tr><td colspan="5" class="muted">No suppression.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <h3>Add a suppression</h3>
+  <form method="post" action="/admin/security/suppressions" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <label for="vuln_id">Vulnerability id</label><input id="vuln_id" name="vuln_id" required maxlength="80" placeholder="CVE-2026-12345">
+    <label for="scomp">Component (empty = all)</label><input id="scomp" name="component" maxlength="200">
+    <label for="just">Justification (mandatory, ≥ 20 characters)</label><textarea id="just" name="justification" required minlength="20" maxlength="1000"></textarea>
+    <label for="exp">Expires (mandatory, ≤ 1 year)</label><input id="exp" name="expires" type="date" required min="{{ today }}">
+    <button class="btn danger" type="submit">Add suppression</button>
+  </form>
+  <p class="small muted">Suppressions are audited and expire automatically; the CLI offers the same operation.</p>
+</section>
+{% endif %}
+{% endblock %}

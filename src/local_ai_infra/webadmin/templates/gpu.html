@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}GPU{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>GPU</h1>
+<p class="muted">Per-device state and the processes holding VRAM, attributed to runtimes and models. Long-term graphs: {% if grafana %}<a href="{{ grafana }}dashboards?query=gpu" target="_blank" rel="noopener noreferrer">Grafana GPU dashboards</a>{% else %}Grafana{% endif %}.</p></div>
+{{ m.unavailable(error) }}
+<div class="table-wrap"><table>
+  <thead><tr><th scope="col">#</th><th scope="col">Device</th><th scope="col">Utilization</th><th scope="col">VRAM</th><th scope="col">Temperature</th><th scope="col">Power</th><th scope="col">UUID</th></tr></thead>
+  <tbody>
+  {% for g in snap.get("gpus", []) %}
+    {% set vram = ratio(g.mem_used, g.mem_total) %}
+    <tr>
+      <td>{{ g.index }}</td><td><strong>{{ g.name }}</strong><br><span class="muted small">{{ g.vendor }}</span></td>
+      <td>{{ m.level_status(g.util, g.util|pct) }}</td>
+      <td>{{ m.level_status(vram, g.mem_used|bytes ~ " / " ~ g.mem_total|bytes) }} {{ m.meter(vram, "VRAM used") }}</td>
+      <td>{% if g.temp is not none %}{{ m.level_status(g.temp, g.temp|round|int ~ " °C") }}{% else %}-{% endif %}</td>
+      <td>{% if g.power is not none %}{{ g.power|round|int }} W{% if g.power_limit %} / {{ g.power_limit|round|int }} W{% endif %}{% else %}-{% endif %}</td>
+      <td><code class="small">{{ g.uuid or "-" }}</code></td>
+    </tr>
+  {% else %}<tr><td colspan="7" class="muted">No GPU detected or no GPU telemetry available.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+<section class="card" aria-labelledby="h-procs">
+  <h2 id="h-procs">Processes using VRAM</h2>
+  {{ m.unavailable(procs_error) }}
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">GPU</th><th scope="col">PID</th><th scope="col">Process</th><th scope="col">VRAM</th><th scope="col">Runtime</th><th scope="col">Model</th></tr></thead>
+    <tbody>
+    {% for p in procs %}
+      <tr><td>{{ p.gpu }}</td><td>{{ p.pid }}</td><td>{{ p.name }}<br><code class="small">{{ p.cmdline }}</code></td><td>{{ p.vram_used|bytes }}</td><td>{{ p.runtime or "unattributed" }}</td><td>{{ p.model or "-" }}</td></tr>
+    {% else %}<tr><td colspan="6" class="muted">No process data (needs NVML, or root to see other users' processes).</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

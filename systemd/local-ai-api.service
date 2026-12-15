@@ -1,0 +1,62 @@
+# Managed by local-ai-infra (installer, stage "apply"). Do not edit; see
+# docs/administration/api-front.md. Loopback only (decision D-02): Caddy publishes
+# server.api_port (8443) with TLS and proxies /v1/* here (127.0.0.1:8081 by default).
+[Unit]
+Description=local-ai authenticated API front (tokens, model routing, limits)
+Documentation=file:///usr/share/doc/local-ai-infra/administration/api-front.md
+After=network-online.target local-ai-llama.service ollama.service
+Wants=network-online.target
+Before=local-ai-caddy.service
+
+[Service]
+Type=exec
+User=local-ai
+Group=local-ai
+ExecStart=/opt/local-ai/venv/bin/python -m local_ai_infra.cli.main --no-color api serve
+# Installer token (bootstrap client token AND key of llama.cpp/vLLM): 0600 root on disk,
+# readable by this service only as $CREDENTIALS_DIRECTORY/api-token (systemd.exec(5)).
+LoadCredential=api-token:/etc/local-ai/tokens/api.token
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=20s
+Environment=PYTHONDONTWRITEBYTECODE=1 HOME=/nonexistent
+
+# --- hardening (systemd.exec(5)); verify with: systemd-analyze security %N ---
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources @mount @swap @reboot @raw-io @debug @obsolete @cpu-emulation
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0027
+# Reads /etc/local-ai (api-tokens.json is re-read when it changes); writes only its log.
+ReadWritePaths=/var/log/local-ai
+# Accepts connections from Caddy and talks to runtimes on loopback only.
+IPAddressAllow=localhost
+IPAddressDeny=any
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=1G
+TasksMax=128
+LimitNOFILE=8192
+
+[Install]
+WantedBy=multi-user.target

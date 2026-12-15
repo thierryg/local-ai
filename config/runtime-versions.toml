@@ -1,0 +1,110 @@
+# Pinned runtime versions, release assets and integrity digests.
+#
+# Read by local_ai_infra.runtimes.versions. Every value here is a fact that changes over time:
+# each block records its verification date and source (docs/research/runtimes.md, ai-security.md).
+#
+# Integrity policy: an empty sha256/digest means "not verified". The installer then REFUSES to
+# download unless the operator passes --allow-unverified-download (never a silent skip).
+#
+# Upgrading a pin: update version/build, re-fetch the digests from the GitHub releases API
+# (`assets[].digest`) or the registry manifest, run the unit tests, then the integration tests.
+
+[llama_cpp]
+# Semver release v1.1.1 (2026-12-04) has no binary assets of its own: its single asset,
+# nightly-tag.txt, names the rolling build that carries the binaries (b12977). Both tags point
+# to commit 1579b02545274244eb159d204218d8dfab37baf0.
+# Verified 2026-12-15: GitHub API /repos/ggml-org/llama.cpp/releases/tags/{v1.1.1,b12977}.
+version = "1.1.1"
+build = "b12977"
+commit = "1579b02545274244eb159d204218d8dfab37baf0"
+# Minimum accepted version (ai-security.md §5.3/§7.4: newer than b8492 for CVE-2026-34159;
+# every v1.x semver release is far past that build).
+min_version = "1.0.0"
+download_url = "https://github.com/ggml-org/llama.cpp/releases/download/{build}/{asset}"
+# Top-level directory inside every Linux tarball (verified by listing the x64 CPU archive).
+archive_root = "llama-{build}"
+# Binary relative to archive_root; RUNPATH is $ORIGIN, so no LD_LIBRARY_PATH is needed.
+server_binary = "llama-server"
+# Flags confirmed present in the v1.1.1 build by inspecting the shipped libraries (2026-12-15):
+# --api-key-file, --metrics, --models-preset, --models-max, --no-webui, --host, --port.
+
+# One entry per (arch, backend). Upstream builds are produced on Ubuntu runners; running them
+# on EL9/EL10/SUSE relies on glibc forward compatibility (unverified on every distro; see
+# docs/administration/runtimes.md). CUDA builds need the matching cudart archive as well: it
+# unpacks under its own top directory (cudart-llama-...-x64/, verified 2026-12-15 by listing
+# its first entries) and the installer merges its libraries next to llama-server.
+[[llama_cpp.assets]]
+arch = "x86_64"
+backend = "cpu"
+files = [
+  { name = "llama-b12977-bin-ubuntu-x64.tar.gz", sha256 = "59087e9af2e630a53bc41949c297b69a34d8c2b5aa6b60e1aa1fe11804d0a76b", size = 23770604 },
+]
+
+[[llama_cpp.assets]]
+arch = "x86_64"
+backend = "cuda"
+files = [
+  { name = "llama-b12977-bin-ubuntu-cuda-13.5-x64.tar.gz", sha256 = "2681e4e0c6ce86cd6ff90130b830a8afbeeb8da66ecb31003c22fd9b3e12b043", size = 233670050 },
+  { name = "cudart-llama-b12977-bin-ubuntu-cuda-13.5-x64.tar.gz", sha256 = "3be25df1d65371c4d7bba014ed12b8c4f2fcc557c3df2202b781503b6b876ba2", size = 444080262 },
+]
+
+[[llama_cpp.assets]]
+arch = "x86_64"
+backend = "vulkan"
+files = [
+  { name = "llama-b12977-bin-ubuntu-vulkan-x64.tar.gz", sha256 = "0c594d3959fc30b3bec61f7a6a488552bc78d97f3793ebd9e96400a4c168381a", size = 36505403 },
+]
+
+[[llama_cpp.assets]]
+arch = "x86_64"
+backend = "rocm"
+files = [
+  { name = "llama-b12977-bin-ubuntu-rocm-10.0-x64.tar.gz", sha256 = "5ceb725790715a57e3dce0f4098bb46e8794fcc7cebb1d8af828d033d6a5f911", size = 305991898 },
+]
+
+[[llama_cpp.assets]]
+arch = "x86_64"
+backend = "sycl"
+files = [
+  { name = "llama-b12977-bin-ubuntu-sycl-fp16-x64.tar.gz", sha256 = "81de243af7e711ea5f1774f3402939a430745166fee1ca373d58a520b415b16e", size = 71016986 },
+]
+
+[[llama_cpp.assets]]
+arch = "aarch64"
+backend = "cpu"
+files = [
+  { name = "llama-b12977-bin-ubuntu-arm64.tar.gz", sha256 = "529eec8ca95e3efda5bfe0adc5d9b14ea034dfeb43d6916028f75e74aa071b8d", size = 19314037 },
+]
+
+[[llama_cpp.assets]]
+arch = "aarch64"
+backend = "cuda"
+files = [
+  { name = "llama-b12977-bin-ubuntu-cuda-13.5-arm64.tar.gz", sha256 = "add44c88a3ba71f6738f7d8532786d1281a93606410e6e1cd53dd219828e0ca1", size = 228562021 },
+  { name = "cudart-llama-b12977-bin-ubuntu-cuda-13.5-arm64.tar.gz", sha256 = "30ce779518936d77631f76c507dfe944074b3b1e3018e900c4252377e1378853", size = 559873948 },
+]
+
+[[llama_cpp.assets]]
+arch = "aarch64"
+backend = "vulkan"
+files = [
+  { name = "llama-b12977-bin-ubuntu-vulkan-arm64.tar.gz", sha256 = "de471cf4f19b56cf41e08ea224ab821977a5d04073e493719e1b37fea0148611", size = 29302450 },
+]
+
+[vllm]
+# Official image, pinned by the multi-arch manifest-list digest.
+# Verified 2026-12-15: Docker Hub API /v2/repositories/vllm/vllm-openai/tags/v0.35.0
+# (amd64 sha256:2bc6605f..., arm64 sha256:4f8ede68...). NVIDIA (CUDA) only: the ROCm image is
+# not pinned, so AMD hosts are refused for vLLM until it is.
+version = "0.35.0"
+min_version = "0.35.0"  # ai-security.md §5.2 (batch of DoS fixes, auth bypass fixed in 0.22.0)
+image = "docker.io/vllm/vllm-openai"
+digest = "sha256:626d4b152473e627bf5e90e91e4e37a654e9e3701c27926e89acec55a6cc3c56"
+container_port = 8000
+
+[ollama]
+# Not installed by local-ai (no curl | sh). Detected and hardened only.
+# Latest release v0.40.22 (2026-12-05) per GitHub API, verified 2026-12-15.
+# Minimum 0.35.0: CVE-2026-103663 (ai-security.md §5.1).
+version = "0.40.22"
+min_version = "0.35.0"

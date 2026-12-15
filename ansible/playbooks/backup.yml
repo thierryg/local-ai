@@ -1,0 +1,10 @@
+---
+# Archive configuration, journal and models.lock on every server (retention on the host,
+# optional copy to the controller with -e localai_backup_fetch=true).
+- name: Back up the inference servers
+  hosts: localai_servers
+  gather_facts: false
+  tasks:
+    - name: Archive configuration and state
+      ansible.builtin.import_role:
+        name: localai.infra.backup

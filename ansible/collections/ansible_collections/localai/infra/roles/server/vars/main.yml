@@ -1,0 +1,51 @@
+---
+# Documented exit codes of local-ai (src/local_ai_infra/core/errors.py).
+localai_exit_codes:
+  0: OK
+  1: FAILURE (unclassified)
+  2: USAGE (invalid options)
+  3: UNSUPPORTED (distribution, hardware or runtime)
+  4: PRECHECK (pre-flight failed; nothing changed)
+  5: CONFIG (invalid configuration; nothing changed)
+  6: APPLY (a change failed and was rolled back)
+  7: ROLLBACK (a change failed AND its rollback failed; manual intervention required)
+  8: VERIFY (applied, but post-checks failed)
+  9: NETWORK
+  10: INTEGRITY (checksum/digest mismatch)
+  11: RESOURCES (disk, RAM or VRAM)
+  12: PERMISSION
+  13: CONFLICT (existing installation, file or port)
+  14: DEGRADED (completed with warnings)
+  15: ABORTED (confirmation declined)
+  130: INTERRUPTED (rolled back)
+
+localai_install_dry_run: "{{ ansible_check_mode or localai_install_mode == 'dry-run' }}"
+localai_install_ok_rcs: "{{ [0] if localai_warning_is_failure else [0, 14] }}"
+
+localai_install_argv: >-
+  {{ [localai_cli, '--json', '--yes', '--no-color']
+     + (['--dry-run'] if localai_install_dry_run else [])
+     + (['--force'] if localai_install_force else [])
+     + ['install', '--runtime', localai_runtimes | join(',')]
+     + (['--skip-check'] if localai_install_skip_check | bool else [])
+     + (['--allow-unsupported'] if localai_install_allow_unsupported else [])
+     + (['--skip-packages'] if localai_install_skip_packages else [])
+     + (['--allow-unverified-download'] if localai_install_allow_unverified_download else [])
+     + (['--no-monitoring'] if not localai_monitoring_install
+        else (['--monitoring-components', localai_monitoring_components | join(',')]
+              if localai_monitoring_components | length > 0 else []))
+     + (['--no-web'] if not localai_web_enabled else
+          (['--web-port', localai_web_port | string] if localai_web_port else [])
+        + (['--web-domain', localai_web_domain] if localai_web_domain | length > 0 else [])
+        + ['--tls-mode', localai_web_tls_mode]
+        + (['--acme-email', localai_web_acme_email] if localai_web_acme_email | length > 0 else [])
+        + (['--tls-cert', localai_web_tls_cert] if localai_web_tls_cert | length > 0 else [])
+        + (['--tls-key', localai_web_tls_key] if localai_web_tls_key | length > 0 else [])
+        + (['--admin-user', localai_web_admin_user] if localai_web_admin_user | length > 0 else [])
+        + (['--admin-password-file', localai_admin_password_file]
+           if localai_web_admin_password | default('') | length > 0 else []))
+     + (['--no-tuning'] if not localai_tuning_enabled else
+          ['--tuning-profile', localai_tuning_profile]
+        + (['--tune-include', localai_tuning_include | join(',')] if localai_tuning_include | length > 0 else [])
+        + (['--tune-exclude', localai_tuning_exclude | join(',')] if localai_tuning_exclude | length > 0 else []))
+     + localai_install_extra_args }}

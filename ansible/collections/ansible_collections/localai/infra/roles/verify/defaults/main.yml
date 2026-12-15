@@ -1,0 +1,70 @@
+---
+# Deep, read-only health checks of a deployed host. Nothing is changed (safe in production,
+# safe with --check). Each check yields pass / warn / fail / skip with a detail; the per-host
+# and fleet reports are written on the controller (localai_report_dir).
+
+# Services (runtimes, monitoring stack, web console) are only probed where they can run:
+# systemd as PID 1 and the real root. Elsewhere (containers, image builds) these checks are
+# reported as "skip" with the reason, never as "pass".
+localai_verify_expect_services: >-
+  {{ ansible_facts['service_mgr'] | default('') == 'systemd' and localai_prefix | length == 0 }}
+
+localai_verify_http_timeout: 10
+# Expected tool version (empty: any).
+localai_verify_tool_version: "{{ localai_tool_version | default('') }}"
+# Web console certificate must stay valid at least this many days.
+localai_verify_cert_min_days: 14
+# CA bundle to validate the console certificate (internal CA, private PKI). Empty: the
+# system trust store for letsencrypt/provided; no chain validation for internal mode
+# (expiry, headers and hostname are still checked).
+localai_verify_ca_file: ""
+# Host name used for SNI and the Host header of the console checks.
+localai_verify_web_host: "{{ localai_web_domain | default('', true) or 'localhost' }}"
+localai_verify_web_public_port: "{{ localai_web_port | default(9443, true) }}"
+# Security headers the console must send (lowercase, as returned by ansible.builtin.uri).
+localai_verify_security_headers:
+  strict_transport_security: "max-age="
+  x_content_type_options: nosniff
+  x_frame_options: DENY
+  content_security_policy: ""
+  referrer_policy: ""
+
+# Monitoring stack ports (config/monitoring-versions.toml, verified 2026-12-15).
+localai_verify_stack_ports:
+  prometheus: 9090
+  alertmanager: 9093
+  loki: 3100
+  alloy: 12345
+  grafana: 3000
+  node_exporter: 9100
+  smartctl_exporter: 9633
+# Console application port behind Caddy (web.internal_port default).
+localai_verify_web_internal_port: 8090
+# Ports allowed on non-loopback addresses besides the console (HTTPS + ACME HTTP).
+localai_verify_public_ports_extra: [22]
+
+# Loki must hold local-ai operation logs younger than this (log shipping end to end).
+localai_verify_loki_query: '{job="local-ai-ops"}'
+localai_verify_loki_window_hours: 24
+
+# Re-hash installed model files against models.lock (`local-ai models verify`); reads every
+# weight file, so it is slow on large stores.
+localai_verify_models_integrity: false
+# Ansible backups (role localai.infra.backup) must be younger than this; 0 disables.
+localai_verify_backup_max_age_days: 0
+
+# Secret values that must never appear in logs, journals or reports. Files are used as grep
+# pattern files on the host (values never on a command line); controller-side reports are
+# checked in memory.
+localai_verify_secret_files:
+  - "{{ localai_api_token_file }}"
+  - "{{ localai_hf_token_file }}"
+  - "{{ localai_admin_password_file }}"
+localai_verify_secret_scan_paths:
+  - "{{ localai_log_dir }}"
+  - "{{ localai_journal_dir }}"
+  - "{{ localai_ansible_state_dir }}"
+
+localai_verify_write_reports: true
+# Fail the play when the verdict is FAILED (warnings follow localai_warning_is_failure).
+localai_verify_fail_on_error: true

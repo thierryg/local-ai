@@ -1,0 +1,13 @@
+---
+# Re-configure the web administration console (domain, TLS mode, port, admin) (day 2).
+- name: Web console
+  hosts: localai_servers
+  gather_facts: true
+  tasks:
+    - name: Write the administrator password file
+      ansible.builtin.import_role:
+        name: localai.infra.config
+
+    - name: Run local-ai web setup
+      ansible.builtin.import_role:
+        name: localai.infra.webconsole

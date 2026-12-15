@@ -1,0 +1,54 @@
+# Managed by local-ai-infra ("local-ai web setup"). Do not edit; see
+# docs/administration/web-console.md. Loopback only: published by local-ai-caddy.service.
+[Unit]
+Description=local-ai web administration console
+After=network-online.target
+Wants=network-online.target
+Before=local-ai-caddy.service
+
+[Service]
+Type=exec
+User=local-ai
+Group=local-ai
+# Read runtime logs with journalctl.
+SupplementaryGroups=systemd-journal
+ExecStart=/opt/local-ai/venv/bin/python -m local_ai_infra.cli.main web serve
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=20s
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=HF_HUB_DISABLE_TELEMETRY=1
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@mount @swap @reboot @raw-io @debug @obsolete @cpu-emulation
+RemoveIPC=yes
+UMask=0077
+ReadWritePaths=/etc/local-ai /var/lib/local-ai /var/log/local-ai   /var/backups/local-ai /var/cache/local-ai
+PrivateDevices=no
+DevicePolicy=closed
+# NVML (GPU telemetry). Absent devices are ignored.
+DeviceAllow=/dev/nvidiactl rw
+DeviceAllow=char-nvidia-frontend rw
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=
+AmbientCapabilities=
+MemoryMax=2G
+TasksMax=256
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

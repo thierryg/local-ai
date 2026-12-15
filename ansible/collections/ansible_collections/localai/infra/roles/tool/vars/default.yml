@@ -1,0 +1,4 @@
+---
+# Unknown family: expect a Python >= 3.11 at /usr/bin/python3, or use localai_python_provider: uv.
+localai_tool_platform_python: /usr/bin/python3
+localai_tool_platform_packages: []

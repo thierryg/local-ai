@@ -1,0 +1,19 @@
+[
+  {
+    "name": "local-ai",
+    "vendor": "customendpoint",
+    "apiKey": "${input:localAiApiKey}",
+    "apiType": "chat-completions",
+    "models": [
+      {
+        "id": "local-model",
+        "name": "local-model (local-ai)",
+        "url": "https://127.0.0.1:8443/v1/chat/completions",
+        "toolCalling": true,
+        "vision": false,
+        "maxInputTokens": 32768,
+        "maxOutputTokens": 8192
+      }
+    ]
+  }
+]

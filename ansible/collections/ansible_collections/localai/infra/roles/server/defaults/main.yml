@@ -1,0 +1,22 @@
+---
+# `local-ai install` is the only thing this role runs: the tool checks, plans, applies in one
+# journaled transaction, verifies and rolls back on failure. Ansible maps variables to its
+# options and maps its JSON report and exit code to changed/failed.
+
+# apply: real installation. dry-run: `local-ai --dry-run install` (plan only, never changed).
+# Ansible check mode (--check) always uses dry-run.
+localai_install_mode: apply
+
+# The tool's own readiness check runs inside install unless skipped. A relocated root
+# cannot be probed (no /proc under it), so it is skipped there; the preflight role runs the
+# check on the real host instead.
+localai_install_skip_check: "{{ localai_prefix | length > 0 }}"
+localai_install_allow_unsupported: false
+localai_install_skip_packages: false
+localai_install_allow_unverified_download: false
+# Global --force: replace files not managed by local-ai (a backup is kept by the tool).
+localai_install_force: false
+localai_install_extra_args: []
+# Seconds before Ansible gives up waiting (model downloads can be long).
+localai_install_timeout: 7200
+localai_install_poll: 10

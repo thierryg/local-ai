@@ -1,0 +1,16 @@
+{
+  "name": "local_ai",
+  "engine": "openai",
+  "display_name": "local-ai",
+  "description": "Local AI server (local-ai-infra)",
+  "api_key_env": "LOCAL_AI_API_KEY",
+  "base_url": "https://127.0.0.1:8443/v1/chat/completions",
+  "models": [
+    {
+      "name": "local-model",
+      "context_limit": 32768
+    }
+  ],
+  "supports_streaming": true,
+  "requires_auth": true
+}

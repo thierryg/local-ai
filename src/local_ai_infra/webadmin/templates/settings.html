@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>Settings</h1></div>
+<div class="grid">
+<section class="card" aria-labelledby="h-web">
+  <h2 id="h-web">Web console (read-only)</h2>
+  <dl class="kv">
+    <dt>URL</dt><dd><code>{{ url }}</code></dd>
+    <dt>HTTPS port</dt><dd>{{ web.public_port }}</dd>
+    <dt>HTTP port</dt><dd>{{ web.http_port }} <span class="muted small">(redirect{% if web.tls_mode == "letsencrypt" %} + ACME HTTP-01{% endif %})</span></dd>
+    <dt>Names</dt><dd>{{ web.server_names()|join(", ") }}</dd>
+    <dt>TLS mode</dt><dd>{{ web.tls_mode }}{% if web.tls_mode == "letsencrypt" and web.acme_staging %} <span class="badge warn">staging CA</span>{% endif %}</dd>
+    <dt>Session</dt><dd>idle {{ web.session_idle_minutes }} min, absolute {{ web.session_absolute_hours }} h</dd>
+    <dt>Grafana</dt><dd>{{ web.grafana_url or "disabled" }}{% if web.grafana_url and web.grafana_proxy %} (published under <code>/grafana/</code>){% endif %}</dd>
+  </dl>
+  <p class="muted small">These values are set by the installer. Change them on the server, for example:<br>
+  <code>sudo local-ai web setup --port 9443 --tls-mode letsencrypt --domain ai.example.org --acme-email ops@example.org</code></p>
+</section>
+<section class="card" aria-labelledby="h-pw">
+  <h2 id="h-pw">Change my password</h2>
+  <form method="post" action="/admin/settings/password" class="form">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <input type="text" name="username" value="{{ user }}" autocomplete="username" hidden>
+    <label for="pw-cur">Current password</label>
+    <input id="pw-cur" type="password" name="current" autocomplete="current-password" required maxlength="1024">
+    <label for="pw-new">New password <span class="muted small">(12+ characters, not your user name)</span></label>
+    <input id="pw-new" type="password" name="new" autocomplete="new-password" required minlength="12" maxlength="1024">
+    <label for="pw-again">Repeat the new password</label>
+    <input id="pw-again" type="password" name="confirm" autocomplete="new-password" required minlength="12" maxlength="1024">
+    <button class="btn primary" type="submit">Change password</button>
+  </form>
+  <p class="muted small">Administrators: {{ admins|join(", ") }}. Add one on the server with <code>sudo local-ai web set-password --user NAME</code>.</p>
+</section>
+</div>
+{% endblock %}

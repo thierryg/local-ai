@@ -1,0 +1,2 @@
+{%- import "macros.html" as m -%}
+<p class="notice notice-info" role="status"><span aria-hidden="true">&#8635;</span> Refreshing the inventory: {{ m.job_status(job.status) }} {% if job.progress is not none %}<progress max="100" value="{{ '%.0f'|format(job.progress) }}">{{ job.progress|pct }}</progress>{% endif %} {{ job.message }} <a href="/admin/jobs/{{ job.id }}">details</a></p>

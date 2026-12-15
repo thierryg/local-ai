@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<section class="card{% if danger %} card-danger{% endif %}">
+  <p>{% if danger %}<span class="st st-warn"><span aria-hidden="true">&#9888;</span> Caution</span> {% endif %}{{ message }}</p>
+  {% if detail %}<pre class="diff" aria-label="Change preview">{{ detail }}</pre>{% endif %}
+  <form method="post" action="{{ action }}" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <input type="hidden" name="confirmed" value="1">
+    {% for k, v in hidden.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <button type="submit" class="btn primary{% if danger %} danger{% endif %}">Confirm</button>
+  </form>
+  <a class="btn" href="{{ cancel }}">Cancel</a>
+</section>
+{% endblock %}

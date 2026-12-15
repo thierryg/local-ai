@@ -1,0 +1,9 @@
+---
+# EL10 platform Python is 3.12.
+localai_tool_platform_python: /usr/bin/python3
+localai_tool_platform_packages:
+  - python3
+  - python3-pip
+  - ca-certificates
+  - tar
+  - gzip

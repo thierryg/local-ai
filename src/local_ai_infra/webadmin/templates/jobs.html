@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Jobs{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>Jobs</h1><p class="muted">Long operations run in the background; the last 100 are kept.</p></div>
+<div class="table-wrap"><table>
+  <thead><tr><th scope="col">Job</th><th scope="col">Status</th><th scope="col">Progress</th><th scope="col">By</th><th scope="col">Created</th><th scope="col">Last message</th></tr></thead>
+  <tbody>
+  {% for j in jobs %}
+    <tr><td><a href="/admin/jobs/{{ j.id }}">{{ j.title }}</a><br><code class="small">{{ j.id }}</code></td><td>{{ m.job_status(j.status) }}</td><td>{{ j.progress|pct if j.progress is not none else "-" }}</td><td>{{ j.actor }}</td><td>{{ j.created|ts }}</td><td>{{ j.message }}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">No job yet.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

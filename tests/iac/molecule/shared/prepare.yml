@@ -1,0 +1,25 @@
+---
+# Make the disposable containers manageable: Python for Ansible modules, the systemctl
+# binary (the tool requires it with a relocated root; systemd does NOT run as PID 1),
+# iproute2 (ss), openssl and grep for the verify role, sudo for `become`.
+- name: Prepare
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Install base packages (Debian family)
+      ansible.builtin.raw: >-
+        command -v apt-get >/dev/null || exit 0;
+        export DEBIAN_FRONTEND=noninteractive;
+        dpkg -s python3 systemd iproute2 openssl sudo >/dev/null 2>&1 && exit 0;
+        apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 systemd iproute2 openssl ca-certificates procps sudo
+        >/dev/null && echo installed
+      register: localai_prepare_deb
+      changed_when: "'installed' in localai_prepare_deb.stdout"
+
+    - name: Install base packages (EL family)
+      ansible.builtin.raw: >-
+        command -v dnf >/dev/null || exit 0;
+        rpm -q python3 systemd iproute openssl sudo >/dev/null 2>&1 && exit 0;
+        dnf install -y -q python3 systemd iproute openssl procps-ng sudo >/dev/null && echo installed
+      register: localai_prepare_rpm
+      changed_when: "'installed' in localai_prepare_rpm.stdout"

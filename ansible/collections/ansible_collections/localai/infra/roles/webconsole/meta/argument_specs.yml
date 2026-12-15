@@ -1,0 +1,30 @@
+---
+argument_specs:
+  main:
+    short_description: (Re)configure the web console with local-ai web setup
+    options:
+      localai_webconsole_http_port:
+        type: int
+        description: Plain HTTP port (redirect and ACME HTTP-01).
+      localai_webconsole_extra_names:
+        type: list
+        elements: str
+        default: []
+        description: Extra certificate names or IP addresses (internal mode).
+      localai_webconsole_acme_staging:
+        type: bool
+        default: false
+        description: Use the Let's Encrypt staging CA (tests).
+      localai_webconsole_caddy_source:
+        type: str
+        choices: ["", release-binary, system]
+        default: ""
+        description: Caddy installation source (tool default when empty).
+      localai_webconsole_allow_unverified_download:
+        type: bool
+        default: false
+        description: Pass --allow-unverified-download.
+      localai_webconsole_skip_verify:
+        type: bool
+        default: false
+        description: Pass --skip-verify.

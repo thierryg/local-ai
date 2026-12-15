@@ -1,0 +1,47 @@
+[
+ {
+  "type": "file",
+  "oid": "d7db405a3f0d9bf1ba5bdd4e4211db8022ebe4eb",
+  "size": 988097824,
+  "lfs": {
+   "oid": "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe",
+   "size": 988097824,
+   "pointerSize": 134
+  },
+  "xetHash": "bb5ff7e71536bbce6378f6d4bb523a77f1e9455965702d18bec33f599d5851f7",
+  "path": "model.safetensors",
+  "lastCommit": {
+   "id": "eaa56b503cc0a8a4d15de1dd8bd2a7e95a716be2",
+   "title": "Upload folder using huggingface_hub",
+   "date": "2024-09-16T11:58:16.000Z"
+  },
+  "securityFileStatus": {
+   "status": "safe",
+   "protectAiScan": {
+    "status": "safe",
+    "message": "This file has no security findings.",
+    "reportLink": "https://insights-db.paloaltonetworks.com/models/Qwen/Qwen2.5-0.5B-Instruct/7ae557604adf67be50417f59c2c2f167def9a775/files?blob-id=d7db405a3f0d9bf1ba5bdd4e4211db8022ebe4eb&utm_source=huggingface"
+   },
+   "avScan": {
+    "status": "safe",
+    "message": "No security issues detected",
+    "reportLink": "https://fdtn.ai/ai-supply-chain/hugging-face?utm_source=huggingface"
+   },
+   "pickleImportScan": {
+    "status": "unscanned",
+    "pickleImports": [],
+    "version": "0.0.0"
+   },
+   "virusTotalScan": {
+    "status": "safe",
+    "message": "0/73 engines detect it as malicious.",
+    "reportLink": "https://www.virustotal.com/gui/file/fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe?utm_source=huggingface"
+   },
+   "jFrogScan": {
+    "status": "safe",
+    "message": "Safe model, does not support code execution on load.",
+    "reportLink": "https://research.jfrog.com/model-threats/noautoload-suscode?utm_source=huggingface"
+   }
+  }
+ }
+]

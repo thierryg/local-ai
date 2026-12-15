@@ -1,0 +1,8 @@
+# Fleet preflight summary
+
+| Host | Verdict | Pass | Warn | Fail | Skip |
+|---|---|---|---|---|---|
+{% for host in ansible_play_hosts | sort %}
+{% set s = hostvars[host].localai_preflight_summary %}
+| {{ host }} | {{ s.verdict }} | {{ s.counts.pass }} | {{ s.counts.warn }} | {{ s.counts.fail }} | {{ s.counts.skip }} |
+{% endfor %}

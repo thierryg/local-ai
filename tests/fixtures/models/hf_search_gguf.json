@@ -1,0 +1,4 @@
+[
+  {"_id": "6810a1b2c3d4e5f60718293a", "id": "Qwen/Qwen3-8B-GGUF", "likes": 210, "downloads": 98765, "pipeline_tag": "text-generation", "tags": ["gguf", "license:apache-2.0"], "createdAt": "2025-04-28T07:39:11.000Z", "modelId": "Qwen/Qwen3-8B-GGUF"},
+  {"_id": "6820b2c3d4e5f60718293a4b", "id": "someone/qwen3-8b-custom-GGUF", "likes": 3, "downloads": 120, "tags": ["gguf"], "createdAt": "2025-06-01T10:00:00.000Z", "modelId": "someone/qwen3-8b-custom-GGUF"}
+]

@@ -1,0 +1,62 @@
+# Managed by local-ai (template systemd/local-ai-llama.service). Do not edit: changes are
+# detected and refused on the next run (use /etc/local-ai/config.yaml or a drop-in instead).
+#
+# llama.cpp llama-server $version in router mode (several models, LRU, --models-max).
+# Binds loopback only (decision D-02): clients go through the authenticated API front.
+# Hardening follows docs/research/ai-security.md §7.5; check with
+#   systemd-analyze security local-ai-llama.service
+[Unit]
+Description=local-ai llama.cpp server (router mode, $version, $backend)
+Documentation=https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md
+After=network.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=exec
+User=$user
+Group=$group
+$supplementary_groups
+$credentials
+$environment
+ExecStart=$exec_start
+WorkingDirectory=$cache_dir
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+
+# --- sandboxing (ai-security.md §7.5) ---
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+# GPU access needs real device nodes: PrivateDevices=no + DevicePolicy=closed + DeviceAllow.
+PrivateDevices=no
+DevicePolicy=closed
+$device_allow
+ReadOnlyPaths=$models_dir
+ReadWritePaths=$cache_dir
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@mount @swap @reboot @raw-io @debug @obsolete
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+TasksMax=512
+LimitNOFILE=8192
+
+[Install]
+WantedBy=multi-user.target

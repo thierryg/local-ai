@@ -1,0 +1,73 @@
+---
+- name: Check the client parameters
+  ansible.builtin.assert:
+    that:
+      - localai_clients_url is match('^https?://')
+    fail_msg: "localai_clients_url must be the server API URL (https://host:port)"
+    quiet: true
+  when: localai_clients_configure | length > 0
+  tags: [localai_clients]
+
+- name: Look up the client user's home directory
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ localai_clients_user }}"
+  tags: [localai_clients]
+
+- name: Resolve the token file path
+  ansible.builtin.set_fact:
+    localai_clients_token_path: >-
+      {{ localai_clients_token_file if localai_clients_token_file | length > 0
+         else ansible_facts['getent_passwd'][localai_clients_user][4] ~ '/.config/local-ai/token' }}
+    localai_clients_become: "{{ localai_clients_user != ansible_facts['user_id'] }}"
+  tags: [localai_clients]
+
+- name: Distribute the API token
+  when: localai_clients_token_from_host | length > 0
+  tags: [localai_clients]
+  block:
+    - name: Read the API token on the server
+      ansible.builtin.slurp:
+        src: "{{ hostvars[localai_clients_token_from_host].localai_api_token_file | default(localai_api_token_file) }}"
+      delegate_to: "{{ localai_clients_token_from_host }}"
+      register: localai_clients_token
+      no_log: true
+      become: true
+
+    - name: Create the token directory
+      ansible.builtin.file:
+        path: "{{ localai_clients_token_path | dirname }}"
+        state: directory
+        mode: "0700"
+      become: "{{ localai_clients_become }}"
+      become_user: "{{ localai_clients_user }}"
+
+    - name: Write the token file
+      ansible.builtin.copy:
+        content: "{{ localai_clients_token.content | b64decode }}"
+        dest: "{{ localai_clients_token_path }}"
+        mode: "0600"
+      no_log: true
+      become: "{{ localai_clients_become }}"
+      become_user: "{{ localai_clients_user }}"
+
+- name: Configure clients
+  ansible.builtin.command:
+    argv: >-
+      {{ [localai_cli, '--json', '--yes', '--no-color'] + (['--dry-run'] if ansible_check_mode else [])
+         + ['clients', 'configure', item.name, '--scope', 'user', '--url', localai_clients_url,
+            '--token-file', localai_clients_token_path]
+         + (['--model', item.model] if item.model | default('') | length > 0 else []) }}
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  loop: "{{ localai_clients_configure }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: localai_clients_out
+  check_mode: false
+  changed_when: >-
+    not ansible_check_mode and
+    ((localai_clients_out.stdout | localai.infra.cli_json).changes | default([]) | rejectattr('action', 'equalto', 'unchanged') | list | length > 0)
+  become: "{{ localai_clients_become }}"
+  become_user: "{{ localai_clients_user }}"
+  tags: [localai_clients]

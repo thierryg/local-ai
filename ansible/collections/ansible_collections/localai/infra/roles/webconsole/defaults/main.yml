@@ -1,0 +1,11 @@
+---
+# Day-2 (re)configuration of the web administration console through `local-ai web setup`
+# (Caddy TLS front: letsencrypt | internal | provided; admin account; hardened units).
+# The first installation is done by `local-ai install` (role server). Shared settings:
+# localai_web_* (role common).
+localai_webconsole_http_port: null
+localai_webconsole_extra_names: []
+localai_webconsole_acme_staging: false
+localai_webconsole_caddy_source: ""
+localai_webconsole_allow_unverified_download: false
+localai_webconsole_skip_verify: false

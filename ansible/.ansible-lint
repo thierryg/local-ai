@@ -1,0 +1,19 @@
+---
+profile: production
+strict: true
+offline: true
+exclude_paths:
+  - reports/
+  - backups/
+  - collections/ansible_collections/localai/infra/tests/output/
+kinds:
+  - playbook: "**/playbooks/*.yml"
+  - vars: "**/inventories/**/*.yml"
+  - yaml: "**/*.yml.example"
+# Variables use one collection-wide prefix, `localai_`, instead of `<role>_`: several roles
+# share the same inventory-level variables (localai_runtimes, localai_web_*, paths...), which
+# per-role prefixes cannot express. Every variable still starts with `localai_`.
+skip_list:
+  - var-naming[no-role-prefix]
+  # Not published to Galaxy (in-repository collection): no public repository URL to declare.
+  - galaxy[no-repository]

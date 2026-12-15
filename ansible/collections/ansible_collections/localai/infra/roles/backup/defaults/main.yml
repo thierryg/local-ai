@@ -1,0 +1,14 @@
+---
+# Point-in-time archive of the configuration and the tool's state (not the model weights,
+# which are re-downloadable and pinned in models.lock). The archive holds secrets (tokens):
+# it is written 0600 root:root.
+localai_backup_paths:
+  - "{{ localai_etc_dir }}"
+  - "{{ localai_journal_dir }}"
+  - "{{ localai_state_dir }}/models.lock"
+  - "{{ localai_ansible_state_dir }}"
+# Archives kept on the host (oldest removed first).
+localai_backup_keep: 10
+# Also copy the archive to the controller (localai_backup_fetch_dir/<host>/).
+localai_backup_fetch: false
+localai_backup_fetch_dir: "{{ playbook_dir }}/../backups"

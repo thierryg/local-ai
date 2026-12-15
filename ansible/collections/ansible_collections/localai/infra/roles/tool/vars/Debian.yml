@@ -1,0 +1,10 @@
+---
+# Debian 12+ (3.11, 3.13) and Ubuntu 24.04+ (3.12) ship Python >= 3.11.
+# Ubuntu 22.04 ships 3.10: set localai_python_provider: uv there.
+localai_tool_platform_python: /usr/bin/python3
+localai_tool_platform_packages:
+  - python3
+  - python3-venv
+  - ca-certificates
+  - tar
+  - gzip

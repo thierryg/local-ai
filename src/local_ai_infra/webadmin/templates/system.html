@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}System{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>System</h1><p class="muted">Operation logs, change journal and the admin audit trail.</p></div>
+<p class="muted">Hardware, operating system and readiness: see <a href="/admin/inventory">Inventory</a>.</p>
+<section class="card" aria-labelledby="h-logs">
+  <h2 id="h-logs">Operation logs</h2>
+  {{ m.unavailable(logs_error) }}
+  <table class="compact"><thead><tr><th scope="col">File</th><th scope="col">Size</th><th scope="col">Modified</th></tr></thead><tbody>
+  {% for l in logs %}<tr><td><a href="/admin/system/logs/{{ l.name|urlencode }}">{{ l.name }}</a></td><td>{{ l.size|bytes }}</td><td>{{ l.mtime|ts }}</td></tr>
+  {% else %}<tr><td colspan="3" class="muted">No operation log.</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+<section class="card" aria-labelledby="h-journal">
+  <h2 id="h-journal">Change journal</h2>
+  {{ m.unavailable(journal_error) }}
+  <p class="muted small">Every change made by the installer, the CLI or this console is journaled. Undo one on the server with <code>sudo local-ai rollback &lt;op-id&gt;</code>.</p>
+  <table class="compact"><thead><tr><th scope="col">Operation</th><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Steps</th><th scope="col">Time</th></tr></thead><tbody>
+  {% for j in journal %}<tr><td><code>{{ j.op_id }}</code></td><td>{{ j.name }}</td><td>{{ m.status({"committed": "ok", "rolled-back": "warn", "rollback-failed": "crit", "failed-no-rollback": "crit"}.get(j.status, "unknown"), j.status) }}</td><td>{{ j.steps }}</td><td>{{ j.time }}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">Empty journal.</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+<section class="card" aria-labelledby="h-audit">
+  <h2 id="h-audit">Admin audit trail (latest 50)</h2>
+  <div class="table-wrap"><table class="compact"><thead><tr><th scope="col">Time</th><th scope="col">Actor</th><th scope="col">Action</th><th scope="col">Target</th><th scope="col">Result</th><th scope="col">Address</th></tr></thead><tbody>
+  {% for a in audit %}<tr><td>{{ a.time }}</td><td>{{ a.actor }}</td><td>{{ a.action }}</td><td>{{ a.target or "-" }}</td><td>{{ a.result }}</td><td>{{ a.ip or "-" }}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">No entry.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

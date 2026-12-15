@@ -1,0 +1,52 @@
+# Managed by local-ai-infra ("local-ai web setup"). Do not edit: the installer detects
+# manual changes and refuses to overwrite them without --force (a backup is always kept).
+# Add your own site blocks in ${confd}/*.caddy (imported at the end).
+#
+# Directives verified against https://caddyserver.com/docs (2026-12-15) and validated with
+# "caddy adapt --validate" of Caddy ${caddy_version}.
+{
+	# No admin API: configuration changes go through the installer + a service restart.
+	admin off
+	http_port ${http_port}
+	https_port ${https_port}
+${global_extra}	servers {
+		# Plain HTTP sent to the HTTPS port is answered with a redirect.
+		listener_wrappers {
+			http_redirect
+			tls
+		}
+	}
+}
+
+${site_addresses} {
+${tls_block}
+	encode zstd gzip
+	request_body {
+		max_size 10MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+	# Caddy already redacts Authorization/Cookie headers in access logs; x-api-key (used by
+	# Anthropic-style clients when /v1 is routed through this site) must be removed explicitly.
+	log {
+		format filter {
+			request>headers>X-Api-Key delete
+		}
+	}
+
+	redir / /admin/ 302
+
+	handle /admin* {
+		reverse_proxy ${app_upstream}
+	}
+${optional_routes}
+	handle {
+		respond "Not found" 404
+	}
+}
+
+import ${confd}/*.caddy

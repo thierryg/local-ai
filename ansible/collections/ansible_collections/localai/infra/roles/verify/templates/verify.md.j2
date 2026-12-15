@@ -1,0 +1,12 @@
+# Verify report: {{ inventory_hostname }}
+
+- Tool: {{ localai_verify_version.stdout | default('not installed') }}
+- Verdict: **{{ localai_verify_summary.verdict }}**
+  ({{ localai_verify_summary.counts.pass }} pass, {{ localai_verify_summary.counts.warn }} warn,
+  {{ localai_verify_summary.counts.fail }} fail, {{ localai_verify_summary.counts.skip }} skip)
+
+| Check | Status | Detail |
+|---|---|---|
+{% for c in localai_verify_checks %}
+| {{ c.name }} | {{ c.status }} | {{ c.detail | string | replace('|', '/') }} |
+{% endfor %}

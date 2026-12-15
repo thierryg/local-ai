@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ name }} logs{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ name }} · recent logs</h1>
+<p class="muted">Last 200 journal lines (<code>journalctl --unit</code>), secrets redacted, refreshed every 15 seconds. <a href="/admin/runtimes">Back to runtimes</a></p></div>
+<div hx-get="/admin/runtimes/{{ name }}/logs" hx-trigger="every 15s" hx-swap="innerHTML">
+{% include "_lines.html" %}
+</div>
+{% endblock %}

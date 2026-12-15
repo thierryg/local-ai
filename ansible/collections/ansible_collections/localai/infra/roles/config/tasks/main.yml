@@ -1,0 +1,125 @@
+---
+- name: Check the runtime list
+  ansible.builtin.assert:
+    that:
+      - localai_runtimes | length > 0
+      - localai_runtimes | unique | length == localai_runtimes | length
+    fail_msg: "localai_runtimes must list at least one runtime, without duplicates"
+    quiet: true
+  tags: [localai_config]
+
+- name: Create the service group
+  ansible.builtin.group:
+    name: "{{ localai_service_group }}"
+    system: true
+  when: localai_manage_service_account
+  become: true
+  tags: [localai_config]
+
+- name: Create the service account
+  ansible.builtin.user:
+    name: "{{ localai_service_user }}"
+    group: "{{ localai_service_group }}"
+    system: true
+    create_home: false
+    home: "{{ localai_state_dir }}"
+    shell: /usr/sbin/nologin
+    password: "!"
+    update_password: on_create
+  when: localai_manage_service_account
+  become: true
+  tags: [localai_config]
+
+- name: Create the relocated root
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ localai_prefix }}"
+    - "{{ localai_prefix }}/etc"
+  when: localai_prefix | length > 0
+  become: true
+  tags: [localai_config]
+
+- name: Provide os-release inside the relocated root
+  ansible.builtin.copy:
+    src: /etc/os-release
+    dest: "{{ localai_prefix }}/etc/os-release"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+  when: localai_prefix | length > 0
+  become: true
+  tags: [localai_config]
+
+- name: Create the configuration directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: "{{ localai_etc_dir }}", group: "{{ localai_service_group if localai_manage_service_account else 'root' }}", mode: "0750"}
+    - {path: "{{ localai_tokens_dir }}", group: root, mode: "0700"}
+    - {path: "{{ localai_ansible_secrets_dir }}", group: root, mode: "0700"}
+  loop_control:
+    label: "{{ item.path }}"
+  become: true
+  tags: [localai_config]
+
+- name: Render and validate config.yaml
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: "{{ localai_config_file }}"
+    owner: root
+    group: "{{ localai_service_group if localai_manage_service_account else 'root' }}"
+    mode: "0640"
+    backup: true
+    validate: "{{ localai_venv_python }} {{ localai_config_checker }} validate %s"
+  register: localai_config_template
+  become: true
+  tags: [localai_config]
+
+- name: Write the web console administrator password
+  ansible.builtin.copy:
+    content: "{{ localai_web_admin_password }}"
+    dest: "{{ localai_admin_password_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  when: localai_web_admin_password | length > 0
+  no_log: true
+  become: true
+  tags: [localai_config, localai_secrets]
+
+- name: Write the Hugging Face token
+  ansible.builtin.copy:
+    content: "{{ localai_hf_token }}"
+    dest: "{{ localai_hf_token_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  when: localai_hf_token | length > 0
+  no_log: true
+  become: true
+  tags: [localai_config, localai_secrets]
+
+- name: Read the effective configuration with the tool's schema
+  ansible.builtin.command:
+    argv: ["{{ localai_venv_python }}", "{{ localai_config_checker }}", validate, "{{ localai_config_file }}"]
+  register: localai_config_effective_out
+  changed_when: false
+  check_mode: false
+  failed_when: localai_config_effective_out.rc != 0 and not ansible_check_mode
+  become: true
+  tags: [localai_config, always]
+
+- name: Expose the effective configuration to the other roles
+  ansible.builtin.set_fact:
+    localai_effective_config: "{{ (localai_config_effective_out.stdout | localai.infra.cli_json).effective | default({}) }}"
+  tags: [localai_config, always]

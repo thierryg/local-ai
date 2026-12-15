@@ -1,0 +1,104 @@
+---
+# Rolling upgrade of the tool and of what it installs.
+#   * serial batches (localai_upgrade_serial, default 1 host) and max_fail_percentage
+#     (default 0: the first failed host stops the rollout);
+#   * pre-checks: readiness gate + healthy verify before touching a host, then a backup;
+#   * upgrade: new wheel (role tool), config.yaml, `local-ai install`, deep verify;
+#   * on any failure: `local-ai rollback` of the operation committed during this run, the
+#     previous wheel reinstalled, a verify report, then the host is marked failed.
+- name: Preflight gate (no change)
+  hosts: localai_servers
+  any_errors_fatal: true
+  gather_facts: true
+  tasks:
+    - name: Check prerequisites and readiness with the installed tool
+      ansible.builtin.import_role:
+        name: localai.infra.preflight
+
+- name: Rolling upgrade
+  hosts: localai_servers
+  serial: "{{ localai_upgrade_serial | default(1) }}"
+  max_fail_percentage: "{{ localai_upgrade_max_fail_percentage | default(0) }}"
+  gather_facts: true
+  tasks:
+    - name: Require a healthy host before the upgrade
+      ansible.builtin.include_role:
+        name: localai.infra.verify
+      vars:
+        localai_verify_write_reports: false
+        localai_verify_fail_on_error: "{{ localai_upgrade_require_healthy | default(true) }}"
+
+    - name: Read the installed package record
+      ansible.builtin.slurp:
+        src: "{{ localai_ansible_state_dir | default('/var/lib/local-ai-ansible') }}/tool.json"
+      register: localai_upgrade_tool_state
+      failed_when: false
+      become: true
+
+    - name: Remember the package to go back to
+      ansible.builtin.set_fact:
+        localai_upgrade_previous: >-
+          {{ (localai_upgrade_tool_state.content | b64decode | from_json) if localai_upgrade_tool_state.content is defined else {} }}
+
+    - name: Back up configuration and state
+      ansible.builtin.include_role:
+        name: localai.infra.backup
+
+    - name: Upgrade, with rollback on failure
+      block:
+        - name: Install the new tool version
+          ansible.builtin.include_role:
+            name: localai.infra.tool
+
+        - name: Render config.yaml
+          ansible.builtin.include_role:
+            name: localai.infra.config
+
+        - name: Run local-ai install with the new version
+          ansible.builtin.include_role:
+            name: localai.infra.server
+
+        - name: Verify after the upgrade
+          ansible.builtin.include_role:
+            name: localai.infra.verify
+          vars:
+            localai_verify_fail_on_error: true
+
+      rescue:
+        - name: Report the failure
+          ansible.builtin.debug:
+            msg: >-
+              upgrade failed on {{ inventory_hostname }} at '{{ ansible_failed_task.name | default('?') }}';
+              rolling back operation {{ localai_last_op_id | default('') or '(none committed)' }}
+              and reinstalling {{ localai_upgrade_previous.package | default('(unknown package)') }}
+
+        - name: Roll back the operation committed by this run
+          ansible.builtin.include_role:
+            name: localai.infra.rollback
+          vars:
+            localai_rollback_op_id: "{{ localai_last_op_id }}"
+            localai_rollback_confirm: "{{ localai_last_op_id }}"
+          when: localai_last_op_id | default('') | length > 0
+
+        - name: Reinstall the previous tool version
+          ansible.builtin.command:
+            argv:
+              - "{{ localai_venv_dir }}/bin/pip"
+              - install
+              - --disable-pip-version-check
+              - --no-input
+              - --force-reinstall
+              - "{{ localai_upgrade_previous.package }}"
+          when: localai_upgrade_previous.package is defined
+          changed_when: true
+          become: true
+
+        - name: Report the state after the rollback
+          ansible.builtin.include_role:
+            name: localai.infra.verify
+          vars:
+            localai_verify_fail_on_error: false
+
+        - name: Mark the host as failed
+          ansible.builtin.fail:
+            msg: "upgrade of {{ inventory_hostname }} failed and was rolled back; see the verify report"

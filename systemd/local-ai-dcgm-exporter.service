@@ -1,0 +1,25 @@
+# Managed by local-ai-infra (`local-ai monitoring install`). Rendered from systemd/ in the
+# source tree; @...@ placeholders are substituted at install time.
+# NVIDIA DCGM exporter @VERSION@ in the official container, pinned by digest; published on
+# 127.0.0.1:9400 only. Flags follow the upstream README invocation
+# (--gpus all / CDI device, --cap-add SYS_ADMIN for profiling metrics).
+# The container engine needs privileges, so systemd sandboxing is limited here.
+
+[Unit]
+Description=local-ai NVIDIA DCGM exporter (container)
+Documentation=https://github.com/NVIDIA/dcgm-exporter
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStartPre=-@ENGINE@ rm -f local-ai-dcgm-exporter
+ExecStart=@ENGINE@ run --rm --name local-ai-dcgm-exporter @GPU_FLAGS@ --cap-add SYS_ADMIN -p 127.0.0.1:9400:9400 @IMAGE@
+ExecStop=@ENGINE@ stop -t 10 local-ai-dcgm-exporter
+Restart=on-failure
+RestartSec=15s
+NoNewPrivileges=yes
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

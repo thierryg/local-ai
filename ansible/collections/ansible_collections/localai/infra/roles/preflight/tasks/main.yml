@@ -1,0 +1,157 @@
+---
+- name: Find the mount points of the checked paths
+  ansible.builtin.set_fact:
+    localai_preflight_mounts: >-
+      {{ localai_preflight_mounts | default([])
+         + [{'path': item, 'mount': ansible_facts['mounts'] | localai.infra.mount_for(item)}] }}
+  loop: "{{ localai_preflight_paths }}"
+  tags: [localai_preflight]
+
+- name: Evaluate host prerequisites
+  ansible.builtin.set_fact:
+    localai_preflight_checks:
+      - name: os.family
+        status: "{{ 'pass' if ansible_facts['os_family'] in localai_preflight_supported_families else 'fail' }}"
+        detail: "{{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }} ({{ ansible_facts['os_family'] }})"
+      - name: cpu.architecture
+        status: "{{ 'pass' if ansible_facts['architecture'] in localai_preflight_supported_architectures else 'fail' }}"
+        detail: "{{ ansible_facts['architecture'] }}"
+      - name: memory.total
+        status: "{{ 'pass' if ansible_facts['memtotal_mb'] | int >= localai_preflight_min_memory_mb else 'warn' }}"
+        detail: "{{ ansible_facts['memtotal_mb'] }} MiB (minimum {{ localai_preflight_min_memory_mb }} MiB)"
+      - name: init.systemd
+        status: >-
+          {{ 'pass' if ansible_facts['service_mgr'] | default('') == 'systemd'
+             else ('fail' if localai_preflight_require_systemd | bool else 'skip') }}
+        detail: "service manager: {{ ansible_facts['service_mgr'] | default('unknown') }}"
+  tags: [localai_preflight]
+
+- name: Evaluate free space
+  ansible.builtin.set_fact:
+    localai_preflight_checks: >-
+      {{ localai_preflight_checks + [{
+           'name': 'disk.free ' ~ item.path,
+           'status': ('skip' if not item.mount else
+                      ('pass' if (item.mount.size_available | int) >= localai_preflight_min_free_gib * 1073741824 else 'warn')),
+           'detail': ('mount not found' if not item.mount else
+                      ((item.mount.size_available | int / 1073741824) | round(1)) ~ ' GiB free on ' ~ item.mount.mount
+                      ~ ' (minimum ' ~ localai_preflight_min_free_gib ~ ' GiB)')}] }}
+  loop: "{{ localai_preflight_mounts }}"
+  loop_control:
+    label: "{{ item.path }}"
+  tags: [localai_preflight]
+
+- name: Run the tool's readiness report
+  when: localai_preflight_system_check
+  tags: [localai_preflight]
+  block:
+    - name: Check that the tool is installed
+      ansible.builtin.stat:
+        path: "{{ localai_cli }}"
+      register: localai_preflight_cli
+
+    - name: Run local-ai system check
+      ansible.builtin.command:
+        argv: ["{{ localai_cli }}", --json, --no-color, system, check]
+        stdin: ""
+      # Always the real host: /proc and /sys are not relocated.
+      environment: "{{ localai_cli_environment | combine({'LOCAL_AI_ROOT': '/'}) }}"
+      register: localai_preflight_system
+      changed_when: false
+      check_mode: false
+      failed_when: localai_preflight_system.rc not in [0, 4, 14]
+      when: localai_preflight_cli.stat.exists
+
+    - name: Add the readiness verdict to the checks
+      vars:
+        localai_preflight_report: "{{ localai_preflight_system.stdout | default('') | localai.infra.cli_json }}"
+        localai_preflight_failed_ids: >-
+          {{ localai_preflight_report.checks | default([]) | selectattr('status', 'equalto', 'fail') | map(attribute='id') | list }}
+        localai_preflight_waived: >-
+          {{ localai_preflight_failed_ids | length > 0
+             and localai_preflight_failed_ids | difference(localai_preflight_waived_checks) | length == 0 }}
+      ansible.builtin.set_fact:
+        localai_preflight_readiness: "{{ localai_preflight_report }}"
+        localai_preflight_checks: >-
+          {{ localai_preflight_checks + [{
+               'name': 'local-ai.system-check',
+               'status': ('skip' if not localai_preflight_cli.stat.exists
+                          else 'warn' if localai_preflight_system.rc == 4 and localai_preflight_waived
+                          else {0: 'pass', 14: 'warn', 4: 'fail'}[localai_preflight_system.rc]),
+               'detail': ('tool not installed (run role localai.infra.tool first)' if not localai_preflight_cli.stat.exists
+                          else 'verdict ' ~ (localai_preflight_report.verdict | default('?'))
+                               ~ ', exit ' ~ localai_preflight_system.rc
+                               ~ ((', failed: ' ~ (localai_preflight_failed_ids | join(','))) if localai_preflight_failed_ids else '')
+                               ~ (' (waived by localai_preflight_waived_checks)' if localai_preflight_waived else ''))}] }}
+
+- name: Summarize the preflight
+  ansible.builtin.set_fact:
+    localai_preflight_summary: "{{ localai_preflight_checks | localai.infra.check_summary(localai_warning_is_failure) }}"
+  tags: [localai_preflight]
+
+- name: Write the per-host reports on the controller
+  when: localai_preflight_write_reports
+  delegate_to: localhost
+  become: false
+  tags: [localai_preflight]
+  block:
+    - name: Create the report directory
+      ansible.builtin.file:
+        path: "{{ localai_report_dir }}/{{ inventory_hostname }}"
+        state: directory
+        mode: "0750"
+
+    - name: Write preflight.json
+      ansible.builtin.copy:
+        content: >-
+          {{ {'host': inventory_hostname, 'summary': localai_preflight_summary,
+              'checks': localai_preflight_checks,
+              'readiness': localai_preflight_readiness | default(None)} | to_nice_json(indent=2) }}
+        dest: "{{ localai_report_dir }}/{{ inventory_hostname }}/preflight.json"
+        mode: "0640"
+      # Controller-side report: refreshed on every run, not a change of the managed host.
+      changed_when: false
+
+    - name: Write preflight.md
+      ansible.builtin.template:
+        src: preflight.md.j2
+        dest: "{{ localai_report_dir }}/{{ inventory_hostname }}/preflight.md"
+        mode: "0640"
+      # Controller-side report: refreshed on every run, not a change of the managed host.
+      changed_when: false
+
+- name: Write the fleet summary on the controller
+  when: localai_preflight_write_reports
+  run_once: true
+  delegate_to: localhost
+  become: false
+  tags: [localai_preflight]
+  block:
+    - name: Write fleet-preflight.json
+      ansible.builtin.copy:
+        content: >-
+          {{ dict(ansible_play_hosts | zip(ansible_play_hosts | map('extract', hostvars, 'localai_preflight_summary'))) | to_nice_json(indent=2) }}
+        dest: "{{ localai_report_dir }}/fleet-preflight.json"
+        mode: "0640"
+      # Controller-side report: refreshed on every run, not a change of the managed host.
+      changed_when: false
+
+    - name: Write fleet-preflight.md
+      ansible.builtin.template:
+        src: fleet-preflight.md.j2
+        dest: "{{ localai_report_dir }}/fleet-preflight.md"
+        mode: "0640"
+      # Controller-side report: refreshed on every run, not a change of the managed host.
+      changed_when: false
+
+- name: Gate the deployment on the preflight verdict
+  ansible.builtin.assert:
+    that:
+      - localai_preflight_summary.verdict != 'FAILED' or not localai_preflight_fail_on_not_ready
+    fail_msg: >-
+      preflight FAILED on {{ inventory_hostname }}:
+      {{ localai_preflight_checks | selectattr('status', 'in', ['fail'] + (['warn'] if localai_warning_is_failure else []))
+         | map(attribute='name') | join(', ') }}
+      (report: {{ localai_report_dir }}/{{ inventory_hostname }}/preflight.md)
+    success_msg: "preflight {{ localai_preflight_summary.verdict }} on {{ inventory_hostname }}"
+  tags: [localai_preflight]

@@ -1,0 +1,74 @@
+---
+- name: Summarize the checks
+  ansible.builtin.set_fact:
+    localai_verify_summary: "{{ localai_verify_checks | localai.infra.check_summary(localai_warning_is_failure) }}"
+
+- name: Write the per-host reports on the controller
+  when: localai_verify_write_reports
+  delegate_to: localhost
+  become: false
+  block:
+    - name: Create the report directory
+      ansible.builtin.file:
+        path: "{{ localai_report_dir }}/{{ inventory_hostname }}"
+        state: directory
+        mode: "0750"
+
+    - name: Write verify.json
+      ansible.builtin.copy:
+        content: >-
+          {{ {'host': inventory_hostname, 'tool_version': (localai_verify_version.stdout | default('')),
+              'summary': localai_verify_summary, 'checks': localai_verify_checks} | to_nice_json(indent=2) }}
+        dest: "{{ localai_report_dir }}/{{ inventory_hostname }}/verify.json"
+        mode: "0640"
+      # Controller-side report: refreshed on every run, not a change of the managed host.
+      changed_when: false
+
+    - name: Write verify.md
+      ansible.builtin.template:
+        src: verify.md.j2
+        dest: "{{ localai_report_dir }}/{{ inventory_hostname }}/verify.md"
+        mode: "0640"
+      # Controller-side report: refreshed on every run, not a change of the managed host.
+      changed_when: false
+
+- name: Write the fleet summary on the controller
+  when: localai_verify_write_reports
+  run_once: true
+  delegate_to: localhost
+  become: false
+  block:
+    - name: Write fleet-verify.json
+      ansible.builtin.copy:
+        content: >-
+          {{ dict(ansible_play_hosts | zip(ansible_play_hosts | map('extract', hostvars, 'localai_verify_summary'))) | to_nice_json(indent=2) }}
+        dest: "{{ localai_report_dir }}/fleet-verify.json"
+        mode: "0640"
+      # Controller-side report: refreshed on every run, not a change of the managed host.
+      changed_when: false
+
+    - name: Write fleet-verify.md
+      ansible.builtin.template:
+        src: fleet-verify.md.j2
+        dest: "{{ localai_report_dir }}/fleet-verify.md"
+        mode: "0640"
+      # Controller-side report: refreshed on every run, not a change of the managed host.
+      changed_when: false
+
+- name: Show the failed checks
+  ansible.builtin.debug:
+    msg: "{{ localai_verify_checks | selectattr('status', 'in', ['fail', 'warn']) | map(attribute='name') | list }}"
+  when: localai_verify_summary.verdict != 'PASSED'
+
+- name: Gate on the verify verdict
+  ansible.builtin.assert:
+    that:
+      - localai_verify_summary.verdict != 'FAILED'
+    fail_msg: >-
+      verify FAILED on {{ inventory_hostname }}:
+      {{ localai_verify_checks | selectattr('status', 'equalto', 'fail') | map(attribute='name') | join(', ') }}
+      (report: {{ localai_report_dir }}/{{ inventory_hostname }}/verify.md)
+    success_msg: >-
+      verify {{ localai_verify_summary.verdict }} on {{ inventory_hostname }}
+      ({{ localai_verify_summary.counts }})
+  when: localai_verify_fail_on_error

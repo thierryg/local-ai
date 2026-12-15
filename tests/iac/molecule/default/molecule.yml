@@ -1,0 +1,74 @@
+---
+# Converge -> idempotence -> verify of the real playbooks (deploy.yml) on disposable
+# containers. systemd is not PID 1 in these containers: the tool's installation runs in
+# --dry-run under a relocated root; see docs/deployment/ansible.md (test pyramid).
+dependency:
+  name: galaxy
+  enabled: false
+driver:
+  name: docker
+platforms:
+  - name: localai-molecule-debian13
+    image: debian:13
+    pre_build_image: true
+    command: sleep infinity
+    groups: [localai_servers]
+  - name: localai-molecule-rocky9
+    image: rockylinux:9
+    pre_build_image: true
+    command: sleep infinity
+    groups: [localai_servers]
+  - name: localai-molecule-ubuntu2404
+    image: ubuntu:24.04
+    pre_build_image: true
+    command: sleep infinity
+    groups: [localai_servers]
+provisioner:
+  name: ansible
+  env:
+    ANSIBLE_COLLECTIONS_PATH: ${MOLECULE_PROJECT_DIRECTORY}/../../ansible/collections:${MOLECULE_PROJECT_DIRECTORY}/.cache/collections
+    ANSIBLE_CALLBACK_RESULT_FORMAT: yaml
+  config_options:
+    defaults:
+      interpreter_python: auto_silent
+      gathering: implicit
+  playbooks:
+    prepare: ../shared/prepare.yml
+  inventory:
+    group_vars:
+      localai_servers:
+        localai_tool_source: local
+        localai_tool_wheel_path: ${LOCALAI_WHEEL}
+        localai_root: /srv/localai-root
+        localai_install_mode: dry-run
+        localai_report_dir: ${MOLECULE_PROJECT_DIRECTORY}/.cache/reports/${MOLECULE_SCENARIO_NAME}
+        localai_runtimes: [llama.cpp]
+        localai_models:
+          - id: qwen3-8b-gguf
+            quantization: Q4_K_M
+        localai_server: {bind_address: 127.0.0.1, api_port: 8443}
+        localai_runtime_settings: {llama_cpp: {models_max: 2}}
+        localai_monitoring: {enabled: true, prometheus_retention: 15d}
+        localai_security: {require_token: true}
+        localai_web_enabled: true
+        localai_web_tls_mode: internal
+        localai_web_port: 9443
+        localai_web_admin_user: admin
+        # Test secrets (not real): verify.yml proves they never reach logs or reports.
+        localai_web_admin_password: "Molecule-Admin-Passphrase-7f3c9a"
+        localai_hf_token: "hf_moleculeFakeToken9d2e1b"
+        localai_preflight_min_memory_mb: 512
+        localai_preflight_min_free_gib: 1
+        # systemd is not PID 1 in these containers (stated, not hidden: reported as warn).
+        localai_preflight_waived_checks: [systemd]
+scenario:
+  test_sequence:
+    - destroy
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - verify
+    - destroy
+verifier:
+  name: ansible

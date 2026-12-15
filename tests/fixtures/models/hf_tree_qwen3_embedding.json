@@ -1,0 +1,18 @@
+[
+  {"type": "directory", "oid": "4c1b3a4e9a7f0d2d8e57fb6a1d1c0a6e3b5d9f01", "size": 0, "path": "1_Pooling"},
+  {"type": "file", "oid": "a6344aac8c09253b3b630fb776ae94478aa0275b", "size": 1519, "path": ".gitattributes"},
+  {"type": "file", "oid": "0c3a1e6f3f6f7f0a0b2b9d1c4e5f60718293a4b5", "size": 313, "path": "1_Pooling/config.json"},
+  {"type": "file", "oid": "1d2e3f405162738495a6b7c8d9e0f1a2b3c4d5e6", "size": 16432, "path": "README.md"},
+  {"type": "file", "oid": "2e3f405162738495a6b7c8d9e0f1a2b3c4d5e6f7", "size": 727, "path": "config.json"},
+  {"type": "file", "oid": "3f405162738495a6b7c8d9e0f1a2b3c4d5e6f708", "size": 215, "path": "config_sentence_transformers.json"},
+  {"type": "file", "oid": "405162738495a6b7c8d9e0f1a2b3c4d5e6f70819", "size": 117, "path": "generation_config.json"},
+  {"type": "file", "oid": "5162738495a6b7c8d9e0f1a2b3c4d5e6f708192a", "size": 1671853, "path": "merges.txt"},
+  {"type": "file", "oid": "62738495a6b7c8d9e0f1a2b3c4d5e6f708192a3b", "size": 1191586416, "path": "model.safetensors",
+   "lfs": {"oid": "0437e45c94563b09e13cb7a64478fc406947a93cb34a7e05870fc8dcd48e23fd", "size": 1191586416, "pointerSize": 135},
+   "xetHash": "9a8b7c6d5e4f30211203f4e5d6c7b8a99a8b7c6d5e4f30211203f4e5d6c7b8a9"},
+  {"type": "file", "oid": "738495a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c", "size": 349, "path": "modules.json"},
+  {"type": "file", "oid": "8495a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d", "size": 11423705, "path": "tokenizer.json",
+   "lfs": {"oid": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4", "size": 11423705, "pointerSize": 133}},
+  {"type": "file", "oid": "95a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e", "size": 9706, "path": "tokenizer_config.json"},
+  {"type": "file", "oid": "a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f", "size": 2776833, "path": "vocab.json"}
+]

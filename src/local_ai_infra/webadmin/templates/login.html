@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Sign in · local-ai admin</title>
+  <link rel="stylesheet" href="/admin/static/css/admin.css">
+</head>
+<body class="login-page">
+<main id="main" class="login-card">
+  <h1><span aria-hidden="true">&#9670;</span> local-ai <span class="muted">admin console</span></h1>
+  {% if dev %}<p class="badge warn">Development mode: demo data</p>{% endif %}
+  {% if error %}<div class="notice notice-error" role="alert"><span aria-hidden="true">&#10006;</span> <strong>Error:</strong> {{ error }}</div>{% endif %}
+  {% if setup_needed %}<div class="notice notice-warn" role="status"><span aria-hidden="true">&#9888;</span> No administrator account exists. Run <code>sudo local-ai web set-password --user admin</code> on the server.</div>{% endif %}
+  <form method="post" action="/admin/login" autocomplete="on">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label for="username">User name</label>
+    <input id="username" name="username" autocomplete="username" required maxlength="64" autofocus autocapitalize="none" spellcheck="false">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="1024">
+    <button class="btn primary wide" type="submit">Sign in</button>
+  </form>
+  <p class="muted small">Sessions expire after 30 minutes of inactivity. All actions are audited.</p>
+</main>
+</body>
+</html>

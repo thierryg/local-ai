@@ -1,0 +1,250 @@
+# local-ai-infra recording and alerting rules.
+#
+# Metric names verified 2026-12-15:
+#   * runtimes: docs/research/runtimes.md §17, observability.md §2 (mirrored in
+#     src/local_ai_infra/monitoring/normalize.py; a unit test keeps both in sync)
+#   * DCGM exporter >= 4.9 renamed fields (observability.md §1.1, etc/default-counters.csv):
+#     ratios are 0-1, framebuffer is in bytes
+#   * node_exporter PSI: node_pressure_{cpu,memory,io}_waiting_seconds_total ("some"),
+#     node_pressure_{memory,io}_stalled_seconds_total ("full") (collector/pressure_linux.go)
+# Thresholds are starting points: tune them per host.
+
+groups:
+  # ---------------------------------------------------------------------------------
+  # Runtime normalization: vllm:*, sglang:*, llamacpp:*, ovms_* -> local_ai_runtime_*
+  # ---------------------------------------------------------------------------------
+  - name: local-ai-runtime-normalization
+    interval: 30s
+    rules:
+      - record: local_ai_runtime_requests_running
+        expr: label_replace(vllm:num_requests_running, "runtime", "vllm", "", "")
+      - record: local_ai_runtime_requests_running
+        expr: label_replace(sglang:num_running_reqs, "runtime", "sglang", "", "")
+      - record: local_ai_runtime_requests_running
+        expr: label_replace(llamacpp:requests_processing, "runtime", "llama.cpp", "", "")
+      - record: local_ai_runtime_requests_running
+        expr: label_replace(ovms_llm_scheduled_requests, "runtime", "ovms", "", "")
+
+      - record: local_ai_runtime_requests_waiting
+        expr: label_replace(vllm:num_requests_waiting, "runtime", "vllm", "", "")
+      - record: local_ai_runtime_requests_waiting
+        expr: label_replace(sglang:num_queue_reqs, "runtime", "sglang", "", "")
+      - record: local_ai_runtime_requests_waiting
+        expr: label_replace(llamacpp:requests_deferred, "runtime", "llama.cpp", "", "")
+      - record: local_ai_runtime_requests_waiting
+        expr: label_replace(ovms_infer_req_queue_size, "runtime", "ovms", "", "")
+
+      - record: local_ai_runtime_kv_cache_usage_ratio
+        expr: label_replace(vllm:kv_cache_usage_perc, "runtime", "vllm", "", "")
+      - record: local_ai_runtime_kv_cache_usage_ratio
+        expr: label_replace(sglang:token_usage, "runtime", "sglang", "", "")
+      - record: local_ai_runtime_kv_cache_usage_ratio
+        expr: label_replace(ovms_kv_cache_utilization_percent / 100, "runtime", "ovms", "", "")
+
+      - record: local_ai_runtime_prompt_tokens:rate5m
+        expr: label_replace(sum by (job, instance) (rate(vllm:prompt_tokens_total[5m])), "runtime", "vllm", "", "")
+      - record: local_ai_runtime_prompt_tokens:rate5m
+        expr: label_replace(sum by (job, instance) (rate(sglang:prompt_tokens_total[5m])), "runtime", "sglang", "", "")
+      - record: local_ai_runtime_prompt_tokens:rate5m
+        expr: label_replace(sum by (job, instance) (rate(llamacpp:prompt_tokens_total[5m])), "runtime", "llama.cpp", "", "")
+
+      - record: local_ai_runtime_generation_tokens:rate5m
+        expr: label_replace(sum by (job, instance) (rate(vllm:generation_tokens_total[5m])), "runtime", "vllm", "", "")
+      - record: local_ai_runtime_generation_tokens:rate5m
+        expr: label_replace(sum by (job, instance) (rate(sglang:generation_tokens_total[5m])), "runtime", "sglang", "", "")
+      - record: local_ai_runtime_generation_tokens:rate5m
+        expr: label_replace(sum by (job, instance) (rate(llamacpp:tokens_predicted_total[5m])), "runtime", "llama.cpp", "", "")
+
+      - record: local_ai_runtime_generation_tokens_per_second
+        expr: label_replace(sglang:gen_throughput, "runtime", "sglang", "", "")
+      - record: local_ai_runtime_generation_tokens_per_second
+        expr: label_replace(llamacpp:predicted_tokens_seconds, "runtime", "llama.cpp", "", "")
+
+      - record: local_ai_runtime_ttft_seconds:p95
+        expr: label_replace(histogram_quantile(0.95, sum by (le, job, instance) (rate(vllm:time_to_first_token_seconds_bucket[5m]))), "runtime", "vllm", "", "")
+      - record: local_ai_runtime_ttft_seconds:p95
+        expr: label_replace(histogram_quantile(0.95, sum by (le, job, instance) (rate(sglang:time_to_first_token_seconds_bucket[5m]))), "runtime", "sglang", "", "")
+      - record: local_ai_runtime_ttft_seconds:p95
+        expr: label_replace(histogram_quantile(0.95, sum by (le, job, instance) (rate(ovms_llm_ttft_milliseconds_bucket[5m]))) / 1000, "runtime", "ovms", "", "")
+
+      - record: local_ai_runtime_inter_token_latency_seconds:p95
+        expr: label_replace(histogram_quantile(0.95, sum by (le, job, instance) (rate(vllm:inter_token_latency_seconds_bucket[5m]))), "runtime", "vllm", "", "")
+      - record: local_ai_runtime_inter_token_latency_seconds:p95
+        expr: label_replace(histogram_quantile(0.95, sum by (le, job, instance) (rate(sglang:inter_token_latency_seconds_bucket[5m]))), "runtime", "sglang", "", "")
+      - record: local_ai_runtime_inter_token_latency_seconds:p95
+        expr: label_replace(histogram_quantile(0.95, sum by (le, job, instance) (rate(ovms_llm_tpot_milliseconds_bucket[5m]))) / 1000, "runtime", "ovms", "", "")
+
+      - record: local_ai_runtime_e2e_request_latency_seconds:p95
+        expr: label_replace(histogram_quantile(0.95, sum by (le, job, instance) (rate(vllm:e2e_request_latency_seconds_bucket[5m]))), "runtime", "vllm", "", "")
+      - record: local_ai_runtime_e2e_request_latency_seconds:p95
+        expr: label_replace(histogram_quantile(0.95, sum by (le, job, instance) (rate(sglang:e2e_request_latency_seconds_bucket[5m]))), "runtime", "sglang", "", "")
+
+  # ---------------------------------------------------------------------------------
+  # Synthetic probes (local-ai agent). Probes run every 300 s by default: use 1h windows.
+  # ---------------------------------------------------------------------------------
+  - name: local-ai-probes
+    interval: 60s
+    rules:
+      - record: local_ai_probe_ttft_seconds:p95_1h
+        expr: histogram_quantile(0.95, sum by (le, runtime, model) (rate(local_ai_probe_ttft_seconds_bucket[1h])))
+      - record: local_ai_probe_inter_token_latency_seconds:p95_1h
+        expr: histogram_quantile(0.95, sum by (le, runtime, model) (rate(local_ai_probe_inter_token_latency_seconds_bucket[1h])))
+      - record: local_ai_probe_error_ratio:1h
+        expr: |
+          sum by (runtime, model) (increase(local_ai_probe_errors_total[1h]))
+          /
+          clamp_min(sum by (runtime, model) (increase(local_ai_probe_requests_total[1h])), 1)
+
+  # ---------------------------------------------------------------------------------
+  # Alerts
+  # ---------------------------------------------------------------------------------
+  - name: local-ai-alerts
+    rules:
+      - alert: LocalAITargetDown
+        expr: up == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} on {{ $labels.instance }} is down"
+          description: "Prometheus cannot scrape {{ $labels.instance }} (job {{ $labels.job }}) for 5 minutes. Check: systemctl status local-ai-*; local-ai monitoring status."
+
+      - alert: LocalAIGpuMemoryHigh
+        expr: DCGM_FI_DEV_FB_USED_BYTES / DCGM_FI_DEV_FB_CAPACITY_BYTES > 0.95
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GPU {{ $labels.gpu }} VRAM above 95%"
+          description: "Framebuffer use {{ $value | humanizePercentage }}. New model loads may fail with out-of-memory."
+
+      - alert: LocalAIGpuTemperatureHigh
+        expr: DCGM_FI_DEV_GPU_TEMP_CELSIUS > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GPU {{ $labels.gpu }} at {{ $value }} C"
+          description: "Sustained GPU temperature above 85 C: check cooling and clocks (thermal throttling)."
+
+      - alert: LocalAIGpuXidError
+        expr: DCGM_FI_DEV_XID_ERROR > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: "GPU {{ $labels.gpu }} reported Xid {{ $value }}"
+          description: "NVIDIA Xid error: see the kernel log (Grafana: local-ai logs dashboard, 'GPU Xid' panel)."
+
+      - alert: LocalAINodeMemoryPressure
+        expr: rate(node_pressure_memory_waiting_seconds_total[5m]) > 0.10
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Memory pressure on {{ $labels.instance }}"
+          description: "Tasks stalled on memory {{ $value | humanizePercentage }} of the time (PSI some): swapping or reclaim; model loads will be slow."
+
+      - alert: LocalAINodeIoPressure
+        expr: rate(node_pressure_io_waiting_seconds_total[5m]) > 0.30
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "I/O pressure on {{ $labels.instance }}"
+          description: "Tasks stalled on I/O {{ $value | humanizePercentage }} of the time (PSI some)."
+
+      - alert: LocalAIDiskFreeLow
+        expr: |
+          node_filesystem_avail_bytes{fstype!~"tmpfs|squashfs|overlay|ramfs"}
+            / node_filesystem_size_bytes{fstype!~"tmpfs|squashfs|overlay|ramfs"} < 0.10
+          and node_filesystem_readonly == 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Less than 10% free on {{ $labels.mountpoint }}"
+          description: "Filesystem {{ $labels.mountpoint }} ({{ $labels.device }}) is almost full; the model store and Prometheus/Loki data may be affected."
+
+      - alert: LocalAINvmeCriticalWarning
+        expr: smartctl_device_critical_warning > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: "NVMe critical warning on {{ $labels.device }}"
+          description: "SMART critical warning bitmap {{ $value }}: check smartctl -a and replace the drive if needed."
+
+      - alert: LocalAIKvCacheSaturated
+        expr: local_ai_runtime_kv_cache_usage_ratio > 0.95
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.runtime }} KV cache above 95%"
+          description: "Requests will queue or be preempted. Reduce concurrency or context length, or add VRAM."
+
+      - alert: LocalAIProbeTtftHigh
+        expr: local_ai_probe_ttft_seconds:p95_1h > 5
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Probe TTFT p95 {{ $value | humanizeDuration }} for {{ $labels.model }}"
+          description: "Client-perceived time to first token is above the 5 s SLO for 30 minutes ({{ $labels.runtime }})."
+
+      - alert: LocalAIProbeErrors
+        expr: local_ai_probe_error_ratio:1h > 0.2
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Synthetic probes failing for {{ $labels.model }} ({{ $labels.runtime }})"
+          description: "{{ $value | humanizePercentage }} of probes failed in the last hour. Error classes: local_ai_probe_errors_total by (error)."
+
+      - alert: LocalAIProbeStale
+        expr: time() - local_ai_probe_last_run_timestamp_seconds > 1800
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "No probe for {{ $labels.model }} in 30 minutes"
+          description: "The local-ai agent stopped probing: systemctl status local-ai-agent."
+
+  # ---------------------------------------------------------------------------------
+  # TLS certificates served by Caddy (console and API front). Source: local-ai agent,
+  # from /var/lib/local-ai-cert/status.json written by local-ai-cert-check.timer (twice a
+  # day). Caddy renews Let's Encrypt certificates when 1/3 of the lifetime remains
+  # (certmagic DefaultRenewalWindowRatio, verified 2026-12-15): 14 days left on a 90-day
+  # certificate already means renewal failed for ~16 days.
+  # ---------------------------------------------------------------------------------
+  - name: local-ai-tls
+    rules:
+      - alert: TLSCertExpiringSoon
+        expr: local_ai_tls_cert_not_after_seconds - time() < 14 * 86400
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "TLS certificate of {{ $labels.site }} ({{ $labels.domain }}) expires in {{ $value | humanizeDuration }}"
+          description: "Issuer {{ $labels.issuer }}. Caddy should have renewed it: journalctl -u local-ai-caddy -e (port 80 reachability, DNS, rate limits); console Certificates page or 'local-ai web cert status'. Provided certificates: upload a new one."
+
+      - alert: TLSCertExpiringCritical
+        expr: local_ai_tls_cert_not_after_seconds - time() < 7 * 86400
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "TLS certificate of {{ $labels.site }} ({{ $labels.domain }}) expires in {{ $value | humanizeDuration }}"
+          description: "Clients will refuse the connection after expiry. Fix renewal now: 'sudo local-ai web cert renew' (see docs/administration/web-console.md, Certificates)."
+
+      - alert: TLSCertCheckFailed
+        expr: |
+          local_ai_tls_cert_check_success == 0
+          or time() - local_ai_tls_cert_check_timestamp_seconds > 26 * 3600
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "TLS certificate check failing or stale for {{ $labels.site }} ({{ $labels.domain }})"
+          description: "The served certificate could not be read (handshake failed) or local-ai-cert-check.timer has not run for 26 h: systemctl status local-ai-cert-check.timer local-ai-caddy; journalctl -u local-ai-cert-check -e."

@@ -1,0 +1,620 @@
+# local-ai-infra seed model catalog: BOOTSTRAP DATA ONLY (decision D-08).
+#
+# Facts are copied from docs/research/models.md §4 (seed table) and §1.1/§1.2, as retrieved
+# on 2026-12-15 (date precision only; time set to 00:00:00Z). Run 'local-ai models refresh'
+# to replace them with live Hugging Face / Ollama registry values pinned to a commit SHA.
+#
+# Provenance labels (per field): official-api (HF API at the listed commit), official-card
+# (model card / blog), community, estimated (computed by us), unverified (null = unknown).
+# 'defaults.provenance' applies to every field an entry does not label itself.
+# Unit conversions: "128k"/"128K" context = 131072 tokens, "256K" = 262144 tokens; parameter
+# counts and repo sizes are rounded as printed in the research table; seed_sha is the
+# 12-character commit prefix of the research table (informational, never used to pin).
+schema: 1
+defaults:
+  retrieved_at: "2026-12-15T00:00:00Z"
+  provenance:
+    parameters: official-api
+    active_parameters: official-card
+    context_length: official-api
+    modalities: official-api
+    license: official-api
+    license_name: official-api
+    gated: official-api
+    formats: official-api
+    quantizations: official-api
+    runtimes: estimated            # derived from the formats (safetensors -> vLLM, GGUF -> llama.cpp/Ollama)
+    created_at: official-api       # HF createdAt = repository creation, not release date
+    repo_weights_bytes: official-api
+
+entries:
+  # ---------------------------------------------------------------- llm
+  - id: qwen3.5-9b
+    name: Qwen3.5 9B
+    organization: Qwen (Alibaba)
+    category: llm
+    source: {hf_repo: Qwen/Qwen3.5-9B}
+    modalities: [text, image]
+    parameters: 9650000000
+    context_length: 262144
+    license: apache-2.0
+    gated: false
+    formats: [safetensors]
+    runtimes: [vllm]
+    created_at: "2026-02-27T00:00:00Z"
+    seed_sha: c20223623576
+    repo_weights_bytes: 19310000000
+    notes: ["hybrid attention: 8 of 32 layers full attention (models.md §5.5)"]
+
+  - id: qwen3.5-4b
+    name: Qwen3.5 4B
+    organization: Qwen (Alibaba)
+    category: llm
+    source: {hf_repo: Qwen/Qwen3.5-4B}
+    modalities: [text, image]
+    parameters: 4660000000
+    context_length: 262144
+    license: apache-2.0
+    gated: false
+    formats: [safetensors]
+    runtimes: [vllm]
+    created_at: "2026-02-27T00:00:00Z"
+    seed_sha: 851bf6e806ef
+    repo_weights_bytes: 9320000000
+
+  - id: qwen3.8-27b
+    name: Qwen3.8 27B
+    organization: Qwen (Alibaba)
+    category: llm
+    source: {hf_repo: Qwen/Qwen3.8-27B}
+    modalities: [text, image]
+    parameters: 27800000000
+    context_length: 262144
+    license: apache-2.0
+    gated: false
+    formats: [safetensors]
+    runtimes: [vllm]
+    created_at: "2026-08-05T00:00:00Z"
+    seed_sha: 37561816e66b
+    repo_weights_bytes: 55560000000
+    provenance: {context_length: official-card}
+    notes: ["context 262,144 native, extensible to 1M per the card"]
+
+  - id: qwen3-8b-gguf
+    name: Qwen3 8B (GGUF)
+    organization: Qwen (Alibaba)
+    category: llm
+    source: {hf_repo: Qwen/Qwen3-8B-GGUF, ollama: "qwen3:8b"}
+    parameters: 8190735360
+    context_length: 40960
+    formats: [gguf]
+    runtimes: [llama.cpp, ollama]
+    notes:
+      - "parameters and context from the HF 'gguf' expand (models.md §1.1)"
+      - "Ollama qwen3:8b model layer observed at 5,225,374,496 bytes (models.md §1.2)"
+
+  - id: llama-3.1-8b-instruct
+    name: Llama 3.1 8B Instruct
+    organization: Meta
+    category: llm
+    source: {hf_repo: meta-llama/Llama-3.1-8B-Instruct}
+    modalities: [text]
+    parameters: 8030000000
+    context_length: 131072
+    license: llama3.1
+    gated: manual
+    formats: [safetensors]
+    runtimes: [vllm]
+    created_at: "2024-07-18T00:00:00Z"
+    seed_sha: 0e9e39f249a1
+    repo_weights_bytes: 16060000000
+    provenance: {context_length: official-card}
+    notes: ["repo also ships original/*.pth (pickle): excluded by the file policy",
+            "gated: needs an HF token after accepting the terms"]
+
+  - id: llama-3.2-3b-instruct
+    name: Llama 3.2 3B Instruct
+    organization: Meta
+    category: llm
+    source: {hf_repo: meta-llama/Llama-3.2-3B-Instruct}
+    modalities: [text]
+    parameters: 3210000000
+    context_length: 131072
+    license: llama3.2
+    gated: manual
+    formats: [safetensors]
+    runtimes: [vllm]
+    created_at: "2024-09-18T00:00:00Z"
+    seed_sha: 0cb88a4f764b
+    repo_weights_bytes: 6430000000
+    provenance: {context_length: official-card}
+    notes: ["repo also ships .pth (pickle): excluded by the file policy"]
+
+  - id: ministral-3-8b-instruct-2512
+    name: Ministral 3 8B Instruct 2512
+    organization: Mistral AI
+    category: llm
+    source: {hf_repo: mistralai/Ministral-3-8B-Instruct-2512}
+    modalities: [text, image]
+    parameters: 8900000000
+    context_length: 262144
+    license: apache-2.0
+    gated: false
+    formats: [safetensors]
+    quantizations: [FP8]
+    runtimes: [vllm]
+    created_at: "2025-10-31T00:00:00Z"
+    seed_sha: d2ff65a33fc5
+    repo_weights_bytes: 20840000000
+    notes: ["repo size includes duplicate weight formats (dup)"]
+
+  - id: gemma-4-e4b-it
+    name: Gemma 4 E4B it
+    organization: Google
+    category: llm
+    source: {hf_repo: google/gemma-4-E4B-it}
+    modalities: [text, image, audio]
+    parameters: 8000000000
+    context_length: 131072
+    license: apache-2.0
+    gated: false
+    formats: [safetensors]
+    runtimes: [vllm]
+    created_at: "2026-03-02T00:00:00Z"
+    seed_sha: 4ecc2ba63bca
+    repo_weights_bytes: 15990000000
+    provenance: {context_length: official-card}
+    notes: ["8.0B stored, 4.5B effective (card)"]
+
+  - id: gemma-4-31b-it
+    name: Gemma 4 31B it
+    organization: Google
+    category: llm
+    source: {hf_repo: google/gemma-4-31B-it}
+    modalities: [text, image]
+    parameters: 31300000000
+    context_length: 262144
+    license: apache-2.0
+    gated: false
+    formats: [safetensors]
+    runtimes: [vllm]
+    created_at: "2026-03-11T00:00:00Z"
+    seed_sha: 842da3794eaa
+    repo_weights_bytes: 62550000000
+    provenance: {context_length: official-card}
+    notes: ["per-layer-type KV heads (global/local): the KV estimate is an upper bound"]
+
+  - id: phi-4-mini-instruct
+    name: Phi-4 mini instruct
+    organization: Microsoft
+    category: llm
+    source: {hf_repo: microsoft/Phi-4-mini-instruct}
+    modalities: [text]
+    parameters: 3840000000
+    context_length: 131072
+    license: mit
+    gated: false
+    formats: [safetensors]
+    runtimes: [vllm]
+    created_at: "2025-02-19T00:00:00Z"
+    seed_sha: cfbefacb9925
+    repo_weights_bytes: 7670000000
+
+  - id: granite-4.2-30b
+    name: Granite 4.2 30B
+    organization: IBM
+    category: llm
+    source: {hf_repo: ibm-granite/granite-4.2-30b}
+    modalities: [text]
+    parameters: 29300000000
+    context_length: 131072
+    license: apache-2.0
+    gated: false
+    formats: [safetensors]
+    runtimes: [vllm]
+    created_at: "2026-08-07T00:00:00Z"
+    seed_sha: 9e668ce1c538
+    repo_weights_bytes: 58550000000
+    provenance: {context_length: official-card}
+    notes: ["128K native, extension to 512K per the card"]
+
+  - id: glm-4.7-flash
+    name: GLM-4.7-Flash
+    organization: Z.ai
+    category: llm
+    source: {hf_repo: zai-org/GLM-4.7-Flash}
+    modalities: [text]
+    parameters: 31200000000
+    context_length: 202752
+    license: mit
+    gated: false
+    formats: [safetensors]
+    runtimes: [vllm]
+    created_at: "2026-01-19T00:00:00Z"
+    seed_sha: 7dd20894a642
+    repo_weights_bytes: 62440000000
+    notes: ["MoE (64 experts, 4 active) with MLA attention"]
+
+  - id: olmo-3.1-32b-instruct
+    name: Olmo 3.1 32B Instruct
+    organization: Ai2
+    category: llm
+    source: {hf_repo: allenai/Olmo-3.1-32B-Instruct}
+    modalities: [text]
+    parameters: 32200000000
+    context_length: 65536
+    license: apache-2.0
+    gated: false
+    formats: [safetensors]
+    runtimes: [vllm]
+    created_at: "2025-12-10T00:00:00Z"
+    seed_sha: ac0587e4a774
+    repo_weights_bytes: 64470000000
+
+  - id: gpt-oss-20b
+    name: gpt-oss-20b
+    organization: OpenAI
+    category: llm
+    source: {hf_repo: openai/gpt-oss-20b}
+    modalities: [text]
+    parameters: 21000000000
+    active_parameters: 3600000000
+    context_length: 131072
+    license: apache-2.0
+    gated: false
+    formats: [safetensors]
+    quantizations: [MXFP4]
+    runtimes: [vllm]
+    created_at: "2025-08-04T00:00:00Z"
+    seed_sha: 6cee5e81ee83
+    repo_weights_bytes: 27520000000
+    provenance: {parameters: official-card, quantizations: official-card}
+    notes: ["safetensors.total is misleading for packed MXFP4 weights (models.md §1.1)",
+            "repo also ships 13.75 GB under metal/ (excluded)"]
+
+  - id: nemotron-3-nano-30b-a3b
+    name: NVIDIA Nemotron 3 Nano 30B-A3B (BF16)
+    organization: NVIDIA
+    category: llm
+    source: {hf_repo: nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16}
+    modalities: [text]
+    parameters: 31600000000
+    active_parameters: 3000000000
+    context_length: 262144
+    license: other
+    license_name: nvidia-nemotron-open-model-license
+    gated: false
+    formats: [safetensors]
+    runtimes: [vllm]
+    created_at: "2025-12-04T00:00:00Z"
+    seed_sha: bf77c3174f68
+    repo_weights_bytes: 63160000000
+    notes: ["hybrid Mamba-2/MoE: 6 attention layers only (card)", "about 3B active (card)"]
+
+  # ---------------------------------------------------------------- reasoning
+  - id: deepseek-r1-0528-qwen3-8b
+    name: DeepSeek-R1-0528-Qwen3-8B
+    organization: DeepSeek
+    category: reasoning
+    source: {hf_repo: deepseek-ai/DeepSeek-R1-0528-Qwen3-8B}
+    modalities: [text]
+    parameters: 8190000000
+    context_length: 131072
+    license: mit
+    gated: false
+    formats: [safetensors]
+    runtimes: [vllm]
+    created_at: "2025-05-29T00:00:00Z"
+    seed_sha: 6e8885a6ff5c
+    repo_weights_bytes: 16380000000
+
+  - id: magistral-small-2509
+    name: Magistral Small 2509
+    organization: Mistral AI
+    category: reasoning
+    source: {hf_repo: mistralai/Magistral-Small-2509}
+    modalities: [text, image]
+    parameters: 24000000000
+    context_length: 131072
+    license: apache-2.0
+    gated: false
+    formats: [safetensors]
+    runtimes: [vllm]
+    created_at: "2025-09-12T00:00:00Z"
+    seed_sha: a31cc96ab10c
+    repo_weights_bytes: 96050000000
+    notes: ["repo holds about twice the BF16 size (consolidated + HF shards, dup)"]
+
+  - id: phi-4-reasoning-plus
+    name: Phi-4 reasoning plus
+    organization: Microsoft
+    category: reasoning
+    source: {hf_repo: microsoft/Phi-4-reasoning-plus}
+    modalities: [text]
+    parameters: 14700000000
+    context_length: 32768
+    license: mit
+    gated: false
+    formats: [safetensors]
+    runtimes: [vllm]
+    created_at: "2025-04-17T00:00:00Z"
+    seed_sha: 69baf8528e1b
+    repo_weights_bytes: 29320000000
+
+  - id: falcon-h1r-7b
+    name: Falcon-H1R-7B
+    organization: TII
+    category: reasoning
+    source: {hf_repo: tiiuae/Falcon-H1R-7B}
+    modalities: [text]
+    parameters: 7590000000
+    context_length: 262144
+    license: other
+    license_name: falcon-llm-license
+    gated: false
+    formats: [safetensors]
+    runtimes: [vllm]
+    created_at: "2025-10-29T00:00:00Z"
+    seed_sha: a6f74bf18138
+    repo_weights_bytes: 15170000000
+    notes: ["hybrid Mamba-attention architecture"]
+
+  # ---------------------------------------------------------------- code
+  - id: qwen3-coder-30b-a3b-instruct
+    name: Qwen3 Coder 30B-A3B Instruct
+    organization: Qwen (Alibaba)
+    category: code
+    source: {hf_repo: Qwen/Qwen3-Coder-30B-A3B-Instruct}
+    modalities: [text]
+    parameters: 30500000000
+    context_length: 262144
+    license: apache-2.0
+    gated: false
+    formats: [safetensors]
+    runtimes: [vllm]
+    created_at: "2025-07-31T00:00:00Z"
+    seed_sha: b2cff646eb4b
+    repo_weights_bytes: 61070000000
+
+  - id: devstral-small-2-24b-instruct-2512
+    name: Devstral Small 2 24B Instruct 2512
+    organization: Mistral AI
+    category: code
+    source: {hf_repo: mistralai/Devstral-Small-2-24B-Instruct-2512}
+    modalities: [text, image]
+    parameters: 24000000000
+    context_length: 393216
+    license: apache-2.0
+    gated: false
+    formats: [safetensors]
+    quantizations: [FP8]
+    runtimes: [vllm]
+    created_at: "2025-11-28T00:00:00Z"
+    seed_sha: d9ff3a2e073c
+    repo_weights_bytes: 51590000000
+    notes: ["repo size includes duplicate weight formats (dup)"]
+
+  - id: starcoder2-15b
+    name: StarCoder2 15B
+    organization: BigCode
+    category: code
+    source: {hf_repo: bigcode/starcoder2-15b}
+    modalities: [text]
+    parameters: 16000000000
+    context_length: 16384
+    license: bigcode-openrail-m
+    gated: false
+    formats: [safetensors]
+    quantizations: [F32]
+    runtimes: [vllm]
+    created_at: "2024-02-20T00:00:00Z"
+    seed_sha: 46d44742909c
+    repo_weights_bytes: 63830000000
+    notes: ["base model (not instruction-tuned); sliding window 4,096"]
+
+  # ---------------------------------------------------------------- vision
+  - id: qwen3-vl-8b-instruct
+    name: Qwen3-VL 8B Instruct
+    organization: Qwen (Alibaba)
+    category: vision
+    source: {hf_repo: Qwen/Qwen3-VL-8B-Instruct}
+    modalities: [text, image, video]
+    parameters: 8770000000
+    context_length: 262144
+    license: apache-2.0
+    gated: false
+    formats: [safetensors]
+    runtimes: [vllm]
+    created_at: "2025-10-11T00:00:00Z"
+    seed_sha: 0c351dd01ed8
+    repo_weights_bytes: 17530000000
+
+  - id: internvl3.5-8b
+    name: InternVL3.5 8B
+    organization: OpenGVLab
+    category: vision
+    source: {hf_repo: OpenGVLab/InternVL3_5-8B}
+    modalities: [text, image]
+    parameters: 8530000000
+    context_length: 40960
+    license: apache-2.0
+    gated: false
+    formats: [safetensors]
+    runtimes: [vllm]
+    created_at: "2025-08-25T00:00:00Z"
+    seed_sha: 9bb6a56ad9cc
+    repo_weights_bytes: 17060000000
+    notes: ["original repo uses custom code (auto_map): refused unless allow_remote_code lists repo@sha"]
+
+  - id: pixtral-12b-2409
+    name: Pixtral 12B 2409
+    organization: Mistral AI
+    category: vision
+    source: {hf_repo: mistralai/Pixtral-12B-2409}
+    modalities: [text, image]
+    parameters: 12000000000
+    context_length: 131072
+    license: apache-2.0
+    gated: false
+    formats: [safetensors]
+    runtimes: [vllm]
+    created_at: "2024-09-11T00:00:00Z"
+    seed_sha: a5ca2b7a9421
+    repo_weights_bytes: 25370000000
+    provenance: {parameters: official-card, context_length: official-card}
+    notes: ["12B decoder + 0.4B vision encoder (card)"]
+
+  # ---------------------------------------------------------------- audio
+  - id: whisper-large-v3-turbo
+    name: Whisper large-v3 turbo
+    organization: OpenAI
+    category: audio
+    source: {hf_repo: openai/whisper-large-v3-turbo}
+    modalities: [audio]
+    parameters: 808878080
+    license: mit
+    gated: false
+    formats: [safetensors]
+    created_at: "2024-10-01T00:00:00Z"
+    seed_sha: 41f01f3fe87f
+    repo_weights_bytes: 1620000000
+    notes: ["speech-to-text; processes 30 s audio windows"]
+
+  - id: parakeet-tdt-0.6b-v3
+    name: Parakeet TDT 0.6B v3
+    organization: NVIDIA
+    category: audio
+    source: {hf_repo: nvidia/parakeet-tdt-0.6b-v3}
+    modalities: [audio]
+    parameters: 627000000
+    license: cc-by-4.0
+    gated: false
+    formats: [safetensors]
+    created_at: "2025-08-04T00:00:00Z"
+    seed_sha: 541d1f99c6b0
+    repo_weights_bytes: 2510000000
+    notes: ["speech-to-text; repo also ships .nemo and GGUF files"]
+
+  - id: kokoro-82m
+    name: Kokoro 82M
+    organization: hexgrad
+    category: audio
+    source: {hf_repo: hexgrad/Kokoro-82M}
+    modalities: [text]
+    parameters: 82000000
+    license: apache-2.0
+    gated: false
+    formats: [pickle]
+    created_at: "2024-12-26T00:00:00Z"
+    seed_sha: f3ff3571791e
+    provenance: {parameters: official-card}
+    notes: ["text-to-speech; weights ship as .pth (pickle, 0.36 GB): refused unless allow_pickle lists repo@sha"]
+
+  # ---------------------------------------------------------------- embedding
+  - id: bge-m3
+    name: BGE-M3
+    organization: BAAI
+    category: embedding
+    source: {hf_repo: BAAI/bge-m3}
+    modalities: [text]
+    parameters: 568000000
+    context_length: 8194
+    license: mit
+    gated: false
+    formats: [pickle, onnx]
+    created_at: "2024-01-27T00:00:00Z"
+    seed_sha: 5617a9f61b02
+    provenance: {parameters: unverified}
+    notes: ["weights ship as pytorch_model.bin (pickle) + ONNX: refused by default"]
+
+  - id: qwen3-embedding-0.6b
+    name: Qwen3 Embedding 0.6B
+    organization: Qwen (Alibaba)
+    category: embedding
+    source: {hf_repo: Qwen/Qwen3-Embedding-0.6B}
+    modalities: [text]
+    parameters: 596000000
+    context_length: 32768
+    license: apache-2.0
+    gated: false
+    formats: [safetensors]
+    created_at: "2025-06-03T00:00:00Z"
+    seed_sha: 97b0c614be4d
+    repo_weights_bytes: 1190000000
+
+  - id: multilingual-e5-large-instruct
+    name: multilingual-e5-large-instruct
+    organization: Microsoft (intfloat)
+    category: embedding
+    source: {hf_repo: intfloat/multilingual-e5-large-instruct}
+    modalities: [text]
+    parameters: 560000000
+    context_length: 514
+    license: mit
+    gated: false
+    formats: [safetensors]
+    created_at: "2024-02-08T00:00:00Z"
+    seed_sha: 274baa43b0e1
+    repo_weights_bytes: 1120000000
+
+  - id: embeddinggemma-2
+    name: EmbeddingGemma 2
+    organization: Google
+    category: embedding
+    source: {hf_repo: google/embeddinggemma-2}
+    modalities: [text]
+    parameters: 744000000
+    context_length: 262144
+    license: apache-2.0
+    gated: false
+    formats: [safetensors]
+    created_at: "2026-09-14T00:00:00Z"
+    seed_sha: f9972ac22e69
+    repo_weights_bytes: 1490000000
+
+  # ---------------------------------------------------------------- reranker
+  - id: bge-reranker-v2-m3
+    name: BGE reranker v2 M3
+    organization: BAAI
+    category: reranker
+    source: {hf_repo: BAAI/bge-reranker-v2-m3}
+    modalities: [text]
+    parameters: 568000000
+    context_length: 8194
+    license: apache-2.0
+    gated: false
+    formats: [safetensors]
+    created_at: "2024-03-15T00:00:00Z"
+    seed_sha: 953dc6f6f85a
+    repo_weights_bytes: 2270000000
+
+  - id: qwen3-reranker-0.6b
+    name: Qwen3 Reranker 0.6B
+    organization: Qwen (Alibaba)
+    category: reranker
+    source: {hf_repo: Qwen/Qwen3-Reranker-0.6B}
+    modalities: [text]
+    parameters: 596000000
+    context_length: 40960
+    license: apache-2.0
+    gated: false
+    formats: [safetensors]
+    created_at: "2025-05-29T00:00:00Z"
+    seed_sha: e61197ed4502
+    repo_weights_bytes: 1190000000
+
+  - id: jina-reranker-v3
+    name: Jina reranker v3
+    organization: Jina AI
+    category: reranker
+    source: {hf_repo: jinaai/jina-reranker-v3}
+    modalities: [text]
+    parameters: 597000000
+    context_length: 131072
+    license: cc-by-nc-4.0
+    gated: false
+    formats: [safetensors]
+    created_at: "2025-09-18T00:00:00Z"
+    seed_sha: d7d7e73b6ea1
+    repo_weights_bytes: 1190000000
+    notes: ["non-commercial license"]

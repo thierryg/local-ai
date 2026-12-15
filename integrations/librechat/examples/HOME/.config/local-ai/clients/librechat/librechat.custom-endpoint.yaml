@@ -1,0 +1,11 @@
+endpoints:
+  custom:
+  - name: local-ai
+    apiKey: ${LOCAL_AI_API_KEY}
+    baseURL: https://127.0.0.1:8443/v1
+    models:
+      default:
+      - local-model
+      fetch: true
+    titleConvo: true
+    titleModel: current_model

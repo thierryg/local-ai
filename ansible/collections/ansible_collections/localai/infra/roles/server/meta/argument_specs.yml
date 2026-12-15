@@ -1,0 +1,42 @@
+---
+argument_specs:
+  main:
+    short_description: Run local-ai install (check, plan, apply, verify, rollback on failure)
+    options:
+      localai_install_mode:
+        type: str
+        choices: [apply, dry-run]
+        default: apply
+        description: dry-run runs C(local-ai --dry-run install) and never reports changed. Check mode forces dry-run.
+      localai_install_skip_check:
+        type: bool
+        description: Pass --skip-check (default true only with a relocated root).
+      localai_install_allow_unsupported:
+        type: bool
+        default: false
+        description: Pass --allow-unsupported (Tier 3 distributions).
+      localai_install_skip_packages:
+        type: bool
+        default: false
+        description: Pass --skip-packages (distribution packages managed elsewhere).
+      localai_install_allow_unverified_download:
+        type: bool
+        default: false
+        description: Pass --allow-unverified-download (not recommended).
+      localai_install_force:
+        type: bool
+        default: false
+        description: Global --force (replace files not managed by local-ai; backups kept).
+      localai_install_extra_args:
+        type: list
+        elements: str
+        default: []
+        description: Extra install options appended verbatim (new tool options).
+      localai_install_timeout:
+        type: int
+        default: 7200
+        description: Seconds before Ansible stops waiting for the install.
+      localai_install_poll:
+        type: int
+        default: 10
+        description: Polling interval of the asynchronous install, in seconds.

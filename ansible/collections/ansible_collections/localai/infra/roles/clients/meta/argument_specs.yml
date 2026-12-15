@@ -1,0 +1,28 @@
+---
+argument_specs:
+  main:
+    short_description: Generate client configurations with local-ai clients configure
+    options:
+      localai_clients_user:
+        type: str
+        description: Workstation account receiving the configuration (default the connection user).
+      localai_clients_configure:
+        type: list
+        elements: dict
+        default: []
+        description: Clients to configure.
+        options:
+          name: {type: str, required: true, description: "Client name (C(local-ai clients list))."}
+          model: {type: str, description: "Served model id or alias."}
+      localai_clients_url:
+        type: str
+        default: ""
+        description: Public URL of the server API.
+      localai_clients_token_file:
+        type: str
+        default: ""
+        description: Token file path (default <home>/.config/local-ai/token).
+      localai_clients_token_from_host:
+        type: str
+        default: ""
+        description: Inventory host whose api.token is copied to the workstation (0600).

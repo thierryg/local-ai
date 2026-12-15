@@ -1,0 +1,126 @@
+---
+argument_specs:
+  main:
+    short_description: Render /etc/local-ai/config.yaml and write secrets
+    description:
+      - Types and choices mirror the tool's pydantic schema (src/local_ai_infra/settings/).
+      - The rendered file is then validated by that schema before it replaces the current one.
+    options:
+      localai_server:
+        type: dict
+        default: {}
+        description: server section.
+        options:
+          bind_address:
+            type: str
+            description: Address of the authenticated API front (loopback by default, decision D-02).
+          api_port:
+            type: int
+            description: API front port (tool default 8443).
+          tls:
+            type: bool
+            description: TLS on the API front.
+          allow_lan:
+            type: bool
+            description: Explicit opt-in required to bind a non-loopback address.
+      localai_runtime_settings:
+        type: dict
+        default: {}
+        description: Per-runtime sections, keyed like the schema.
+        options:
+          llama_cpp:
+            type: dict
+            description: runtimes.llama_cpp.
+            options:
+              version: {type: str, description: "Pinned upstream version (tool default when absent)."}
+              host: {type: str, description: "Bind address (loopback)."}
+              port: {type: int, description: "Port (upstream default 9931)."}
+              extra_args: {type: list, elements: str, description: "Extra arguments (allowlisted by the tool)."}
+              install_method: {type: str, choices: [release-binary, container, system-package], description: "Installation method."}
+              backend: {type: str, choices: [auto, cpu, cuda, rocm, vulkan, sycl], description: "Compute backend."}
+              models_max: {type: int, description: "Router mode, maximum loaded models (1-64)."}
+          vllm:
+            type: dict
+            description: runtimes.vllm.
+            options:
+              version: {type: str, description: "Pinned version."}
+              host: {type: str, description: "Bind address."}
+              port: {type: int, description: "Port (default 8000)."}
+              extra_args: {type: list, elements: str, description: "Extra arguments."}
+              install_method: {type: str, choices: [container, venv], description: "Installation method."}
+              gpu_memory_utilization: {type: float, description: "Fraction of VRAM (0.1-1.0)."}
+          ollama:
+            type: dict
+            description: runtimes.ollama.
+            options:
+              version: {type: str, description: "Pinned version."}
+              host: {type: str, description: "Bind address."}
+              port: {type: int, description: "Port (default 11434)."}
+              extra_args: {type: list, elements: str, description: "Extra arguments."}
+              install_method: {type: str, choices: [official-script, existing, container], description: "Installation method."}
+              max_loaded_models: {type: int, description: "Maximum loaded models (1-32)."}
+              keep_alive: {type: str, description: "Model keep-alive duration (e.g. 5m)."}
+      localai_models_policy:
+        type: dict
+        default: {}
+        description: models section policy keys.
+        options:
+          hf_endpoint: {type: str, description: "Hugging Face endpoint (mirror)."}
+          min_free_disk_gib: {type: float, description: "Refuse downloads leaving less free space."}
+          vram_safety_margin: {type: float, description: "VRAM margin of the estimator (0-0.5)."}
+      localai_monitoring:
+        type: dict
+        default: {}
+        description: monitoring section.
+        options:
+          enabled: {type: bool, description: "Monitoring enabled."}
+          stack: {type: str, choices: [prometheus-grafana, exporters-only, none], description: "Stack variant."}
+          logs: {type: str, choices: [loki-alloy, journald-only], description: "Log pipeline."}
+          agent_port: {type: int, description: "Metrics agent port (default 9464)."}
+          agent_bind: {type: str, description: "Metrics agent address."}
+          allow_non_loopback: {type: bool, description: "Opt-in for non-loopback listeners."}
+          probe_interval_seconds: {type: int, description: "Synthetic probe interval (>= 30)."}
+          probe_max_tokens: {type: int, description: "Tokens per synthetic probe."}
+          node_exporter: {type: bool, description: "Install node_exporter."}
+          gpu_exporter: {type: str, choices: [auto, dcgm, amd, none], description: "GPU exporter."}
+          smartctl_exporter: {type: bool, description: "Install smartctl_exporter."}
+          prometheus_retention: {type: str, description: "Prometheus retention (e.g. 30d)."}
+          loki_retention: {type: str, description: "Loki retention in hours (e.g. 744h)."}
+      localai_security:
+        type: dict
+        default: {}
+        description: security section.
+        options:
+          require_token: {type: bool, description: "Bearer token required on every API call."}
+          allow_pickle: {type: list, elements: str, description: "repo@sha exceptions to the pickle ban."}
+          allow_remote_code: {type: list, elements: str, description: "repo@sha exceptions to the trust_remote_code ban."}
+          enforce_min_versions: {type: bool, description: "Enforce CVE-driven minimum runtime versions."}
+          token_bytes: {type: int, description: "Token entropy in bytes (24-128)."}
+      localai_clients:
+        type: dict
+        default: {}
+        description: clients section.
+        options:
+          base_url: {type: str, description: "Public URL clients use."}
+          default_model: {type: str, description: "Default served model for generated client configs."}
+          max_context_tokens: {type: int, description: "Context limit advertised to clients (>= 1024)."}
+      localai_config_extra:
+        type: dict
+        default: {}
+        description: Deep-merged last; for schema keys this role does not know yet. Still validated by the tool.
+      localai_manage_service_account:
+        type: bool
+        default: true
+        description: Create the service user and group before the tool runs.
+      localai_hf_token:
+        type: str
+        default: ""
+        no_log: true
+        description: Hugging Face token (Ansible Vault). Written 0600 to /etc/local-ai/tokens/hf_token.
+  render:
+    short_description: Render config.yaml to a local file (no host change)
+    options:
+      localai_config_render_dest:
+        type: path
+        required: true
+        description: Destination of the rendered file.

@@ -1,0 +1,4 @@
+NAME="Some Derivative"
+VERSION_ID="1"
+ID=somederiv
+ID_LIKE="rhel"

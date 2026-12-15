@@ -1,0 +1,2101 @@
+{
+  "uid": "local-ai-overview",
+  "title": "local-ai: overview",
+  "tags": [
+    "local-ai"
+  ],
+  "timezone": "browser",
+  "editable": false,
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "graphTooltip": 1,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "templating": {
+    "list": [
+      {
+        "name": "instance",
+        "label": "Host",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "local-ai-prometheus"
+        },
+        "query": {
+          "query": "label_values(node_uname_info, instance)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "definition": "label_values(node_uname_info, instance)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "title": "local-ai",
+      "type": "dashboards",
+      "tags": [
+        "local-ai"
+      ],
+      "asDropdown": true
+    }
+  ],
+  "panels": [
+    {
+      "type": "row",
+      "title": "Overview",
+      "id": 1,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "CPU busy",
+      "id": 2,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 95
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{mode=\"idle\",instance=~\"$instance\"}[5m])))"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "RAM used",
+      "id": 3,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 85
+              },
+              {
+                "color": "red",
+                "value": 95
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "100 * (1 - sum(node_memory_MemAvailable_bytes{instance=~\"$instance\"}) / sum(node_memory_MemTotal_bytes{instance=~\"$instance\"}))"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "GPU VRAM used",
+      "id": 4,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.9
+              },
+              {
+                "color": "red",
+                "value": 0.95
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "max(DCGM_FI_DEV_FB_USED_BYTES / DCGM_FI_DEV_FB_CAPACITY_BYTES)"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "GPU temp (max)",
+      "id": 5,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 85
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "max(DCGM_FI_DEV_GPU_TEMP_CELSIUS)"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Probe success",
+      "id": 6,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bool_yes_no",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "min(local_ai_probe_success)"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Targets down",
+      "id": 7,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "count(up == 0) or vector(0)"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Host: CPU, memory, pressure",
+      "id": 8,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "CPU usage by mode",
+      "id": 9,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal"
+            }
+          },
+          "max": 1,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (mode) (rate(node_cpu_seconds_total{mode!=\"idle\",instance=~\"$instance\"}[$__rate_interval])) / scalar(count(count by (cpu) (node_cpu_seconds_total{instance=~\"$instance\"})))",
+          "legendFormat": "{{mode}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Load average",
+      "id": 10,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "node_load1{instance=~\"$instance\"}",
+          "legendFormat": "1m {{instance}}"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "B",
+          "expr": "node_load5{instance=~\"$instance\"}",
+          "legendFormat": "5m {{instance}}"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "C",
+          "expr": "node_load15{instance=~\"$instance\"}",
+          "legendFormat": "15m {{instance}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Memory and swap",
+      "id": 11,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "node_memory_MemTotal_bytes{instance=~\"$instance\"} - node_memory_MemAvailable_bytes{instance=~\"$instance\"}",
+          "legendFormat": "RAM used"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "B",
+          "expr": "node_memory_MemAvailable_bytes{instance=~\"$instance\"}",
+          "legendFormat": "RAM available"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "C",
+          "expr": "node_memory_SwapTotal_bytes{instance=~\"$instance\"} - node_memory_SwapFree_bytes{instance=~\"$instance\"}",
+          "legendFormat": "swap used"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Pressure stall (PSI, share of time stalled)",
+      "id": 12,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 14
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "rate(node_pressure_cpu_waiting_seconds_total{instance=~\"$instance\"}[$__rate_interval])",
+          "legendFormat": "cpu some"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "B",
+          "expr": "rate(node_pressure_memory_waiting_seconds_total{instance=~\"$instance\"}[$__rate_interval])",
+          "legendFormat": "memory some"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "C",
+          "expr": "rate(node_pressure_memory_stalled_seconds_total{instance=~\"$instance\"}[$__rate_interval])",
+          "legendFormat": "memory full"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "D",
+          "expr": "rate(node_pressure_io_waiting_seconds_total{instance=~\"$instance\"}[$__rate_interval])",
+          "legendFormat": "io some"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "E",
+          "expr": "rate(node_pressure_io_stalled_seconds_total{instance=~\"$instance\"}[$__rate_interval])",
+          "legendFormat": "io full"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "OOM kills and swap I/O",
+      "id": 13,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 14
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "increase(node_vmstat_oom_kill{instance=~\"$instance\"}[$__rate_interval])",
+          "legendFormat": "OOM kills"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "B",
+          "expr": "rate(node_vmstat_pswpin{instance=~\"$instance\"}[$__rate_interval])",
+          "legendFormat": "swap-in pages/s"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "C",
+          "expr": "rate(node_vmstat_pswpout{instance=~\"$instance\"}[$__rate_interval])",
+          "legendFormat": "swap-out pages/s"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "GPU (DCGM exporter >= 4.9 metric names)",
+      "id": 14,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 22
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "GPU utilization",
+      "id": 15,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 0,
+        "y": 23
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "max": 1,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "DCGM_FI_DEV_GPU_UTIL_RATIO",
+          "legendFormat": "GPU {{gpu}} {{modelName}}"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "B",
+          "expr": "DCGM_FI_PROF_TENSOR_UTIL_RATIO",
+          "legendFormat": "tensor GPU {{gpu}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "VRAM used",
+      "id": 16,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 6,
+        "y": 23
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "DCGM_FI_DEV_FB_USED_BYTES",
+          "legendFormat": "used GPU {{gpu}}"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "B",
+          "expr": "DCGM_FI_DEV_FB_CAPACITY_BYTES",
+          "legendFormat": "capacity GPU {{gpu}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "GPU temperature",
+      "id": 17,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 12,
+        "y": 23
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "DCGM_FI_DEV_GPU_TEMP_CELSIUS",
+          "legendFormat": "GPU {{gpu}}"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "B",
+          "expr": "DCGM_FI_DEV_MEMORY_TEMP_CELSIUS",
+          "legendFormat": "memory GPU {{gpu}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "GPU power",
+      "id": 18,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 23
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "DCGM_FI_DEV_BOARD_POWER_WATTS",
+          "legendFormat": "GPU {{gpu}}"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "B",
+          "expr": "rate(DCGM_FI_DEV_GPU_ENERGY_JOULES_TOTAL[$__rate_interval])",
+          "legendFormat": "energy rate GPU {{gpu}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "GPU memory per runtime process (agent)",
+      "id": 19,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 31
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "local_ai_runtime_gpu_memory_bytes",
+          "legendFormat": "{{runtime}} {{model}} pid {{pid}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Resident memory per runtime process (agent)",
+      "id": 20,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 31
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "local_ai_runtime_process_resident_bytes",
+          "legendFormat": "{{runtime}} {{model}} pid {{pid}}"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Storage",
+      "id": 21,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 39
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Disk throughput",
+      "id": 22,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 40
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "rate(node_disk_read_bytes_total{instance=~\"$instance\"}[$__rate_interval])",
+          "legendFormat": "read {{device}}"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "B",
+          "expr": "-rate(node_disk_written_bytes_total{instance=~\"$instance\"}[$__rate_interval])",
+          "legendFormat": "write {{device}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Disk IOPS",
+      "id": 23,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 40
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "iops",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "rate(node_disk_reads_completed_total{instance=~\"$instance\"}[$__rate_interval])",
+          "legendFormat": "read {{device}}"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "B",
+          "expr": "-rate(node_disk_writes_completed_total{instance=~\"$instance\"}[$__rate_interval])",
+          "legendFormat": "write {{device}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Filesystem used",
+      "id": 24,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 40
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "max": 1,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|squashfs|overlay|ramfs\",instance=~\"$instance\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|squashfs|overlay|ramfs\",instance=~\"$instance\"}",
+          "legendFormat": "{{mountpoint}}"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Network",
+      "id": 25,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 48
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Network in/out per interface",
+      "id": 26,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 49
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "rate(node_network_receive_bytes_total{device!=\"lo\",instance=~\"$instance\"}[$__rate_interval])",
+          "legendFormat": "in {{device}}"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "B",
+          "expr": "-rate(node_network_transmit_bytes_total{device!=\"lo\",instance=~\"$instance\"}[$__rate_interval])",
+          "legendFormat": "out {{device}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Network errors and drops",
+      "id": 27,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 49
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pps",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "rate(node_network_receive_errs_total{instance=~\"$instance\"}[$__rate_interval])",
+          "legendFormat": "rx errs {{device}}"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "B",
+          "expr": "rate(node_network_transmit_errs_total{instance=~\"$instance\"}[$__rate_interval])",
+          "legendFormat": "tx errs {{device}}"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "C",
+          "expr": "rate(node_network_receive_drop_total{instance=~\"$instance\"}[$__rate_interval])",
+          "legendFormat": "rx drop {{device}}"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "D",
+          "expr": "rate(node_network_transmit_drop_total{instance=~\"$instance\"}[$__rate_interval])",
+          "legendFormat": "tx drop {{device}}"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Inference runtimes (normalized: local_ai_runtime_*)",
+      "id": 28,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 57
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "TTFT p95 (server side)",
+      "id": 29,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "vLLM, SGLang, OVMS. llama.cpp has no TTFT histogram: see the probe panels.",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 0,
+        "y": 58
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "local_ai_runtime_ttft_seconds:p95",
+          "legendFormat": "{{runtime}} {{instance}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Inter-token latency p95",
+      "id": 30,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 6,
+        "y": 58
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "local_ai_runtime_inter_token_latency_seconds:p95",
+          "legendFormat": "{{runtime}} {{instance}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Generated tokens/s",
+      "id": 31,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 12,
+        "y": 58
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "local_ai_runtime_generation_tokens:rate5m",
+          "legendFormat": "{{runtime}} {{instance}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Queue and running requests",
+      "id": 32,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 58
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "local_ai_runtime_requests_waiting",
+          "legendFormat": "waiting {{runtime}}"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "B",
+          "expr": "local_ai_runtime_requests_running",
+          "legendFormat": "running {{runtime}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "KV cache usage",
+      "id": 33,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 66
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "max": 1,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "local_ai_runtime_kv_cache_usage_ratio",
+          "legendFormat": "{{runtime}} {{instance}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Prompt tokens/s",
+      "id": 34,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 66
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "local_ai_runtime_prompt_tokens:rate5m",
+          "legendFormat": "{{runtime}} {{instance}}"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Synthetic probes (client-perceived, all runtimes incl. Ollama)",
+      "id": 35,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 74
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Probe TTFT p95 (1h)",
+      "id": 36,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 0,
+        "y": 75
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "local_ai_probe_ttft_seconds:p95_1h",
+          "legendFormat": "{{runtime}} {{model}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Probe inter-token latency p95 (1h)",
+      "id": 37,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 6,
+        "y": 75
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "local_ai_probe_inter_token_latency_seconds:p95_1h",
+          "legendFormat": "{{runtime}} {{model}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Probe decode tokens/s",
+      "id": 38,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 12,
+        "y": 75
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "local_ai_probe_tokens_per_second",
+          "legendFormat": "{{runtime}} {{model}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Probe errors by class",
+      "id": 39,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 75
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (runtime, model, error) (increase(local_ai_probe_errors_total[1h])) > 0",
+          "legendFormat": "{{runtime}} {{model}} {{error}}"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "TLS certificates (Caddy: console and API front)",
+      "id": 40,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 83
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "TLS certificate validity left (check timer, twice a day)",
+      "id": 41,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-ai-prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 24,
+        "x": 0,
+        "y": 84
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dtdurations",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 604800
+              },
+              {
+                "color": "green",
+                "value": 1209600
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-ai-prometheus"
+          },
+          "refId": "A",
+          "expr": "local_ai_tls_cert_not_after_seconds - time()",
+          "legendFormat": "{{site}} {{domain}} ({{issuer}})"
+        }
+      ],
+      "description": "Seconds until expiry of the certificate served on each Caddy site (agent metric local_ai_tls_cert_not_after_seconds). Alerts: TLSCertExpiringSoon (14 d), TLSCertExpiringCritical (7 d), TLSCertCheckFailed."
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+---
+argument_specs:
+  main:
+    short_description: (Re)install the monitoring stack with local-ai monitoring install
+    options:
+      localai_monitoring_allow_unverified_download:
+        type: bool
+        default: false
+        description: Pass --allow-unverified-download.
+      localai_monitoring_no_verify:
+        type: bool
+        default: false
+        description: Pass --no-verify (skip the tool's readiness checks).
+      localai_monitoring_timeout:
+        type: int
+        default: 3600
+        description: Seconds allowed for the installation.

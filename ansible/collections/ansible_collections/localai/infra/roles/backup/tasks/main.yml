@@ -1,0 +1,58 @@
+---
+- name: Create the backup directory
+  ansible.builtin.file:
+    path: "{{ localai_ansible_backup_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  become: true
+  tags: [localai_backup]
+
+- name: Keep only the paths that exist
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    get_checksum: false
+  loop: "{{ localai_backup_paths }}"
+  register: localai_backup_stats
+  become: true
+  tags: [localai_backup]
+
+- name: Archive configuration and state
+  community.general.archive:
+    path: "{{ localai_backup_stats.results | selectattr('stat.exists') | map(attribute='item') | list }}"
+    dest: "{{ localai_ansible_backup_dir }}/local-ai-{{ inventory_hostname }}-{{ now(utc=true, fmt='%Y%m%dT%H%M%SZ') }}.tar.gz"
+    format: gz
+    owner: root
+    group: root
+    mode: "0600"
+  register: localai_backup_archive
+  become: true
+  tags: [localai_backup]
+
+- name: List archives
+  ansible.builtin.find:
+    paths: "{{ localai_ansible_backup_dir }}"
+    patterns: "local-ai-*.tar.gz"
+  register: localai_backup_list
+  become: true
+  tags: [localai_backup]
+
+- name: Remove archives beyond the retention
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ (localai_backup_list.files | sort(attribute='mtime', reverse=true))[localai_backup_keep:] }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  become: true
+  tags: [localai_backup]
+
+- name: Copy the archive to the controller
+  ansible.builtin.fetch:
+    src: "{{ localai_backup_archive.dest }}"
+    dest: "{{ localai_backup_fetch_dir }}/{{ inventory_hostname }}/"
+    flat: true
+  when: localai_backup_fetch and not ansible_check_mode
+  become: true
+  tags: [localai_backup]

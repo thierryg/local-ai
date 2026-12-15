@@ -1,0 +1,15 @@
+{
+  "modelProviders": {
+    "openai": [
+      {
+        "id": "local-model",
+        "name": "local-model (local-ai)",
+        "envKey": "LOCAL_AI_API_KEY",
+        "baseUrl": "https://127.0.0.1:8443/v1",
+        "generationConfig": {
+          "contextWindowSize": 32768
+        }
+      }
+    ]
+  }
+}

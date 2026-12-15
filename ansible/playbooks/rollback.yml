@@ -1,0 +1,16 @@
+---
+# Undo one journaled operation on the targeted hosts. Both variables are mandatory:
+#   ansible-playbook playbooks/rollback.yml -l ai-node-01 \
+#     -e localai_rollback_op_id=20261215T101500Z-1a2b3c -e localai_rollback_confirm=20261215T101500Z-1a2b3c
+# localai_rollback_op_id=last-install uses the id recorded by the last `deploy.yml` run.
+- name: Roll back an operation
+  hosts: localai_servers
+  serial: 1
+  gather_facts: false
+  tasks:
+    - name: Run local-ai rollback
+      ansible.builtin.import_role:
+        name: localai.infra.rollback
+
+- name: Verify after the rollback
+  ansible.builtin.import_playbook: verify.yml

@@ -1,0 +1,48 @@
+---
+argument_specs:
+  main:
+    short_description: Host prerequisites and readiness report (read-only)
+    options:
+      localai_preflight_supported_families:
+        type: list
+        elements: str
+        default: [Debian, RedHat]
+        description: Accepted ansible_facts.os_family values.
+      localai_preflight_supported_architectures:
+        type: list
+        elements: str
+        default: [x86_64, aarch64]
+        description: Accepted CPU architectures.
+      localai_preflight_min_memory_mb:
+        type: int
+        default: 7680
+        description: Minimum RAM in MiB (below = warn).
+      localai_preflight_min_free_gib:
+        type: int
+        default: 30
+        description: Minimum free space per checked path (below = warn).
+      localai_preflight_paths:
+        type: list
+        elements: path
+        default: [/opt, /var]
+        description: Paths whose filesystem free space is checked.
+      localai_preflight_require_systemd:
+        type: bool
+        description: Fail without systemd as PID 1 (default true unless the root is relocated).
+      localai_preflight_system_check:
+        type: bool
+        default: true
+        description: Run C(local-ai --json system check) when the tool is installed.
+      localai_preflight_waived_checks:
+        type: list
+        elements: str
+        default: []
+        description: Ids of failing C(local-ai system check) checks downgraded to warnings (e.g. systemd in containers).
+      localai_preflight_fail_on_not_ready:
+        type: bool
+        default: true
+        description: Fail the host on a FAILED verdict.
+      localai_preflight_write_reports:
+        type: bool
+        default: true
+        description: Write preflight.json/.md per host and the fleet summary on the controller.

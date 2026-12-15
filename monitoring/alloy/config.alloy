@@ -1,0 +1,111 @@
+// local-ai-infra Grafana Alloy configuration: logs only (metrics come from node_exporter).
+// Alloy 1.23.0 (verified 2026-12-15) replaces Promtail, which is EOL since 2026-03-02.
+//
+// Sources:
+//   * journald: local-ai-* units and kernel messages (OOM killer, NVIDIA Xid, amdgpu errors)
+//   * files:    /var/log/local-ai/*.log (installation and operation logs of the CLI)
+// Sink: Loki on 127.0.0.1:3100.
+
+logging {
+  level  = "info"
+  format = "logfmt"
+}
+
+// ---- journald ---------------------------------------------------------------------------
+loki.relabel "journal" {
+  forward_to = []
+
+  // Keep only local-ai units and the kernel transport.
+  rule {
+    source_labels = ["__journal__systemd_unit", "__journal__transport"]
+    separator     = ";"
+    regex         = "(local-ai-.+;.*|.*;kernel)"
+    action        = "keep"
+  }
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+  rule {
+    source_labels = ["__journal__hostname"]
+    target_label  = "host"
+  }
+  rule {
+    source_labels = ["__journal_priority_keyword"]
+    target_label  = "level"
+  }
+  rule {
+    source_labels = ["__journal__transport"]
+    target_label  = "transport"
+  }
+}
+
+loki.source.journal "local_ai" {
+  max_age       = "12h"
+  relabel_rules = loki.relabel.journal.rules
+  labels        = { job = "journal" }
+  forward_to    = [loki.process.journal.receiver]
+}
+
+loki.process "journal" {
+  // Kernel OOM killer.
+  stage.match {
+    selector = "{transport=\"kernel\"} |~ \"(Out of memory|oom-kill|Killed process)\""
+    stage.static_labels {
+      values = { event = "oom" }
+    }
+  }
+  // NVIDIA Xid errors (NVRM: Xid (PCI:...): <code>, ...).
+  stage.match {
+    selector = "{transport=\"kernel\"} |~ \"NVRM: Xid\""
+    stage.static_labels {
+      values = { event = "gpu_xid" }
+    }
+  }
+  // AMD GPU resets, ring timeouts and page faults.
+  stage.match {
+    selector = "{transport=\"kernel\"} |~ \"amdgpu.*(GPU reset|ring .* timeout|page fault|VM_L2_PROTECTION_FAULT)\""
+    stage.static_labels {
+      values = { event = "gpu_error" }
+    }
+  }
+  forward_to = [loki.write.local.receiver]
+}
+
+// ---- local-ai operation logs ------------------------------------------------------------
+local.file_match "local_ai_logs" {
+  path_targets = [{
+    "__path__" = "/var/log/local-ai/*.log",
+    "job"      = "local-ai-ops",
+    "host"     = constants.hostname,
+  }]
+}
+
+loki.source.file "local_ai_logs" {
+  targets    = local.file_match.local_ai_logs.targets
+  forward_to = [loki.process.files.receiver]
+}
+
+loki.process "files" {
+  // Lines look like: 2026-12-15T10:00:00Z [FAIL] message (core/console.py).
+  stage.match {
+    selector = "{job=\"local-ai-ops\"} |~ \"\\\\[FAIL\\\\]\""
+    stage.static_labels {
+      values = { level = "err" }
+    }
+  }
+  stage.match {
+    selector = "{job=\"local-ai-ops\"} |~ \"\\\\[WARN\\\\]\""
+    stage.static_labels {
+      values = { level = "warning" }
+    }
+  }
+  forward_to = [loki.write.local.receiver]
+}
+
+// ---- sink -------------------------------------------------------------------------------
+loki.write "local" {
+  endpoint {
+    url = "http://127.0.0.1:3100/loki/api/v1/push"
+  }
+}

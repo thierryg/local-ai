@@ -1,0 +1,56 @@
+# How each managed component is matched against the sources of record.
+#
+# cpe:     NVD CPE vendor:product, matched with `virtualMatchString=cpe:2.3:<part>:<vendor>:<product>`
+#          and evaluated locally against the CVE `configurations` (version ranges). Every CPE below
+#          was confirmed to exist in the NVD CPE dictionary (products/cpes/2.0, 2026-12-15).
+# ghsa:    GitHub reviewed advisory database (ecosystem + package name).
+# ghsa_repo: repository advisories of a GitHub project (projects without an ecosystem, e.g.
+#          llama.cpp rolling builds).
+# scheme:  version comparison scheme (see security/versions.py).
+# target_sw: only CPE match criteria for this target platform (or '*') apply.
+#
+# The kernel is NOT matched through NVD CPEs: distribution kernels backport fixes, so upstream
+# version ranges are wrong for them; the distribution OVAL feed covers the kernel package.
+
+llama.cpp:
+  cpe: "a:ggml:llama.cpp"          # 8347 CPE names
+  ghsa_repo: "ggml-org/llama.cpp"
+  scheme: llamacpp
+ollama:
+  cpe: "a:ollama:ollama"           # 525 CPE names
+  ghsa: {ecosystem: go, package: "github.com/ollama/ollama"}
+  scheme: semver
+vllm:
+  cpe: "a:vllm:vllm"               # 212 CPE names
+  ghsa: {ecosystem: pip, package: "vllm"}
+  scheme: pep440
+prometheus:
+  cpe: "a:prometheus:prometheus"
+  scheme: semver
+alertmanager:
+  cpe: "a:prometheus:alertmanager"
+  scheme: semver
+grafana:
+  cpe: "a:grafana:grafana"
+  scheme: semver
+loki:
+  cpe: "a:grafana:loki"
+  scheme: semver
+alloy:
+  cpe: "a:grafana:alloy"
+  scheme: semver
+caddy:
+  cpe: "a:caddyserver:caddy"
+  ghsa: {ecosystem: go, package: "github.com/caddyserver/caddy/v2"}
+  scheme: semver
+open-webui:
+  cpe: "a:openwebui:open_webui"
+  scheme: pep440
+litellm:
+  cpe: "a:litellm:litellm"
+  scheme: pep440
+nvidia-driver:
+  cpe: "a:nvidia:gpu_display_driver"
+  target_sw: linux
+  scheme: generic
+# No CPE in the NVD dictionary (2026-12-15): node_exporter, smartctl_exporter, dcgm-exporter.

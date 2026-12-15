@@ -1,0 +1,48 @@
+# Managed by local-ai-infra (`local-ai monitoring install`). Rendered from systemd/ in the
+# source tree; @...@ placeholders are substituted at install time.
+# Prometheus node_exporter @VERSION@: host CPU, memory, PSI, disks, filesystems, network.
+
+[Unit]
+Description=local-ai node_exporter (host metrics)
+Documentation=https://github.com/prometheus/node_exporter
+After=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+ExecStart=@OPT@/node_exporter/current/node_exporter --web.listen-address=127.0.0.1:9100 --collector.systemd --collector.processes
+Restart=on-failure
+RestartSec=5s
+
+# --- hardening (systemd.exec(5)); verify with: systemd-analyze security %N ---
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+UMask=0027
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateDevices=yes
+MemoryDenyWriteExecute=yes
+# Loopback only: the service never talks to or accepts anything off-host.
+IPAddressAllow=localhost
+IPAddressDeny=any
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

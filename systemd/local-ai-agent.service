@@ -1,0 +1,63 @@
+# Managed by local-ai-infra (`local-ai monitoring install`). Rendered from systemd/ in the
+# source tree; @...@ placeholders are substituted at install time.
+#
+# local-ai metrics agent: synthetic TTFT/ITL/tokens-per-second probes, model inventory and
+# per-process GPU/RAM attribution on 127.0.0.1:9464 (docs/monitoring/architecture.md).
+# Optional probe token: uncomment LoadCredential; the agent reads
+# $CREDENTIALS_DIRECTORY/probe-token automatically.
+
+[Unit]
+Description=local-ai metrics agent (synthetic probes, per-model attribution)
+Documentation=file:///usr/share/doc/local-ai-infra/monitoring/architecture.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@USER@
+Group=@USER@
+SupplementaryGroups=video render
+ExecStart=@LOCAL_AI_BIN@ --no-color monitoring agent --listen @AGENT_LISTEN@
+#LoadCredential=probe-token:@ETC@/tokens/monitoring.token
+Environment=PYTHONDONTWRITEBYTECODE=1 HOME=/nonexistent
+Restart=on-failure
+RestartSec=5s
+
+# --- hardening (systemd.exec(5)); verify with: systemd-analyze security %N ---
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+UMask=0027
+CapabilityBoundingSet=
+AmbientCapabilities=
+MemoryDenyWriteExecute=yes
+# NVML / amdsmi need the GPU control nodes (read-only telemetry).
+PrivateDevices=no
+DevicePolicy=closed
+DeviceAllow=/dev/nvidiactl rw
+DeviceAllow=char-nvidia-frontend rw
+DeviceAllow=/dev/kfd rw
+DeviceAllow=char-drm rw
+# Loopback only: the service never talks to or accepts anything off-host.
+IPAddressAllow=localhost
+IPAddressDeny=any
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

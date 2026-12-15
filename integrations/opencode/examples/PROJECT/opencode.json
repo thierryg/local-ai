@@ -1,0 +1,25 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "providers": {
+    "local-ai": {
+      "name": "local-ai",
+      "env": [
+        "LOCAL_AI_API_KEY"
+      ],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://127.0.0.1:8443/v1"
+      },
+      "models": {
+        "local-model": {
+          "capabilities": {
+            "tools": true
+          },
+          "limit": {
+            "context": 32768
+          }
+        }
+      }
+    }
+  }
+}

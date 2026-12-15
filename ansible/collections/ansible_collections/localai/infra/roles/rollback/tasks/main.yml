@@ -1,0 +1,70 @@
+---
+- name: Read the last install record
+  ansible.builtin.slurp:
+    src: "{{ localai_ansible_state_dir }}/last-install.json"
+  register: localai_rollback_last
+  when: localai_rollback_op_id == 'last-install'
+  become: true
+  tags: [localai_rollback]
+
+- name: Resolve the operation id
+  ansible.builtin.set_fact:
+    localai_rollback_target: >-
+      {{ (localai_rollback_last.content | b64decode | from_json).op_id
+         if localai_rollback_op_id == 'last-install' else localai_rollback_op_id }}
+  tags: [localai_rollback]
+
+- name: Require an explicit, confirmed operation id
+  ansible.builtin.assert:
+    that:
+      - localai_rollback_target is match('^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}$')
+      - localai_rollback_confirm in [localai_rollback_target, localai_rollback_op_id]
+    fail_msg: >-
+      set localai_rollback_op_id (format YYYYMMDDTHHMMSSZ-xxxxxx, or last-install) and repeat it in
+      localai_rollback_confirm (got op_id='{{ localai_rollback_op_id }}', confirm='{{ localai_rollback_confirm }}')
+    quiet: true
+  tags: [localai_rollback]
+
+- name: List journaled operations
+  ansible.builtin.command:
+    argv: ["{{ localai_cli }}", --json, --no-color, rollback, --list]
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  register: localai_rollback_list
+  changed_when: false
+  check_mode: false
+  become: true
+  tags: [localai_rollback]
+
+- name: Check the operation exists on this host
+  ansible.builtin.assert:
+    that:
+      - localai_rollback_target in (localai_rollback_list.stdout | localai.infra.cli_json | map(attribute='op_id') | list)
+    fail_msg: "operation {{ localai_rollback_target }} is not in the journal of {{ inventory_hostname }}"
+    quiet: true
+  tags: [localai_rollback]
+
+- name: Roll the operation back
+  ansible.builtin.command:
+    argv: >-
+      {{ [localai_cli, '--json', '--yes', '--no-color'] + (['--dry-run'] if ansible_check_mode else [])
+         + ['rollback', localai_rollback_target] }}
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  register: localai_rollback_out
+  check_mode: false
+  changed_when: not ansible_check_mode and ((localai_rollback_out.stdout | localai.infra.cli_json).replayed | default([]) | length > 0)
+  failed_when: localai_rollback_out.rc != 0
+  become: true
+  tags: [localai_rollback]
+
+- name: Report the rollback
+  ansible.builtin.debug:
+    msg: "{{ localai_rollback_out.stdout | localai.infra.cli_json }}"
+  tags: [localai_rollback]
+
+- name: Warn about steps needing manual action
+  ansible.builtin.debug:
+    msg: "MANUAL ACTION REQUIRED: {{ (localai_rollback_out.stdout | localai.infra.cli_json).manual }}"
+  when: (localai_rollback_out.stdout | localai.infra.cli_json).manual | default([]) | length > 0
+  tags: [localai_rollback]

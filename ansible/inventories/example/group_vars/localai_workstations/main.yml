@@ -1,0 +1,8 @@
+---
+localai_clients_url: https://ai-node-01.example.org:8443
+localai_clients_token_from_host: ai-node-01
+localai_clients_configure:
+  - name: opencode
+    model: qwen3-8b-gguf
+  - name: aider
+    model: qwen3-8b-gguf

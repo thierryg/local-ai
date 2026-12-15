@@ -1,0 +1,34 @@
+# dmidecode 3.5
+Getting SMBIOS data from sysfs.
+SMBIOS 3.4.0 present.
+
+Handle 0x0040, DMI type 16, 23 bytes
+Physical Memory Array
+	Location: System Board Or Motherboard
+	Use: System Memory
+	Error Correction Type: Multi-bit ECC
+	Maximum Capacity: 512 GB
+	Number Of Devices: 2
+
+Handle 0x0041, DMI type 17, 92 bytes
+Memory Device
+	Array Handle: 0x0040
+	Size: 32 GB
+	Form Factor: DIMM
+	Locator: DIMM_A1
+	Bank Locator: BANK 0
+	Type: DDR5
+	Speed: 5600 MT/s
+	Manufacturer: Samsung
+	Serial Number: S3CR3T0001
+	Part Number: M321R4GA3BB6-CQK
+	Configured Memory Speed: 4800 MT/s
+
+Handle 0x0042, DMI type 17, 92 bytes
+Memory Device
+	Array Handle: 0x0040
+	Size: No Module Installed
+	Locator: DIMM_A2
+	Type: Unknown
+	Speed: Unknown
+	Manufacturer: Not Specified

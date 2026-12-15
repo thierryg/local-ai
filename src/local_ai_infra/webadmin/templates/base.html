@@ -1,0 +1,60 @@
+{%- import "macros.html" as m -%}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "allowScriptTags": false, "selfRequestsOnly": true, "historyCacheSize": 0}'>
+  <title>{% block title %}Admin{% endblock %} · local-ai</title>
+  <link rel="stylesheet" href="/admin/static/css/admin.css">
+  <script src="/admin/static/js/htmx.min.js" integrity="sha384-2OatzQy1H+Zd/IIrjr1TcuDGqLXeHhbooAyJY1KdQMKnr4LZ22k31GBLdYKHmVjg" defer></script>
+  <script src="/admin/static/js/admin.js" defer></script>
+</head>
+<body{% if csrf %} hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'{% endif %}>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="/admin/"><span aria-hidden="true">&#9670;</span> local-ai <span class="muted">admin</span></a>
+  {% if dev %}<span class="badge warn" title="Development mode">DEV MODE · demo data</span>{% endif %}
+  {% if user %}
+  <div class="who">
+    {% if grafana %}<a class="btn ghost" href="{{ grafana }}" target="_blank" rel="noopener noreferrer">Grafana &#8599;</a>{% endif %}
+    <span class="muted">Signed in as</span> <strong>{{ user }}</strong>
+    <form method="post" action="/admin/logout" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <button class="btn ghost" type="submit">Sign out</button>
+    </form>
+  </div>
+  {% endif %}
+</header>
+<div class="layout">
+  {% if nav %}
+  <nav class="sidenav" aria-label="Main">
+    <ul>
+    {% for key, label, href in nav %}
+      <li><a href="{{ href }}"{% if page == key %} aria-current="page"{% endif %}>{{ label }}</a></li>
+    {% endfor %}
+    </ul>
+  </nav>
+  {% endif %}
+  <main id="main">
+    {% if cert_banner %}<div class="notice notice-{{ cert_banner.kind }}" role="{{ 'alert' if cert_banner.kind == 'error' else 'status' }}"><span aria-hidden="true">{{ "&#10006;" if cert_banner.kind == "error" else "&#9888;" }}</span> <strong>{{ cert_banner.level }}:</strong> {{ cert_banner.message }} · <a href="/admin/certificates">Certificates</a></div>{% endif %}
+    {% for kind, message in flashes or [] %}
+      {{ m.notice(kind, message) }}
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+<dialog id="confirm-dialog" aria-labelledby="confirm-title">
+  <form method="dialog">
+    <h2 id="confirm-title">Please confirm</h2>
+    <p id="confirm-message"></p>
+    <div class="actions">
+      <button class="btn" value="cancel">Cancel</button>
+      <button class="btn primary" value="ok" id="confirm-ok">Confirm</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,36 @@
+---
+# How the Python >= 3.11 interpreter of the tool is provided:
+#   distro: distribution packages (Debian 12+, Ubuntu 24.04+, EL9 python3.12, EL10)
+#   uv:     interpreter managed by uv (pinned release + sha256), for older distributions
+localai_python_provider: distro
+localai_python_min_version: "3.11"
+
+# uv release used when localai_python_provider == "uv" (verified on GitHub 2026-12-15).
+localai_uv_version: "0.13.15"
+localai_uv_sha256:
+  x86_64: "0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab"
+  aarch64: "9c7ffc5ef480251577f6388ef1c09b5d717a61df5b23bdbd03ebf63ee9102767"
+localai_uv_url: >-
+  https://github.com/astral-sh/uv/releases/download/{{ localai_uv_version }}/uv-{{ ansible_facts['architecture'] }}-unknown-linux-gnu.tar.gz
+localai_uv_python_version: "3.12"
+
+# Where the local-ai-infra wheel comes from:
+#   local: a wheel on the controller (uv build --wheel), copied to the host
+#   url:   a pinned artifact URL, verified with localai_tool_wheel_sha256 (mandatory)
+#   index: "local-ai-infra==<localai_tool_version>" from the configured package index
+localai_tool_source: local
+localai_tool_wheel_path: ""
+localai_tool_wheel_url: ""
+localai_tool_wheel_sha256: ""
+# Expected version (`local-ai --version`); empty = accept what the wheel contains.
+localai_tool_version: ""
+# Optional features of the wheel: web (admin console: fastapi, uvicorn, argon2-cffi...),
+# nvidia (nvidia-ml-py for NVML metrics). The console needs "web".
+localai_tool_extras: [web]
+# Extra pip arguments, e.g. ["--no-index", "--find-links", "/srv/wheelhouse"] (air-gapped).
+localai_pip_extra_args: []
+# Optional constraints file on the host (hash-pinned dependency set).
+localai_pip_constraints: ""
+
+# Convenience symlink in PATH; empty string disables it.
+localai_tool_cli_symlink: /usr/local/bin/local-ai

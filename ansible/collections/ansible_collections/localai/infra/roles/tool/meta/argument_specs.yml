@@ -1,0 +1,67 @@
+---
+argument_specs:
+  main:
+    short_description: Install the local-ai CLI in its own virtual environment
+    options:
+      localai_python_provider:
+        type: str
+        choices: [distro, uv]
+        default: distro
+        description: Source of the Python >= 3.11 interpreter (distribution packages or a pinned uv release).
+      localai_python_min_version:
+        type: str
+        default: "3.11"
+        description: Minimum interpreter version (pyproject requires-python).
+      localai_uv_version:
+        type: str
+        description: uv release used by the uv provider.
+      localai_uv_sha256:
+        type: dict
+        description: sha256 of the uv tarball per architecture (x86_64, aarch64).
+      localai_uv_url:
+        type: str
+        description: Download URL of the uv tarball.
+      localai_uv_python_version:
+        type: str
+        default: "3.12"
+        description: Interpreter version installed by uv.
+      localai_tool_source:
+        type: str
+        choices: [local, url, index]
+        default: local
+        description: Wheel built on the controller, pinned artifact URL (sha256 mandatory), or package index.
+      localai_tool_wheel_path:
+        type: path
+        default: ""
+        description: Controller path of the wheel (source local; C(uv build --wheel)).
+      localai_tool_wheel_url:
+        type: str
+        default: ""
+        description: Artifact URL of the wheel (source url).
+      localai_tool_wheel_sha256:
+        type: str
+        default: ""
+        description: Expected sha256 of the wheel (mandatory for url, optional for local).
+      localai_tool_version:
+        type: str
+        default: ""
+        description: Expected C(local-ai --version); mandatory for source index.
+      localai_tool_extras:
+        type: list
+        elements: str
+        choices: [web, nvidia]
+        default: [web]
+        description: Optional features installed with the wheel (web console, NVIDIA NVML).
+      localai_pip_extra_args:
+        type: list
+        elements: str
+        default: []
+        description: Extra pip arguments (e.g. --no-index --find-links DIR for air-gapped hosts).
+      localai_pip_constraints:
+        type: str
+        default: ""
+        description: Constraints file on the host (hash-pinned dependency set).
+      localai_tool_cli_symlink:
+        type: str
+        default: /usr/local/bin/local-ai
+        description: Symlink to the CLI in PATH; empty disables it.

@@ -1,0 +1,14 @@
+---
+# Generate client configurations on workstations with `local-ai clients configure`
+# (Claude Code, OpenCode, Aider, Codex...: see `local-ai clients list`). The tool must be
+# installed on the workstation (role localai.infra.tool). Files go to the home directory of
+# localai_clients_user; nothing runs as root.
+localai_clients_user: "{{ ansible_facts['user_id'] }}"
+# [{name: opencode, model: <served model id or alias>}]
+localai_clients_configure: []
+# Public URL of the server API, e.g. https://ai.example.org:8443
+localai_clients_url: ""
+# Token file read by the generated wrappers (mode 0600). Empty: <home>/.config/local-ai/token.
+localai_clients_token_file: ""
+# Copy the API token from this inventory host's api.token (empty: do not distribute).
+localai_clients_token_from_host: ""

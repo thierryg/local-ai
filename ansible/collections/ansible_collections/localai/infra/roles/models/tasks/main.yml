@@ -1,0 +1,83 @@
+---
+- name: List installed models
+  ansible.builtin.command:
+    argv: ["{{ localai_cli }}", --json, --no-color, models, list, --installed]
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  register: localai_models_list
+  changed_when: false
+  check_mode: false
+  become: true
+  tags: [localai_models]
+
+- name: Compute the model changes
+  vars:
+    localai_models_installed_ids: >-
+      {{ (localai_models_list.stdout | localai.infra.cli_json).models | default([])
+         | selectattr('installed') | map(attribute='id') | list }}
+  ansible.builtin.set_fact:
+    localai_models_to_install: >-
+      {{ (localai_models | default([]) | rejectattr('id', 'in', localai_models_installed_ids) | list)
+         if localai_models_install_missing else [] }}
+    localai_models_to_remove: "{{ localai_models_absent | select('in', localai_models_installed_ids) | list }}"
+  tags: [localai_models]
+
+- name: Check that no model is both wanted and removed
+  ansible.builtin.assert:
+    that:
+      - localai_models | default([]) | map(attribute='id') | intersect(localai_models_absent) | length == 0
+    fail_msg: >-
+      models listed in both localai_models and localai_models_absent:
+      {{ localai_models | default([]) | map(attribute='id') | intersect(localai_models_absent) }}
+    quiet: true
+  tags: [localai_models]
+
+- name: Install missing models
+  ansible.builtin.command:
+    argv: >-
+      {{ [localai_cli, '--json', '--yes', '--no-color'] + (['--dry-run'] if ansible_check_mode else [])
+         + ['models', 'install', item.id]
+         + (['--quant', item.quantization] if item.quantization | default(none) else []) }}
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  loop: "{{ localai_models_to_install }}"
+  loop_control:
+    label: "{{ item.id }}"
+  register: localai_models_installed
+  check_mode: false
+  async: "{{ localai_models_timeout }}"
+  poll: 15
+  changed_when: not ansible_check_mode and ((localai_models_installed.stdout | localai.infra.cli_json).installed | default(none)) is not none
+  become: true
+  tags: [localai_models]
+
+- name: Remove models
+  ansible.builtin.command:
+    argv: >-
+      {{ [localai_cli, '--json', '--yes', '--no-color'] + (['--dry-run'] if ansible_check_mode else [])
+         + ['models', 'remove', item] }}
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  loop: "{{ localai_models_to_remove }}"
+  register: localai_models_removed
+  check_mode: false
+  changed_when: not ansible_check_mode and ((localai_models_removed.stdout | localai.infra.cli_json).removed | default([]) | length > 0)
+  become: true
+  tags: [localai_models]
+
+- name: Activate model revisions
+  ansible.builtin.command:
+    argv: >-
+      {{ [localai_cli, '--json', '--yes', '--no-color'] + (['--dry-run'] if ansible_check_mode else [])
+         + ['models', 'switch', item.id, '--revision', item.revision] }}
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  loop: "{{ localai_models_switch }}"
+  loop_control:
+    label: "{{ item.id }}@{{ item.revision }}"
+  register: localai_models_switched
+  check_mode: false
+  # The tool reports the active revision, not whether it changed: compare with the request.
+  changed_when: not ansible_check_mode
+  become: true
+  tags: [localai_models]

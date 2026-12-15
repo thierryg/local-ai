@@ -1,0 +1,152 @@
+---
+# Contract tests, run on the controller only (connection local, no change outside
+# $LOCALAI_CONTRACT_OUT):
+#   1. the example inventory satisfies every role's meta/argument_specs.yml;
+#   2. invalid values are rejected by the specs (negative cases);
+#   3. config.yaml rendered from inventory values is accepted by the tool's own schema
+#      (localai_config_check.py run with the interpreter of the built wheel), and a value
+#      the specs cannot catch is rejected by the schema.
+# Usage: ansible-playbook -i ansible/inventories/example/hosts.yml tests/iac/contract/contract.yml
+- name: Argument specs and template/schema contract
+  hosts: ai-node-01
+  connection: local
+  gather_facts: false
+  vars:
+    roles_dir: "{{ playbook_dir }}/../../../ansible/collections/ansible_collections/localai/infra/roles"
+    out: "{{ lookup('ansible.builtin.env', 'LOCALAI_CONTRACT_OUT') }}"
+    tool_python: "{{ lookup('ansible.builtin.env', 'LOCALAI_TOOL_PYTHON') }}"
+    checker: "{{ roles_dir }}/tool/files/localai_config_check.py"
+    roles_with_specs: [common, preflight, tool, config, server, models, tuning, monitoring, webconsole, clients, verify, backup]
+    negative_cases:
+      - {role: common, args: {localai_runtimes: [bogus]}}
+      - {role: common, args: {localai_web_tls_mode: selfsigned}}
+      - {role: common, args: {localai_tuning_profile: extreme}}
+      - {role: common, args: {localai_models: [{alias: no-id}]}}
+      - {role: common, args: {localai_models: [{id: x, runtime: tgi}]}}
+      - {role: config, args: {localai_server: {bind_addr: 127.0.0.1}}}
+      - {role: config, args: {localai_runtime_settings: {llama_cpp: {backend: opencl}}}}
+      - {role: config, args: {localai_monitoring: {stack: datadog}}}
+      - {role: config, args: {localai_security: {require_token: maybe}}}
+      - {role: server, args: {localai_install_mode: yolo}}
+      - {role: tool, args: {localai_tool_source: git}}
+      - {role: tool, args: {localai_tool_extras: [cuda]}}
+      - {role: tuning, args: {localai_tuning_action: reset}}
+      - {role: models, args: {localai_models_switch: [{id: x}]}}
+      - {role: clients, args: {localai_clients_configure: [{model: m}]}}
+  tasks:
+    - name: Check the environment
+      ansible.builtin.assert:
+        that:
+          - out | length > 0
+          - tool_python | length > 0
+        fail_msg: set LOCALAI_CONTRACT_OUT and LOCALAI_TOOL_PYTHON (tests/iac/run.sh does)
+        quiet: true
+
+    - name: Load the argument specs
+      ansible.builtin.set_fact:
+        specs: >-
+          {{ specs | default({}) | combine({item: (lookup('ansible.builtin.file', roles_dir ~ '/' ~ item ~ '/meta/argument_specs.yml')
+                                                  | from_yaml).argument_specs.main.options}) }}
+      loop: "{{ roles_with_specs }}"
+
+    - name: Validate the example inventory against each role's specs
+      ansible.builtin.validate_argument_spec:
+        argument_spec: "{{ specs[item] }}"
+        provided_arguments: >-
+          {{ dict(specs[item].keys() | select('in', hostvars[inventory_hostname]) | list
+                  | zip(specs[item].keys() | select('in', hostvars[inventory_hostname]) | map('extract', hostvars[inventory_hostname]) | list)) }}
+      loop: "{{ roles_with_specs }}"
+
+    - name: Validate the negative cases (each must be rejected)
+      ansible.builtin.validate_argument_spec:
+        argument_spec: "{{ specs[item.role] }}"
+        provided_arguments: "{{ item.args }}"
+      loop: "{{ negative_cases }}"
+      loop_control:
+        label: "{{ item.role }}: {{ item.args | to_json }}"
+      register: negatives
+      failed_when: false
+
+    - name: Check every negative case was rejected
+      ansible.builtin.assert:
+        that:
+          - item.argument_errors | default([]) | length > 0
+        fail_msg: "accepted although invalid: {{ item.item.role }} {{ item.item.args | to_json }}"
+        quiet: true
+      loop: "{{ negatives.results }}"
+      loop_control:
+        label: "{{ item.item.role }}: {{ item.item.args | to_json }}"
+
+    - name: Render config.yaml from the example inventory
+      ansible.builtin.include_role:
+        name: localai.infra.config
+        tasks_from: render
+      vars:
+        localai_config_render_dest: "{{ out }}/config-example.yaml"
+
+    - name: Render config.yaml with every option set
+      ansible.builtin.include_role:
+        name: localai.infra.config
+        tasks_from: render
+      vars:
+        localai_config_render_dest: "{{ out }}/config-full.yaml"
+        localai_runtimes: [vllm, llama.cpp, ollama]
+        localai_models:
+          - {id: qwen3-8b-gguf, runtime: llama.cpp, quantization: Q4_K_M, context_length: 16384, alias: qwen}
+          - {id: llama-3.1-8b-instruct, runtime: vllm}
+        localai_server: {bind_address: 192.0.2.10, api_port: 8443, tls: true, allow_lan: true}
+        localai_runtime_settings:
+          llama_cpp: {version: b12977, host: 127.0.0.1, port: 9931, extra_args: [--flash-attn], install_method: release-binary, backend: cuda, models_max: 4}
+          vllm: {host: 127.0.0.1, port: 8000, install_method: container, gpu_memory_utilization: 0.85}
+          ollama: {port: 11434, install_method: existing, max_loaded_models: 2, keep_alive: 10m}
+        localai_models_policy: {hf_endpoint: "https://hf-mirror.example.org", min_free_disk_gib: 50, vram_safety_margin: 0.15}
+        localai_monitoring:
+          enabled: true
+          stack: prometheus-grafana
+          logs: loki-alloy
+          agent_port: 9464
+          agent_bind: 127.0.0.1
+          allow_non_loopback: false
+          probe_interval_seconds: 600
+          probe_max_tokens: 16
+          node_exporter: true
+          gpu_exporter: dcgm
+          smartctl_exporter: false
+          prometheus_retention: 90d
+          loki_retention: 2160h
+        localai_security: {require_token: true, allow_pickle: [], allow_remote_code: [], enforce_min_versions: true, token_bytes: 48}
+        localai_clients: {base_url: "https://ai.example.org:8443", default_model: qwen, max_context_tokens: 65536}
+
+    - name: Render config.yaml with a value only the tool's schema can reject
+      ansible.builtin.include_role:
+        name: localai.infra.config
+        tasks_from: render
+      vars:
+        localai_config_render_dest: "{{ out }}/config-invalid.yaml"
+        localai_server: {bind_address: not-an-ip}
+        localai_monitoring: {prometheus_retention: 30 days}
+
+    - name: Validate the rendered files with the tool's schema
+      ansible.builtin.command:
+        argv: ["{{ tool_python }}", "{{ checker }}", validate, "{{ out }}/{{ item }}"]
+      loop: [config-example.yaml, config-full.yaml, config-invalid.yaml]
+      register: schema
+      changed_when: false
+      failed_when: false
+
+    - name: Check the schema verdicts
+      vars:
+        verdicts: "{{ dict(schema.results | map(attribute='item') | zip(schema.results | map(attribute='rc'))) }}"
+        full: "{{ (schema.results[1].stdout | from_json).effective | default({}) }}"
+      ansible.builtin.assert:
+        that:
+          - verdicts['config-example.yaml'] == 0
+          - verdicts['config-full.yaml'] == 0
+          - verdicts['config-invalid.yaml'] == 5
+          - schema.results[2].stdout is search('bind_address')
+          - schema.results[2].stdout is search('prometheus_retention')
+          - full.runtimes.default == 'vllm'
+          - full.runtimes.ollama.enabled
+          - full.models.selected | length == 2
+          - full.monitoring.gpu_exporter == 'dcgm'
+        fail_msg: "{{ verdicts }} / {{ schema.results | map(attribute='stdout') | list }}"

@@ -1,0 +1,72 @@
+---
+- name: Require an explicit confirmation for this host
+  ansible.builtin.assert:
+    that:
+      - localai_uninstall_confirm == inventory_hostname
+    fail_msg: "set localai_uninstall_confirm={{ inventory_hostname }} to uninstall local-ai from this host"
+    quiet: true
+  tags: [localai_uninstall]
+
+- name: Look for the recorded install operation
+  ansible.builtin.stat:
+    path: "{{ localai_ansible_state_dir }}/last-install.json"
+  register: localai_uninstall_record
+  become: true
+  tags: [localai_uninstall]
+
+- name: Roll the install operation back
+  ansible.builtin.include_role:
+    name: localai.infra.rollback
+  vars:
+    localai_rollback_op_id: last-install
+    localai_rollback_confirm: last-install
+  when: localai_uninstall_rollback and localai_uninstall_record.stat.exists
+  tags: [localai_uninstall]
+
+- name: Remove files created by Ansible
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ localai_tool_cli_symlink | default('/usr/local/bin/local-ai') }}"
+    - "{{ localai_config_file }}"
+    - "{{ localai_ansible_secrets_dir }}"
+    - "{{ localai_hf_token_file }}"
+    - "{{ localai_ansible_state_dir }}"
+    - "{{ localai_venv_dir }}"
+    - "{{ localai_helper_dir }}"
+    - "{{ localai_install_dir }}/dist"
+    - "{{ localai_install_dir }}/uv"
+    - "{{ localai_install_dir }}/python"
+  become: true
+  tags: [localai_uninstall]
+
+- name: Purge data and the service account
+  when: localai_uninstall_purge
+  tags: [localai_uninstall]
+  block:
+    - name: Remove data directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ localai_state_dir }}"
+        - "{{ localai_log_dir }}"
+        - "{{ localai_prefix }}/var/cache/local-ai"
+        - "{{ localai_backup_dir }}"
+        - "{{ localai_ansible_backup_dir }}"
+        - "{{ localai_etc_dir }}"
+        - "{{ localai_install_dir }}"
+      become: true
+
+    - name: Remove the service account
+      ansible.builtin.user:
+        name: "{{ localai_service_user }}"
+        state: absent
+      become: true
+
+    - name: Remove the service group
+      ansible.builtin.group:
+        name: "{{ localai_service_group }}"
+        state: absent
+      become: true

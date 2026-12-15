@@ -1,0 +1,39 @@
+---
+# Desired state of the inference servers (validated by the roles' argument specs, then by
+# the tool's schema). Absent keys keep the tool's defaults.
+localai_runtimes: [llama.cpp]
+localai_runtime_settings:
+  llama_cpp:
+    backend: auto
+    models_max: 2
+
+localai_models:
+  - id: qwen3-8b-gguf
+    quantization: Q4_K_M
+    alias: qwen3-8b-gguf
+
+localai_server:
+  bind_address: 127.0.0.1
+  api_port: 8443
+
+localai_monitoring:
+  enabled: true
+  stack: prometheus-grafana
+  logs: loki-alloy
+  prometheus_retention: 30d
+
+localai_security:
+  require_token: true
+
+# Web console behind Caddy: internal CA on a private network; on a public name use
+# localai_web_tls_mode: letsencrypt with localai_web_domain and localai_web_acme_email.
+localai_web_enabled: true
+localai_web_tls_mode: internal
+localai_web_port: 9443
+localai_web_admin_user: admin
+
+localai_tuning_profile: balanced
+
+# Rollout: one host at a time, stop at the first failure.
+localai_deploy_serial: 1
+localai_upgrade_serial: 1

@@ -1,0 +1,83 @@
+---
+- name: Read the web console settings written by the tool
+  ansible.builtin.slurp:
+    src: "{{ localai_etc_dir }}/web.yaml"
+  register: localai_verify_web_yaml
+  failed_when: false
+  become: true
+
+- name: Derive the console endpoint
+  vars:
+    localai_verify_web_doc: >-
+      {{ (localai_verify_web_yaml.content | b64decode | from_yaml) if localai_verify_web_yaml.content is defined else {} }}
+    localai_verify_web_section: "{{ localai_verify_web_doc.web | default(localai_verify_web_doc) | default({}, true) }}"
+  ansible.builtin.set_fact:
+    localai_verify_web: >-
+      {{ {'present': localai_verify_web_yaml.content is defined,
+          'enabled': localai_verify_web_section.enabled | default(true),
+          'host': localai_verify_web_section.domain | default(None, true) or localai_verify_web_host,
+          'port': localai_verify_web_section.public_port | default(localai_verify_web_public_port) | int,
+          'tls_mode': localai_verify_web_section.tls_mode | default('internal')} }}
+
+- name: Record the console as not applicable
+  ansible.builtin.set_fact:
+    localai_verify_checks: >-
+      {{ localai_verify_checks + [{'name': 'web.console', 'status': 'skip',
+          'detail': ('services not probed on this host' if not localai_verify_expect_services | bool
+                     else 'web console not configured (' ~ localai_etc_dir ~ '/web.yaml absent or disabled)')}] }}
+  when: not (localai_verify_expect_services | bool and localai_verify_web.present and localai_verify_web.enabled)
+
+- name: Probe the web console
+  when: localai_verify_expect_services | bool and localai_verify_web.present and localai_verify_web.enabled
+  block:
+    - name: Request the console over HTTPS
+      ansible.builtin.uri:
+        url: "https://{{ localai_verify_web.host }}:{{ localai_verify_web.port }}/admin/"
+        validate_certs: "{{ localai_verify_ca_file | length > 0 or localai_verify_web.tls_mode != 'internal' }}"
+        ca_path: "{{ localai_verify_ca_file if localai_verify_ca_file | length > 0 else omit }}"
+        follow_redirects: none
+        timeout: "{{ localai_verify_http_timeout }}"
+        status_code: [200, 302, 303, 401]
+      register: localai_verify_web_https
+      failed_when: false
+
+    - name: Fetch the served certificate
+      ansible.builtin.command:
+        argv: [openssl, s_client, -connect, "127.0.0.1:{{ localai_verify_web.port }}", -servername, "{{ localai_verify_web.host }}"]
+        stdin: ""
+      register: localai_verify_s_client
+      changed_when: false
+      check_mode: false
+      failed_when: false
+
+    - name: Check the certificate expiry
+      ansible.builtin.command:
+        argv: [openssl, x509, -noout, -enddate, -checkend, "{{ localai_verify_cert_min_days | int * 86400 }}"]
+        stdin: >-
+          {{ localai_verify_s_client.stdout | default('')
+             | regex_search('-----BEGIN CERTIFICATE-----[\\s\\S]+?-----END CERTIFICATE-----') | default('', true) }}
+      register: localai_verify_cert
+      changed_when: false
+      check_mode: false
+      failed_when: false
+
+    - name: Record console checks
+      vars:
+        localai_verify_missing_headers: "{{ localai_verify_web_https | localai.infra.missing_headers(localai_verify_security_headers) }}"
+      ansible.builtin.set_fact:
+        localai_verify_checks: >-
+          {{ localai_verify_checks + [
+              localai_verify_web_https | combine({'item': {'name': localai_verify_web.host ~ ':' ~ localai_verify_web.port}})
+                | localai.infra.http_check('web.https'),
+              {'name': 'web.security-headers',
+               'status': ('skip' if localai_verify_web_https.status | default(-1) < 0
+                          else 'fail' if localai_verify_missing_headers | length > 0 else 'pass'),
+               'detail': ('no HTTP response' if localai_verify_web_https.status | default(-1) < 0
+                          else 'missing or wrong: ' ~ (localai_verify_missing_headers | join(', ')) if localai_verify_missing_headers | length > 0
+                          else (localai_verify_security_headers.keys() | join(', ')) ~ ' present')},
+              {'name': 'web.certificate-expiry',
+               'status': ('fail' if localai_verify_cert.rc | default(2) == 1
+                          else 'pass' if localai_verify_cert.rc | default(2) == 0 else 'warn'),
+               'detail': ((localai_verify_cert.stdout_lines | default(['no certificate read']) | join('; '))
+                          ~ ' (minimum ' ~ localai_verify_cert_min_days ~ ' days)')}
+            ] }}

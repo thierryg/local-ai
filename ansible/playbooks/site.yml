@@ -1,0 +1,7 @@
+---
+# Whole estate: servers (preflight gate, config, install, verify) then workstations.
+- name: Servers
+  ansible.builtin.import_playbook: deploy.yml
+
+- name: Workstations
+  ansible.builtin.import_playbook: clients.yml

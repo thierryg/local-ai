@@ -1,0 +1,72 @@
+---
+- name: Inspect managed paths
+  ansible.builtin.stat:
+    path: "{{ item.path }}"
+    get_checksum: false
+  loop: "{{ localai_verify_expected_paths }}"
+  loop_control:
+    label: "{{ item.path }}"
+  register: localai_verify_stats
+  become: true
+
+- name: Record permission checks
+  ansible.builtin.set_fact:
+    localai_verify_checks: >-
+      {{ localai_verify_checks + [{
+           'name': 'perm ' ~ item.item.path,
+           'status': ('skip' if not item.stat.exists and item.item.optional | default(false)
+                      else 'fail' if not item.stat.exists
+                      else 'pass' if (item.stat.mode == item.item.mode
+                                      and item.stat.pw_name == item.item.owner
+                                      and (item.item.group is not defined or item.stat.gr_name == item.item.group))
+                      else 'fail'),
+           'detail': ('absent' if not item.stat.exists
+                      else item.stat.mode ~ ' ' ~ item.stat.pw_name ~ ':' ~ item.stat.gr_name
+                           ~ ' (expected ' ~ item.item.mode ~ ' ' ~ item.item.owner ~ ':' ~ (item.item.group | default('*')) ~ ')')
+         }] }}
+  loop: "{{ localai_verify_stats.results }}"
+  loop_control:
+    label: "{{ item.item.path }}"
+
+- name: Find journal entries, operation logs and backups
+  ansible.builtin.find:
+    paths: "{{ item.path }}"
+    patterns: "{{ item.pattern }}"
+    recurse: "{{ item.recurse }}"
+    file_type: any
+  loop:
+    - {name: journal, path: "{{ localai_journal_dir }}", pattern: "*.json", recurse: false}
+    - {name: logs, path: "{{ localai_log_dir }}", pattern: "*.log", recurse: false}
+    - {name: backups, path: "{{ localai_backup_dir }}", pattern: "*", recurse: false}
+    - {name: ansible-backups, path: "{{ localai_ansible_backup_dir }}", pattern: "*.tar.gz", recurse: false}
+  loop_control:
+    label: "{{ item.name }}"
+  register: localai_verify_finds
+  become: true
+
+- name: Record journal, log and backup checks
+  vars:
+    localai_verify_found: "{{ dict(localai_verify_finds.results | map(attribute='item.name') | zip(localai_verify_finds.results)) }}"
+    localai_verify_newest_backup: "{{ localai_verify_found['ansible-backups'].files | map(attribute='mtime') | max | default(0) }}"
+  ansible.builtin.set_fact:
+    localai_verify_checks: >-
+      {{ localai_verify_checks + [
+          {'name': 'journal.present',
+           'status': 'pass' if localai_verify_found.journal.matched > 0 else 'warn',
+           'detail': localai_verify_found.journal.matched ~ ' journal file(s) in ' ~ localai_journal_dir},
+          {'name': 'logs.present',
+           'status': 'pass' if localai_verify_found.logs.matched > 0 else 'warn',
+           'detail': localai_verify_found.logs.matched ~ ' operation log(s) in ' ~ localai_log_dir},
+          {'name': 'backups.present',
+           'status': ('pass' if (localai_verify_found.backups.matched > 0) else 'warn'),
+           'detail': localai_verify_found.backups.matched ~ ' entr(y/ies) in ' ~ localai_backup_dir
+                     ~ ', ' ~ localai_verify_found['ansible-backups'].matched ~ ' Ansible archive(s)'},
+          {'name': 'backups.age',
+           'status': ('skip' if localai_verify_backup_max_age_days | int == 0
+                      else 'pass' if (now(utc=true).timestamp() - (localai_verify_newest_backup | float)) < localai_verify_backup_max_age_days | int * 86400
+                      else 'fail'),
+           'detail': ('disabled (localai_verify_backup_max_age_days=0)' if localai_verify_backup_max_age_days | int == 0
+                      else 'newest Ansible archive '
+                           ~ (((now(utc=true).timestamp() - (localai_verify_newest_backup | float)) / 86400) | round(1))
+                           ~ ' day(s) old')}
+        ] }}

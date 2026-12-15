@@ -1,0 +1,94 @@
+---
+- name: Show the install command line
+  ansible.builtin.debug:
+    msg: "{{ localai_install_argv | join(' ') }}"
+    verbosity: 1
+  tags: [localai_server]
+
+- name: Run local-ai install
+  ansible.builtin.command:
+    argv: "{{ localai_install_argv }}"
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  register: localai_install_out
+  # The tool implements dry-run itself (--dry-run); it must run in Ansible check mode too.
+  check_mode: false
+  async: "{{ localai_install_timeout }}"
+  poll: "{{ localai_install_poll }}"
+  changed_when: >-
+    (localai_install_out.stdout | localai.infra.cli_json).changed | default(false) | bool
+    if not localai_install_dry_run
+    else (ansible_check_mode and (localai_install_out.stdout | localai.infra.cli_json | localai.infra.install_changes | length > 0))
+  # Judged by the next task, which explains the documented exit code.
+  failed_when: false
+  become: true
+  tags: [localai_server]
+
+- name: Parse the install report
+  ansible.builtin.set_fact:
+    localai_install_report: "{{ localai_install_out.stdout | localai.infra.cli_json }}"
+  tags: [localai_server]
+
+- name: Check the install exit code
+  ansible.builtin.assert:
+    that:
+      - localai_install_out.rc in localai_install_ok_rcs
+    fail_msg: >-
+      local-ai install exited {{ localai_install_out.rc }}
+      ({{ localai_exit_codes[localai_install_out.rc] | default('undocumented') }}):
+      {{ localai_install_report.error | default(localai_install_report.parse_error | default('see stderr')) }}.
+      {% if localai_install_out.rc in [6, 130] %}The tool rolled the operation back; nothing is left half-applied.
+      {% elif localai_install_out.rc == 7 %}ROLLBACK FAILED: inspect {{ localai_journal_dir }} and {{ localai_backup_dir }} before anything else.
+      {% elif localai_install_out.rc in [4, 5] %}Nothing was changed.
+      {% elif localai_install_out.rc == 14 %}Warnings are failures because localai_warning_is_failure is true.
+      {% endif %}stderr tail: {{ (localai_install_out.stderr | default('')).splitlines()[-8:] | join(' | ') }}
+    success_msg: "local-ai install exit {{ localai_install_out.rc }} ({{ localai_exit_codes[localai_install_out.rc] | default('') }})"
+  tags: [localai_server]
+
+- name: Summarize the install report
+  ansible.builtin.debug:
+    msg:
+      mode: "{{ 'dry-run' if localai_install_dry_run else 'apply' }}"
+      exit_code: "{{ localai_install_out.rc }} {{ localai_exit_codes[localai_install_out.rc] | default('') }}"
+      op_id: "{{ localai_install_report.op_id | default(None) }}"
+      changed: "{{ localai_install_report.changed | default(false) }}"
+      planned_changes: "{{ localai_install_report | localai.infra.install_changes | length }}"
+      warnings: "{{ localai_install_report.warnings | default([]) }}"
+      endpoints: "{{ localai_install_report.endpoints | default([]) }}"
+      requires_reboot: "{{ localai_install_report.requires_reboot | default([]) }}"
+  tags: [localai_server]
+
+- name: Record the committed operation id (rollback with playbooks/rollback.yml)
+  when:
+    - not localai_install_dry_run
+    - localai_install_out is changed
+    - localai_install_report.op_id | default('') | length > 0
+  tags: [localai_server]
+  block:
+    - name: Create the Ansible state directory
+      ansible.builtin.file:
+        path: "{{ localai_ansible_state_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+      become: true
+
+    - name: Write the last install record
+      ansible.builtin.copy:
+        content: >-
+          {{ {'op_id': localai_install_report.op_id, 'tool_version': localai_tool_installed_version | default(''),
+              'exit_code': localai_install_out.rc, 'recorded_by': 'ansible'} | to_nice_json }}
+        dest: "{{ localai_ansible_state_dir }}/last-install.json"
+        owner: root
+        group: root
+        mode: "0640"
+      become: true
+
+- name: Remember the operation id for this play
+  ansible.builtin.set_fact:
+    localai_last_op_id: >-
+      {{ localai_install_report.op_id | default('')
+         if (localai_install_out is changed and not localai_install_dry_run)
+         else (localai_last_op_id | default('')) }}
+  tags: [localai_server]

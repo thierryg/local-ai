@@ -1,0 +1,293 @@
+{
+  "uid": "local-ai-logs",
+  "title": "local-ai: logs",
+  "tags": [
+    "local-ai",
+    "logs"
+  ],
+  "timezone": "browser",
+  "editable": false,
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "graphTooltip": 1,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "templating": {
+    "list": [
+      {
+        "name": "unit",
+        "label": "Unit",
+        "type": "query",
+        "datasource": {
+          "type": "loki",
+          "uid": "local-ai-loki"
+        },
+        "query": {
+          "label": "unit",
+          "stream": "",
+          "type": 1,
+          "refId": "LokiVariableQueryEditor-VariableQuery"
+        },
+        "definition": "label_values(unit)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "allValue": "local-ai-.+",
+        "regex": "local-ai-.*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "title": "local-ai",
+      "type": "dashboards",
+      "tags": [
+        "local-ai"
+      ],
+      "asDropdown": true
+    }
+  ],
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Error and event rate",
+      "id": 1,
+      "datasource": {
+        "type": "loki",
+        "uid": "local-ai-loki"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "local-ai-loki"
+          },
+          "refId": "A",
+          "expr": "sum by (unit) (count_over_time({unit=~\"local-ai-.+\", level=~\"emerg|alert|crit|err\"}[$__interval]))",
+          "legendFormat": "errors {{unit}}"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "local-ai-loki"
+          },
+          "refId": "B",
+          "expr": "sum by (event) (count_over_time({transport=\"kernel\", event=~\".+\"}[$__interval]))",
+          "legendFormat": "kernel {{event}}"
+        }
+      ]
+    },
+    {
+      "type": "logs",
+      "title": "Runtime and stack errors (local-ai-* units, priority err or worse)",
+      "id": 2,
+      "datasource": {
+        "type": "loki",
+        "uid": "local-ai-loki"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 7
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "local-ai-loki"
+          },
+          "refId": "A",
+          "expr": "{unit=~\"local-ai-.+\", level=~\"emerg|alert|crit|err\"}",
+          "queryType": "range"
+        }
+      ]
+    },
+    {
+      "type": "logs",
+      "title": "Out-of-memory kills (kernel)",
+      "id": 3,
+      "datasource": {
+        "type": "loki",
+        "uid": "local-ai-loki"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 0,
+        "y": 17
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "local-ai-loki"
+          },
+          "refId": "A",
+          "expr": "{transport=\"kernel\", event=\"oom\"}",
+          "queryType": "range"
+        }
+      ]
+    },
+    {
+      "type": "logs",
+      "title": "GPU Xid / amdgpu errors (kernel)",
+      "id": 4,
+      "datasource": {
+        "type": "loki",
+        "uid": "local-ai-loki"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 17
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "local-ai-loki"
+          },
+          "refId": "A",
+          "expr": "{transport=\"kernel\", event=~\"gpu_xid|gpu_error\"}",
+          "queryType": "range"
+        }
+      ]
+    },
+    {
+      "type": "logs",
+      "title": "local-ai operation logs (install, models, runtime) with WARN/FAIL",
+      "id": 5,
+      "datasource": {
+        "type": "loki",
+        "uid": "local-ai-loki"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 27
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "local-ai-loki"
+          },
+          "refId": "A",
+          "expr": "{job=\"local-ai-ops\", level=~\"err|warning\"}",
+          "queryType": "range"
+        }
+      ]
+    },
+    {
+      "type": "logs",
+      "title": "All local-ai unit logs",
+      "id": 6,
+      "datasource": {
+        "type": "loki",
+        "uid": "local-ai-loki"
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 37
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "local-ai-loki"
+          },
+          "refId": "A",
+          "expr": "{unit=~\"$unit\"}",
+          "queryType": "range"
+        }
+      ]
+    }
+  ]
+}

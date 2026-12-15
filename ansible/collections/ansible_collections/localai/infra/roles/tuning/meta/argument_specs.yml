@@ -1,0 +1,19 @@
+---
+argument_specs:
+  main:
+    short_description: Apply or revert optimizations with local-ai tune
+    options:
+      localai_tuning_action:
+        type: str
+        choices: [apply, revert]
+        default: apply
+        description: C(tune apply) with the shared localai_tuning_* settings, or C(tune revert).
+      localai_tuning_revert_ids:
+        type: list
+        elements: str
+        default: []
+        description: Optimization ids to revert (empty = all recorded).
+      localai_tuning_drift_is_failure:
+        type: bool
+        default: false
+        description: Fail when C(tune status) reports drift (exit 14).

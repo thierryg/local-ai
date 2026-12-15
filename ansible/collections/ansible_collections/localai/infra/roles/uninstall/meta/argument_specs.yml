@@ -1,0 +1,17 @@
+---
+argument_specs:
+  main:
+    short_description: Remove local-ai from a host (confirmed)
+    options:
+      localai_uninstall_confirm:
+        type: str
+        required: true
+        description: Must equal the inventory hostname.
+      localai_uninstall_rollback:
+        type: bool
+        default: true
+        description: Roll back the recorded install operation first.
+      localai_uninstall_purge:
+        type: bool
+        default: false
+        description: Also delete models, logs, journal, backups and the service account (irreversible).

@@ -1,0 +1,11 @@
+---
+# Remove local-ai. Confirmation per host: -e localai_uninstall_confirm=<inventory hostname>
+# (so run it with -l <host>). Add -e localai_uninstall_purge=true to delete data too.
+- name: Uninstall local-ai
+  hosts: localai_servers
+  serial: 1
+  gather_facts: true
+  tasks:
+    - name: Remove local-ai
+      ansible.builtin.import_role:
+        name: localai.infra.uninstall

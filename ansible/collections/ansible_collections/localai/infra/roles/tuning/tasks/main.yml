@@ -1,0 +1,70 @@
+---
+- name: Check that this tool version provides `local-ai tune`
+  ansible.builtin.command:
+    argv: ["{{ localai_cli }}", tune, --help]
+  environment: "{{ localai_cli_environment }}"
+  register: localai_tuning_help
+  changed_when: false
+  check_mode: false
+  failed_when: localai_tuning_help.rc != 0 and localai_tuning_help.rc != 2
+  tags: [localai_tuning]
+
+- name: Fail clearly when the command is missing
+  ansible.builtin.assert:
+    that:
+      - localai_tuning_help.rc == 0
+    fail_msg: >-
+      the installed local-ai ({{ localai_tool_installed_version | default('?') }}) has no `tune` command;
+      upgrade the tool, or tune through `local-ai install` (role server, localai_tuning_*).
+    quiet: true
+  tags: [localai_tuning]
+
+- name: Apply optimizations
+  ansible.builtin.command:
+    argv: >-
+      {{ [localai_cli, '--json', '--yes', '--no-color'] + (['--dry-run'] if ansible_check_mode else [])
+         + ['tune', 'apply', '--profile', localai_tuning_profile]
+         + (['--include', localai_tuning_include | join(',')] if localai_tuning_include | length > 0 else [])
+         + (['--exclude', localai_tuning_exclude | join(',')] if localai_tuning_exclude | length > 0 else []) }}
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  register: localai_tuning_apply
+  check_mode: false
+  changed_when: (localai_tuning_apply.stdout | localai.infra.cli_json).applied | default([]) | length > 0
+  failed_when: localai_tuning_apply.rc not in [0]
+  when: localai_tuning_action == 'apply'
+  become: true
+  tags: [localai_tuning]
+
+- name: Revert optimizations
+  ansible.builtin.command:
+    argv: >-
+      {{ [localai_cli, '--json', '--yes', '--no-color'] + (['--dry-run'] if ansible_check_mode else [])
+         + ['tune', 'revert']
+         + (['--ids', localai_tuning_revert_ids | join(',')] if localai_tuning_revert_ids | length > 0 else []) }}
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  register: localai_tuning_revert
+  check_mode: false
+  changed_when: (localai_tuning_revert.stdout | localai.infra.cli_json).reverted | default([]) | length > 0
+  when: localai_tuning_action == 'revert'
+  become: true
+  tags: [localai_tuning]
+
+- name: Read the tuning status
+  ansible.builtin.command:
+    argv: ["{{ localai_cli }}", --json, --no-color, tune, status]
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  register: localai_tuning_status
+  changed_when: false
+  check_mode: false
+  failed_when: localai_tuning_status.rc not in ([0] if localai_tuning_drift_is_failure else [0, 14])
+  become: true
+  tags: [localai_tuning]
+
+- name: Show drifted optimizations
+  ansible.builtin.debug:
+    msg: "{{ localai_tuning_status.stdout | localai.infra.cli_json | selectattr('status', 'equalto', 'drifted') | list }}"
+  when: localai_tuning_status.rc == 14
+  tags: [localai_tuning]

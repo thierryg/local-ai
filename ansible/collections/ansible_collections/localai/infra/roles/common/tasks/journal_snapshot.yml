@@ -1,0 +1,18 @@
+---
+# Usage: include_role name=localai.infra.common tasks_from=journal_snapshot
+#        vars: localai_journal_snapshot_var=<fact name>
+- name: Read the operation journal
+  ansible.builtin.command:
+    argv: ["{{ localai_cli }}", --json, --no-color, rollback, --list]
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  register: localai_journal_list
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  become: true
+
+- name: Store the journal snapshot
+  ansible.builtin.set_fact:
+    "{{ localai_journal_snapshot_var }}": >-
+      {{ (localai_journal_list.stdout | localai.infra.cli_json) if localai_journal_list.rc == 0 else [] }}

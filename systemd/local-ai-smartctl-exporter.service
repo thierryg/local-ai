@@ -1,0 +1,53 @@
+# Managed by local-ai-infra (`local-ai monitoring install`). Rendered from systemd/ in the
+# source tree; @...@ placeholders are substituted at install time.
+# smartctl_exporter @VERSION@: SMART/NVMe health. smartctl needs raw device access, so this
+# unit runs as root with ONLY the capabilities smartctl uses.
+
+[Unit]
+Description=local-ai smartctl_exporter (drive health)
+Documentation=https://github.com/prometheus-community/smartctl_exporter
+After=network-online.target
+
+[Service]
+Type=simple
+User=root
+ExecStart=@OPT@/smartctl_exporter/current/smartctl_exporter --web.listen-address=127.0.0.1:9633 --smartctl.path=@SMARTCTL@
+Restart=on-failure
+RestartSec=10s
+
+# --- hardening (systemd.exec(5)); verify with: systemd-analyze security %N ---
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+UMask=0027
+CapabilityBoundingSet=CAP_SYS_RAWIO CAP_SYS_ADMIN CAP_DAC_OVERRIDE
+PrivateDevices=no
+DevicePolicy=closed
+DeviceAllow=block-sd r
+DeviceAllow=block-blkext r
+DeviceAllow=char-nvme rw
+DeviceAllow=block-nvme r
+MemoryDenyWriteExecute=yes
+# Loopback only: the service never talks to or accepts anything off-host.
+IPAddressAllow=localhost
+IPAddressDeny=any
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

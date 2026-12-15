@@ -1,0 +1,40 @@
+# Pinned components of the web administration console.
+#
+# Read by local_ai_infra.webadmin.caddy. Every value is a fact that changes over time and
+# carries its verification date and source (docs/research/api-gateways.md,
+# docs/administration/web-console.md).
+#
+# Integrity policy: the installer downloads the Caddy release tarball for the host
+# architecture and REFUSES it unless its SHA-256 matches the pin below. Architectures
+# without a pin are refused unless --allow-unverified-download is given; even then the
+# tarball must match the SHA-512 published in the release's checksums file.
+
+[caddy]
+# Verified 2026-12-15: GitHub API /repos/caddyserver/caddy/releases/latest -> v2.11.9
+# (published 2026-11-05T01:30:24Z), license Apache-2.0. The release checksums file
+# (caddy_2.11.9_checksums.txt) publishes SHA-512 values; both tarballs below were
+# downloaded, matched that SHA-512, and their SHA-256 was computed locally.
+# `caddy version` of the amd64 binary: v2.11.9 h1:bhZtcRKQOq0fuLvEgCdPYvUxXyGn9kzjG4lh2332DTE=
+version = "2.11.9"
+license = "Apache-2.0"
+verified = "2026-12-15"
+download_url = "https://github.com/caddyserver/caddy/releases/download/v{version}/caddy_{version}_linux_{arch}.tar.gz"
+checksums_url = "https://github.com/caddyserver/caddy/releases/download/v{version}/caddy_{version}_checksums.txt"
+
+[caddy.sha256]
+amd64 = "5b8cb7faf8726a2028ad96a66e54e6e81e8f361bc6175e5d22bbd997cc5177fb"
+arm64 = "5e377cff994fc9362a6fcf695c53f226cfca3a3ef85bd3a3687cf252d6310165"
+
+[caddy.sha512]
+# Copied from caddy_2.11.9_checksums.txt (upstream format: SHA-512).
+amd64 = "0e85544340290a16ce4bfb76fe7d65e9de1bf3a6e67f5ccfff30b30d27ea4c73e078077b7bf3e58ae60b6b12e44327705287059c775bca5782e8ee85ea7edd75"
+arm64 = "9e5e76d7888542924de2c25353ae87c5f77e2a22c5b1198633cae13688922282e05383d142599205c88d8d80eee5e967d291214d7abce4835329a191b20dd6e0"
+
+[htmx]
+# Vendored in src/local_ai_infra/webadmin/static/js/htmx.min.js (no CDN at runtime).
+# Verified 2026-12-15: npm registry htmx.org@2.0.11, license 0BSD, dist.integrity matched.
+version = "2.0.11"
+license = "0BSD"
+verified = "2026-12-15"
+sri = "sha384-2OatzQy1H+Zd/IIrjr1TcuDGqLXeHhbooAyJY1KdQMKnr4LZ22k31GBLdYKHmVjg"
+npm_integrity = "sha512-Thx/WtpeOQqSrqBCw/A1cwGJGg4UrVa3+sW0GmrM3p4gJgO89ecH4qtbnyzDDWFvBTqjnIMCgELTNt636dtamA=="

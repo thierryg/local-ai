@@ -1,0 +1,303 @@
+# Curated advisories for AI runtimes (complement to the sources of record).
+#
+# Why: NVD CPE ranges and the GitHub database do not always describe what we install
+# (llama.cpp is identified by its rolling build `bNNNN`, Ollama publishes no GHSA). These
+# entries are copied from docs/research/ai-security.md and their ranges were RE-READ from the
+# CNA container of the CVE.org record (https://cveawg.mitre.org/api/cve/<id>) on 2026-12-15.
+#
+# Rules:
+#   * No CVE id is ever invented: every id below is in ai-security.md.
+#   * `verification.status` must be `published` (CVE.org record exists and is PUBLISHED) for
+#     the entry to be used. Re-verify with `local-ai security advisories --verify`; entries that
+#     fail are flagged and ignored by the scanner.
+#   * `component` matches the SBOM component name (runtime, or PyPI project for Python apps).
+#   * `parses_models: true` marks bugs reachable through a crafted model file (GGUF parser,
+#     model loading); the model report lists them for every model served by that runtime.
+#   * `affected` uses the GitHub range syntax; `scheme` the comparison (security/versions.py).
+
+schema: 1
+advisories:
+  # -- llama.cpp: GGUF parser / model loading (ai-security.md §2.4) -------------------------
+  - id: CVE-2024-32878
+    aliases: [GHSA-p5mv-gjc5-mwqv]
+    component: llama.cpp
+    scheme: llamacpp
+    affected: "<= b2715"
+    fixed: b2740
+    severity: high
+    parses_models: true
+    summary: "Use of uninitialized variable in gguf_init_from_file"
+    verification: {status: published, cna: GitHub_M, record_updated: "2024-08-02", checked: "2026-12-15"}
+  - id: CVE-2024-41130
+    aliases: [GHSA-49q7-2jmh-92fp]
+    component: llama.cpp
+    scheme: llamacpp
+    affected: "< b3427"
+    fixed: b3427
+    severity: medium
+    parses_models: true
+    summary: "NULL pointer dereference in gguf_init_from_file"
+    verification: {status: published, cna: GitHub_M, record_updated: "2024-08-02", checked: "2026-12-15"}
+  - id: CVE-2025-49847
+    aliases: [GHSA-8wwf-w4qm-gpqr]
+    component: llama.cpp
+    scheme: llamacpp
+    affected: "< b5662"
+    fixed: b5662
+    severity: high
+    parses_models: true
+    summary: "Buffer overflow in vocabulary loading from a malicious GGUF file"
+    verification: {status: published, cna: GitHub_M, record_updated: "2025-06-18", checked: "2026-12-15"}
+  - id: CVE-2025-52566
+    aliases: [GHSA-7rxv-5jhh-j6xx]
+    component: llama.cpp
+    scheme: llamacpp
+    affected: "< b5721"
+    fixed: b5721
+    severity: high
+    parses_models: true
+    summary: "Signed/unsigned heap overflow in the tokenizer"
+    verification: {status: published, cna: GitHub_M, record_updated: "2025-06-24", checked: "2026-12-15"}
+  - id: CVE-2026-33298
+    aliases: [GHSA-96jg-mvhq-q7q7]
+    component: llama.cpp
+    scheme: llamacpp
+    affected: "< b7824"
+    fixed: b7824
+    severity: high
+    parses_models: true
+    summary: "Integer overflow leading to heap overflow in GGUF tensor parsing"
+    verification: {status: published, cna: GitHub_M, record_updated: "2026-03-25", checked: "2026-12-15"}
+  - id: CVE-2026-27940
+    aliases: [GHSA-3p4r-fq3f-q74v]
+    component: llama.cpp
+    scheme: llamacpp
+    affected: "< b8146"
+    fixed: b8146
+    severity: high
+    parses_models: true
+    summary: "Integer overflow in ggml mem_size calculation (bypass of the CVE-2025-53630 fix)"
+    verification: {status: published, cna: GitHub_M, record_updated: "2026-03-14", checked: "2026-12-15"}
+  - id: CVE-2026-116829
+    component: llama.cpp
+    scheme: llamacpp
+    affected: ">= b10398, < b11301"
+    fixed: b11301
+    severity: medium
+    parses_models: true
+    summary: "Integer overflow in gguf_init_from_reader bypassing tensor element checks"
+    verification: {status: published, cna: VulnCheck, record_updated: "2026-11-02", checked: "2026-12-15"}
+  # -- llama.cpp: rpc-server (ai-security.md §5.3) -------------------------------------------
+  - id: CVE-2024-42479
+    aliases: [GHSA-wcr5-566p-9cwj]
+    component: llama.cpp
+    scheme: llamacpp
+    affected: "< b3561"
+    fixed: b3561
+    severity: critical
+    summary: "rpc_server::set_tensor write-what-where"
+    verification: {status: published, cna: GitHub_M, record_updated: "2024-08-13", checked: "2026-12-15"}
+  - id: CVE-2024-42478
+    aliases: [GHSA-5vm9-p64x-gqw9]
+    component: llama.cpp
+    scheme: llamacpp
+    affected: "< b3561"
+    fixed: b3561
+    severity: medium
+    summary: "rpc_server::get_tensor arbitrary read"
+    verification: {status: published, cna: GitHub_M, record_updated: "2024-08-16", checked: "2026-12-15"}
+  - id: CVE-2024-42477
+    aliases: [GHSA-mqp6-7pv6-fqjf]
+    component: llama.cpp
+    scheme: llamacpp
+    affected: "< b3561"
+    fixed: b3561
+    severity: medium
+    summary: "Global buffer overflow via rpc_tensor.type"
+    verification: {status: published, cna: GitHub_M, record_updated: "2024-08-13", checked: "2026-12-15"}
+  - id: CVE-2026-34159
+    aliases: [GHSA-j8rj-fmpv-wcxw]
+    component: llama.cpp
+    scheme: llamacpp
+    affected: "< b8492"
+    fixed: b8492
+    severity: critical
+    summary: "rpc-server deserialize_tensor() bounds bypass: unauthenticated RCE via GRAPH_COMPUTE"
+    verification: {status: published, cna: GitHub_M, record_updated: "2026-04-02", checked: "2026-12-15"}
+  # -- Ollama (ai-security.md §5.1; Ollama publishes no GHSA) --------------------------------
+  - id: CVE-2026-103663
+    component: ollama
+    scheme: semver
+    affected: ">= 0.14.3, < 0.35.0"
+    fixed: 0.35.0
+    severity: critical
+    summary: "/api/pull digestToPath path traversal: binary written into /usr/lib/ollama, RCE as root on restart"
+    verification: {status: published, cna: CERT-PL, record_updated: "2026-12-09", checked: "2026-12-15"}
+  - id: CVE-2026-7482
+    component: ollama
+    scheme: semver
+    affected: "< 0.17.1"
+    fixed: 0.17.1
+    severity: critical
+    parses_models: true
+    summary: "GGUF loader heap out-of-bounds read during quantization (memory disclosure)"
+    verification: {status: published, cna: Echo, record_updated: "2026-05-04", checked: "2026-12-15"}
+  - id: CVE-2026-102697
+    component: ollama
+    scheme: semver
+    affected: ">= 0.14.0, < 0.31.2"
+    fixed: 0.31.2
+    severity: high
+    summary: "Agent-mode Bash approval bypass via shell separators"
+    verification: {status: published, cna: VulnCheck, record_updated: "2026-09-29", checked: "2026-12-15"}
+  - id: CVE-2026-85180
+    component: ollama
+    scheme: semver
+    affected: ">= 0.30.0, <= 0.33.2"
+    severity: high
+    summary: "Tensor-layer pull follows cross-host redirects (SSRF to cloud metadata)"
+    verification: {status: published, cna: VulnCheck, record_updated: "2026-09-24", checked: "2026-12-15"}
+  - id: CVE-2024-37032
+    component: ollama
+    scheme: semver
+    affected: "< 0.1.34"
+    fixed: 0.1.34
+    severity: high
+    summary: "Probllama: /api/pull digest not validated (path traversal, arbitrary file write)"
+    verification: {status: published, cna: mitre, record_updated: "2025-03-27", checked: "2026-12-15"}
+  - id: CVE-2024-39720
+    component: ollama
+    scheme: semver
+    affected: "< 0.1.46"
+    fixed: 0.1.46
+    severity: high
+    parses_models: true
+    summary: "Crafted 4-byte GGUF + Modelfile crashes CreateModel (segfault)"
+    verification: {status: published, cna: mitre, record_updated: "2024-11-01", checked: "2026-12-15"}
+  - id: CVE-2025-63389
+    component: ollama
+    scheme: semver
+    affected: "<= 0.12.3"
+    severity: critical
+    summary: "Model-management API endpoints have no authentication"
+    verification: {status: published, cna: mitre, record_updated: "2026-01-22", checked: "2026-12-15"}
+  # -- vLLM (ai-security.md §2.5, §5.2) --------------------------------------------------------
+  - id: CVE-2026-48746
+    aliases: [GHSA-94f4-hr76-p5j6]
+    component: vllm
+    scheme: pep440
+    affected: ">= 0.3.0, < 0.22.0"
+    fixed: 0.22.0
+    severity: critical
+    summary: "OpenAI-compatible API authentication bypass"
+    verification: {status: published, cna: GitHub_M, record_updated: "2026-09-16", checked: "2026-12-15"}
+  - id: CVE-2026-27893
+    aliases: [GHSA-7972-pg2x-xr59]
+    component: vllm
+    scheme: pep440
+    affected: ">= 0.10.1, < 0.18.0"
+    fixed: 0.18.0
+    severity: high
+    parses_models: true
+    summary: "Hardcoded trust_remote_code=True bypasses the operator opt-out"
+    verification: {status: published, cna: GitHub_M, record_updated: "2026-07-27", checked: "2026-12-15"}
+  - id: CVE-2026-22807
+    aliases: [GHSA-2pc9-4j83-qjmr]
+    component: vllm
+    scheme: pep440
+    affected: ">= 0.10.1, < 0.14.0"
+    fixed: 0.14.0
+    severity: high
+    parses_models: true
+    summary: "RCE via auto_map dynamic module loading during model initialization"
+    verification: {status: published, cna: GitHub_M, record_updated: "2026-07-21", checked: "2026-12-15"}
+  - id: CVE-2026-90553
+    aliases: [GHSA-3c86-2m5g-59q7]
+    component: vllm
+    scheme: pep440
+    affected: "< 0.28.0"
+    fixed: 0.28.0
+    severity: high
+    parses_models: true
+    summary: "LlavaOnevision2 processor loader executes model code with trust_remote_code=False"
+    verification: {status: published, cna: VulnCheck, record_updated: "2026-09-14", checked: "2026-12-15"}
+  - id: CVE-2026-22778
+    aliases: [GHSA-4r2x-xpjr-7cvv]
+    component: vllm
+    scheme: pep440
+    affected: ">= 0.8.3, < 0.14.1"
+    fixed: 0.14.1
+    severity: critical
+    summary: "RCE in video processing"
+    verification: {status: published, cna: GitHub_M, record_updated: "2026-07-15", checked: "2026-12-15"}
+  - id: CVE-2025-32444
+    aliases: [GHSA-hj4w-hm2g-p6w5]
+    component: vllm
+    scheme: pep440
+    affected: ">= 0.6.5, < 0.8.5"
+    fixed: 0.8.5
+    severity: critical
+    summary: "Mooncake integration: pickle over unsecured ZMQ sockets (RCE)"
+    verification: {status: published, cna: GitHub_M, record_updated: "2025-04-30", checked: "2026-12-15"}
+  # -- Web UI / gateway (ai-security.md §5.4, §5.5) -----------------------------------------
+  - id: CVE-2026-44551
+    aliases: [GHSA-2r4p-jpmg-48f4]
+    component: open-webui
+    scheme: pep440
+    affected: "< 0.9.0"
+    fixed: 0.9.0
+    severity: critical
+    summary: "LDAP empty-password authentication bypass"
+    verification: {status: published, cna: GitHub_M, record_updated: "2026-05-19", checked: "2026-12-15"}
+  - id: CVE-2026-59216
+    component: open-webui
+    scheme: pep440
+    affected: "< 0.10.0"
+    fixed: 0.10.0
+    severity: high
+    summary: "Cross-user code-interpreter/tool execution via spoofed Socket.IO session_id"
+    verification: {status: published, cna: GitHub_M, record_updated: "2026-07-10", checked: "2026-12-15"}
+  - id: CVE-2026-42208
+    component: litellm
+    scheme: pep440
+    affected: ">= 1.81.16, < 1.83.7"
+    fixed: 1.83.7
+    severity: critical
+    summary: "SQL injection in API-key verification"
+    verification: {status: published, cna: GitHub_M, record_updated: "2026-07-15", checked: "2026-12-15"}
+  - id: CVE-2026-49468
+    component: litellm
+    scheme: pep440
+    affected: "< 1.84.0"
+    fixed: 1.84.0
+    severity: critical
+    summary: "Authentication bypass via Host header injection"
+    verification: {status: published, cna: GitHub_M, record_updated: "2026-07-15", checked: "2026-12-15"}
+  - id: CVE-2026-42271
+    aliases: [GHSA-v4p8-mg3p-g94g]
+    component: litellm
+    scheme: pep440
+    affected: ">= 1.74.2, < 1.83.7"
+    fixed: 1.83.7
+    severity: high
+    summary: "Authenticated command execution via MCP stdio test endpoints"
+    verification: {status: published, cna: GitHub_M, record_updated: "2026-07-15", checked: "2026-12-15"}
+  # -- Model loading libraries ------------------------------------------------------------------
+  - id: CVE-2025-32434
+    component: torch
+    scheme: pep440
+    affected: "< 2.6.0"
+    fixed: 2.6.0
+    severity: critical
+    parses_models: true
+    summary: "torch.load(weights_only=True) still allows RCE"
+    verification: {status: published, cna: GitHub_M, record_updated: "2025-12-01", checked: "2026-12-15"}
+  # -- Flagged: cited by the Databricks GGUF blog, but no CVE.org record (HTTP 404) ---------
+  - id: CVE-2024-25664
+    component: llama.cpp
+    scheme: llamacpp
+    # Fixed by commit 6b14d73 (2024-01-29); no build number published, so no range.
+    severity: high
+    parses_models: true
+    summary: "ggml GGUF parser heap overflow (Databricks 2024-03-22)"
+    verification: {status: failed, reason: "CVE.org API returned 404 (no such record)", checked: "2026-12-15"}

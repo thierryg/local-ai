@@ -1,0 +1,9 @@
+---
+argument_specs:
+  main:
+    short_description: Archive configuration and state with retention
+    options:
+      localai_backup_paths: {type: list, elements: path, description: "Paths archived (missing ones are skipped)."}
+      localai_backup_keep: {type: int, default: 10, description: "Archives kept on the host."}
+      localai_backup_fetch: {type: bool, default: false, description: "Copy the archive to the controller."}
+      localai_backup_fetch_dir: {type: path, description: "Controller directory receiving archives."}

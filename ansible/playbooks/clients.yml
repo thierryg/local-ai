@@ -1,0 +1,13 @@
+---
+# Generate client configurations (Claude Code, OpenCode, Aider, Codex...) on workstations.
+- name: Configure workstation clients
+  hosts: localai_workstations
+  gather_facts: true
+  tasks:
+    - name: Install the local-ai CLI
+      ansible.builtin.import_role:
+        name: localai.infra.tool
+
+    - name: Run local-ai clients configure
+      ansible.builtin.import_role:
+        name: localai.infra.clients

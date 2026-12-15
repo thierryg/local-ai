@@ -1,0 +1,13 @@
+{
+  "_id": "6810a1b2c3d4e5f60718293a",
+  "id": "Qwen/Qwen3-8B-GGUF",
+  "sha": "7c41481f57cb95916b40956ab2f0b9b3e78e8a1e",
+  "lastModified": "2025-05-12T09:15:02.000Z",
+  "createdAt": "2025-04-28T07:39:11.000Z",
+  "gated": false,
+  "cardData": {"license": "apache-2.0", "license_link": "LICENSE", "pipeline_tag": "text-generation", "base_model": "Qwen/Qwen3-8B"},
+  "pipeline_tag": "text-generation",
+  "tags": ["gguf", "text-generation", "base_model:Qwen/Qwen3-8B", "base_model:quantized:Qwen/Qwen3-8B", "license:apache-2.0", "endpoints_compatible", "region:us", "conversational"],
+  "gguf": {"total": 8190735360, "architecture": "qwen3", "context_length": 40960, "chat_template": "(trimmed in fixture)", "bos_token": "<|endoftext|>", "eos_token": "<|im_end|>"},
+  "siblings": [{"rfilename": ".gitattributes"}, {"rfilename": "LICENSE"}, {"rfilename": "README.md"}, {"rfilename": "Qwen3-8B-Q4_K_M.gguf"}, {"rfilename": "Qwen3-8B-Q8_0.gguf"}]
+}

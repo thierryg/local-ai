@@ -1,0 +1,21 @@
+{%- import "macros.html" as m -%}
+{{ m.unavailable(catalog_error) }}
+<div class="table-wrap"><table>
+  <thead><tr><th scope="col">Model</th><th scope="col">Category</th><th scope="col">Parameters</th><th scope="col">Context</th><th scope="col">License</th><th scope="col">Weights</th><th scope="col">Fit on this host</th><th scope="col"></th></tr></thead>
+  <tbody>
+  {% for c in catalog %}
+    {% set fit = c.fit or {} %}
+    <tr>
+      <td><strong>{{ c.name }}</strong><br><code class="small">{{ c.id }}</code></td>
+      <td>{{ c.category or "-" }}</td>
+      <td>{{ c.parameters|num }}</td>
+      <td>{{ c.context_length|num }}</td>
+      <td>{{ c.license or "unverified" }}</td>
+      <td>{{ c.size_bytes|bytes }}</td>
+      <td>{% set v = fit.verdict or "unknown" %}{{ m.status({"fits": "ok", "partial": "warn", "no": "crit", "does-not-fit": "crit"}.get(v, "unknown"), v|capitalize) }}<br><span class="muted small">{{ fit.detail }}</span></td>
+      <td>{{ m.action_form("/admin/models/install", csrf, "Install", {"model_id": c.id}, confirm="Download and install " ~ c.id ~ "?", cls="btn primary") }}</td>
+    </tr>
+  {% else %}<tr><td colspan="8" class="muted">No catalog entry matches.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+<p class="muted small">Fit is an estimate with a safety margin, never a guarantee (decision D-10).</p>

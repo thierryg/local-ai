@@ -1,0 +1,15 @@
+# Grafana dashboard provider: loads the JSON dashboards shipped by local-ai-infra.
+apiVersion: 1
+
+providers:
+  - name: local-ai
+    orgId: 1
+    folder: local-ai
+    folderUid: local-ai
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 60
+    options:
+      path: /etc/local-ai/monitoring/grafana/dashboards
+      foldersFromFilesStructure: false

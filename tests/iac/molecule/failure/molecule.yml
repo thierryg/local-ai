@@ -1,0 +1,53 @@
+---
+# Failure handling: invalid inputs are rejected before anything changes, and a real
+# installation that fails mid-way (systemctl cannot run without systemd as PID 1) is rolled
+# back by the tool, leaving no partial state. One disposable Debian 13 container.
+dependency:
+  name: galaxy
+  enabled: false
+driver:
+  name: docker
+platforms:
+  - name: localai-molecule-fail-debian13
+    image: debian:13
+    pre_build_image: true
+    command: sleep infinity
+    groups: [localai_servers]
+provisioner:
+  name: ansible
+  env:
+    ANSIBLE_COLLECTIONS_PATH: ${MOLECULE_PROJECT_DIRECTORY}/../../ansible/collections:${MOLECULE_PROJECT_DIRECTORY}/.cache/collections
+    ANSIBLE_CALLBACK_RESULT_FORMAT: yaml
+  config_options:
+    defaults:
+      interpreter_python: auto_silent
+      gathering: implicit
+  playbooks:
+    prepare: ../shared/prepare.yml
+  inventory:
+    group_vars:
+      localai_servers:
+        localai_tool_source: local
+        localai_tool_wheel_path: ${LOCALAI_WHEEL}
+        localai_root: /srv/localai-root
+        localai_install_mode: dry-run
+        localai_report_dir: ${MOLECULE_PROJECT_DIRECTORY}/.cache/reports/${MOLECULE_SCENARIO_NAME}
+        localai_runtimes: [llama.cpp]
+        localai_models: []
+        localai_web_enabled: false
+        localai_monitoring_install: false
+        localai_tuning_enabled: false
+        localai_web_admin_password: "Molecule-Admin-Passphrase-7f3c9a"
+        localai_preflight_min_memory_mb: 512
+        localai_preflight_min_free_gib: 1
+        localai_preflight_waived_checks: [systemd]
+scenario:
+  test_sequence:
+    - destroy
+    - create
+    - prepare
+    - converge
+    - verify
+    - destroy
+verifier:
+  name: ansible

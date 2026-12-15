@@ -1,0 +1,10 @@
+---
+# Removal. The tool has no `uninstall` command yet (2026-12-15), so this role:
+#   1. replays the recorded install operation backwards with `local-ai rollback` (units,
+#      runtime binaries, files created by the installer), when localai_uninstall_rollback;
+#   2. removes what Ansible created (venv, CLI link, config.yaml, secrets, Ansible state);
+#   3. with localai_uninstall_purge, also deletes data: model store, logs, journal,
+#      backups, caches and the service account. Irreversible.
+# Confirmation: localai_uninstall_confirm must equal the inventory hostname.
+localai_uninstall_rollback: true
+localai_uninstall_purge: false

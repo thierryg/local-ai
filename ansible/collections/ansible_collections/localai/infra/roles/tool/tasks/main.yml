@@ -1,0 +1,115 @@
+---
+- name: Load platform variables
+  ansible.builtin.include_vars:
+    file: "{{ lookup('ansible.builtin.first_found', localai_tool_vars_lookup) }}"
+  vars:
+    localai_tool_vars_lookup:
+      files:
+        - "{{ ansible_facts['os_family'] }}-{{ ansible_facts['distribution_major_version'] }}.yml"
+        - "{{ ansible_facts['os_family'] }}.yml"
+        - default.yml
+      paths:
+        - "{{ role_path }}/vars"
+  tags: [always]
+
+- name: Check the wheel source parameters
+  ansible.builtin.assert:
+    that:
+      - localai_tool_source != 'local' or (localai_tool_wheel_path | length > 0)
+      - localai_tool_source != 'url' or (localai_tool_wheel_url | length > 0 and localai_tool_wheel_sha256 | length == 64)
+      - localai_tool_source != 'index' or (localai_tool_version | length > 0)
+    fail_msg: >-
+      localai_tool_source={{ localai_tool_source }} needs: local -> localai_tool_wheel_path
+      (build it with 'uv build --wheel'); url -> localai_tool_wheel_url and a 64-hex
+      localai_tool_wheel_sha256; index -> localai_tool_version.
+    quiet: true
+  tags: [localai_tool]
+
+- name: Create the installation directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ localai_install_dir }}"
+    - "{{ localai_install_dir }}/dist"
+    - "{{ localai_helper_dir }}"
+  become: true
+  tags: [localai_tool]
+
+- name: Provide the Python interpreter
+  ansible.builtin.include_tasks: "python_{{ localai_python_provider }}.yml"
+  tags: [localai_tool]
+
+- name: Install the tool into its virtual environment
+  ansible.builtin.include_tasks: wheel.yml
+  tags: [localai_tool]
+
+- name: Install the configuration checker helper
+  ansible.builtin.copy:
+    src: localai_config_check.py
+    dest: "{{ localai_config_checker }}"
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  tags: [localai_tool]
+
+- name: Link the CLI into PATH
+  ansible.builtin.file:
+    src: "{{ localai_cli }}"
+    dest: "{{ localai_tool_cli_symlink }}"
+    state: link
+    force: "{{ ansible_check_mode }}"
+  when: localai_tool_cli_symlink | length > 0
+  become: true
+  tags: [localai_tool]
+
+- name: Read the installed tool version
+  ansible.builtin.command:
+    argv: ["{{ localai_cli }}", --version]
+  environment: "{{ localai_cli_environment }}"
+  register: localai_tool_version_out
+  changed_when: false
+  check_mode: false
+  failed_when: >-
+    localai_tool_version_out.rc != 0 and not
+    (ansible_check_mode and 'No such file' in (localai_tool_version_out.msg | default('')))
+  tags: [localai_tool, always]
+
+- name: Record the installed tool version
+  ansible.builtin.set_fact:
+    localai_tool_installed_version: "{{ (localai_tool_version_out.stdout | default('')).split() | last | default('') }}"
+  tags: [localai_tool, always]
+
+- name: Check the expected tool version
+  ansible.builtin.assert:
+    that:
+      - localai_tool_version | length == 0 or localai_tool_installed_version == localai_tool_version
+    fail_msg: "local-ai {{ localai_tool_installed_version }} installed, {{ localai_tool_version }} expected"
+    quiet: true
+  when: not ansible_check_mode
+  tags: [localai_tool]
+
+- name: Create the Ansible state directory
+  ansible.builtin.file:
+    path: "{{ localai_ansible_state_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  become: true
+  tags: [localai_tool]
+
+- name: Record the installed package (used by playbooks/upgrade.yml to go back)
+  ansible.builtin.copy:
+    content: "{{ {'version': localai_tool_installed_version, 'package': localai_tool_pip_spec | trim, 'source': localai_tool_source} | to_nice_json }}\n"
+    dest: "{{ localai_ansible_state_dir }}/tool.json"
+    owner: root
+    group: root
+    mode: "0640"
+  when: not ansible_check_mode
+  become: true
+  tags: [localai_tool]

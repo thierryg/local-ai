@@ -1,0 +1,23 @@
+---
+# Host-level prerequisites checked by Ansible before the tool runs (fast, no change).
+localai_preflight_supported_families: [Debian, RedHat]
+localai_preflight_supported_architectures: [x86_64, aarch64]
+localai_preflight_min_memory_mb: 7680
+localai_preflight_min_free_gib: 30
+# Mount points whose free space is checked (the model store lives under /var/lib/local-ai).
+localai_preflight_paths: [/opt, /var]
+# systemd must be PID 1 to install services, except with a relocated root (image builds).
+localai_preflight_require_systemd: "{{ localai_prefix | length == 0 }}"
+
+# Run the tool's readiness report (`local-ai --json system check`): exit 0 ready,
+# 14 ready with warnings, 4 not ready. Requires the tool (role localai.infra.tool).
+localai_preflight_system_check: true
+# Ids of failing tool checks accepted on purpose (each one is reported as a warning, with
+# its id). Example for disposable containers: [systemd]. Never waive checks in production
+# without writing down why.
+localai_preflight_waived_checks: []
+# Fail the host when the verdict is FAILED.
+localai_preflight_fail_on_not_ready: true
+
+# Write per-host JSON + Markdown reports and a fleet summary on the controller.
+localai_preflight_write_reports: true

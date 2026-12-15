@@ -1,0 +1,87 @@
+---
+- name: Create the virtual environment
+  ansible.builtin.command:
+    argv: ["{{ localai_tool_base_python }}", -m, venv, "{{ localai_venv_dir }}"]
+    creates: "{{ localai_venv_dir }}/bin/python"
+  become: true
+
+- name: Copy the wheel built on the controller
+  ansible.builtin.copy:
+    src: "{{ localai_tool_wheel_path }}"
+    dest: "{{ localai_install_dir }}/dist/{{ localai_tool_wheel_path | basename }}"
+    owner: root
+    group: root
+    mode: "0644"
+  register: localai_tool_wheel_copy
+  when: localai_tool_source == 'local'
+  become: true
+
+- name: Download the pinned wheel artifact
+  ansible.builtin.get_url:
+    url: "{{ localai_tool_wheel_url }}"
+    dest: "{{ localai_install_dir }}/dist/{{ localai_tool_wheel_url | urlsplit('path') | basename }}"
+    checksum: "sha256:{{ localai_tool_wheel_sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+  register: localai_tool_wheel_get
+  when: localai_tool_source == 'url'
+  become: true
+
+- name: Select the package to install
+  ansible.builtin.set_fact:
+    localai_tool_package: >-
+      {{ (localai_install_dir ~ '/dist/' ~ (localai_tool_wheel_path | basename)) if localai_tool_source == 'local'
+         else (localai_install_dir ~ '/dist/' ~ (localai_tool_wheel_url | urlsplit('path') | basename)) if localai_tool_source == 'url'
+         else ('local-ai-infra') }}
+    localai_tool_package_changed: >-
+      {{ (localai_tool_wheel_copy is changed) or (localai_tool_wheel_get is changed) }}
+
+- name: Build the pip requirement (extras, pinned version)
+  ansible.builtin.set_fact:
+    localai_tool_pip_spec: >-
+      {{ (localai_tool_package | trim)
+         ~ (('[' ~ (localai_tool_extras | join(',')) ~ ']') if localai_tool_extras | length > 0 else '')
+         ~ (('==' ~ localai_tool_version) if localai_tool_source == 'index' else '') }}
+
+- name: Verify the wheel checksum
+  when: localai_tool_source == 'local' and localai_tool_wheel_sha256 | length > 0 and not ansible_check_mode
+  block:
+    - name: Hash the copied wheel
+      ansible.builtin.stat:
+        path: "{{ localai_tool_package }}"
+        checksum_algorithm: sha256
+      register: localai_tool_wheel_stat
+
+    - name: Compare with the pinned sha256
+      ansible.builtin.assert:
+        that:
+          - localai_tool_wheel_stat.stat.checksum == localai_tool_wheel_sha256
+        fail_msg: "wheel sha256 mismatch: {{ localai_tool_wheel_stat.stat.checksum }} != {{ localai_tool_wheel_sha256 }}"
+        quiet: true
+
+- name: Install local-ai-infra and its dependencies
+  ansible.builtin.command:
+    argv: >-
+      {{ [localai_venv_dir ~ '/bin/pip', 'install', '--disable-pip-version-check', '--no-input', '--progress-bar', 'off']
+         + localai_pip_extra_args
+         + (['--constraint', localai_pip_constraints] if localai_pip_constraints | length > 0 else [])
+         + [localai_tool_pip_spec | trim] }}
+  register: localai_tool_pip
+  changed_when: "'Successfully installed' in localai_tool_pip.stdout"
+  become: true
+
+- name: Reinstall when the wheel content changed with an unchanged version
+  ansible.builtin.command:
+    argv:
+      - "{{ localai_venv_dir }}/bin/pip"
+      - install
+      - --disable-pip-version-check
+      - --no-input
+      - --quiet
+      - --force-reinstall
+      - --no-deps
+      - "{{ localai_tool_package | trim }}"
+  when: localai_tool_package_changed | bool
+  changed_when: true
+  become: true

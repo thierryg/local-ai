@@ -1,0 +1,10 @@
+---
+# Day-2 (re)installation of the monitoring and logging stack through
+# `local-ai monitoring install` (Prometheus, Alertmanager, exporters, Loki, Alloy, Grafana,
+# metrics agent: pinned releases, sha256-verified, one transaction). The first installation
+# is done by `local-ai install` (role server). Settings come from config.yaml (monitoring:).
+# Components: localai_monitoring_components (role common).
+localai_monitoring_allow_unverified_download: false
+# Skip the tool's post-install readiness checks (the verify role checks them anyway).
+localai_monitoring_no_verify: false
+localai_monitoring_timeout: 3600

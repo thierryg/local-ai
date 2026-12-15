@@ -1,0 +1,6 @@
+processor	: 0
+vendor_id	: AuthenticAMD
+model name	: QEMU Virtual CPU version 2.5+
+cpu MHz		: 2400.000
+flags		: fpu lm sse sse2 sse4_2 hypervisor
+

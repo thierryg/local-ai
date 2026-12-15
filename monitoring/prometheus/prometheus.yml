@@ -1,0 +1,97 @@
+# local-ai-infra Prometheus configuration (decision D-04, docs/monitoring/architecture.md).
+#
+# Every component listens on 127.0.0.1 only. `local-ai monitoring install` renders this file
+# into /etc/local-ai/monitoring/prometheus/prometheus.yml, dropping the jobs of components
+# that are not installed and of runtimes that are not enabled, and using the runtime ports
+# from /etc/local-ai/config.yaml.
+#
+# Default ports (verified 2026-12-15):
+#   prometheus 9090, alertmanager 9093, node_exporter 9100, smartctl_exporter 9633
+#     (upstream READMEs / --web.listen-address defaults)
+#   dcgm-exporter 9400 (NVIDIA/dcgm-exporter README), AMD device-metrics-exporter 5000
+#     (ROCm/device-metrics-exporter docs/installation/docker.md)
+#   loki 3100, alloy 12345 (alloy run --server.http.listen-addr default), grafana 3000
+#   local-ai agent 9464 (settings.monitoring.agent_port)
+#   vLLM 8000, llama.cpp llama-server 9931 (needs --metrics), SGLang 30000 (needs
+#     --enable-metrics): docs/research/observability.md §2, docs/research/runtimes.md §17
+#   Ollama: no /metrics (observability.md §2): covered by the agent's synthetic probes.
+
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/local-ai/monitoring/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["127.0.0.1:9093"]
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9090"]
+
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["127.0.0.1:9093"]
+
+  - job_name: node
+    static_configs:
+      - targets: ["127.0.0.1:9100"]
+
+  - job_name: smartctl
+    scrape_interval: 60s
+    static_configs:
+      - targets: ["127.0.0.1:9633"]
+
+  - job_name: dcgm
+    static_configs:
+      - targets: ["127.0.0.1:9400"]
+
+  - job_name: amd-gpu
+    static_configs:
+      - targets: ["127.0.0.1:5000"]
+
+  - job_name: local-ai-agent
+    static_configs:
+      - targets: ["127.0.0.1:9464"]
+
+  - job_name: local-ai-api            # API front usage metrics (internal port, not exposed)
+    static_configs:
+      - targets: ["127.0.0.1:8081"]
+
+  - job_name: loki
+    static_configs:
+      - targets: ["127.0.0.1:3100"]
+
+  - job_name: alloy
+    static_configs:
+      - targets: ["127.0.0.1:12345"]
+
+  - job_name: grafana
+    static_configs:
+      - targets: ["127.0.0.1:3000"]
+
+  - job_name: vllm
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["127.0.0.1:8000"]
+        labels:
+          runtime: vllm
+
+  - job_name: llama-cpp
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["127.0.0.1:9931"]
+        labels:
+          runtime: llama.cpp
+
+  - job_name: sglang
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["127.0.0.1:30000"]
+        labels:
+          runtime: sglang

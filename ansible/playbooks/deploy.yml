@@ -1,0 +1,25 @@
+---
+# Deploy or converge the inference servers:
+#   1. preflight gate on the whole fleet (any_errors_fatal)
+#   2. per batch (serial): config.yaml + secrets, then `local-ai install`
+#   3. deep verification with reports
+# Re-running is safe: every step is idempotent and the tool reports what it changed.
+- name: Preflight gate
+  ansible.builtin.import_playbook: preflight.yml
+
+- name: Configure and install
+  hosts: localai_servers
+  serial: "{{ localai_deploy_serial | default('100%') }}"
+  max_fail_percentage: "{{ localai_deploy_max_fail_percentage | default(0) }}"
+  gather_facts: true
+  tasks:
+    - name: Render config.yaml and write secrets
+      ansible.builtin.import_role:
+        name: localai.infra.config
+
+    - name: Run local-ai install
+      ansible.builtin.import_role:
+        name: localai.infra.server
+
+- name: Verify
+  ansible.builtin.import_playbook: verify.yml

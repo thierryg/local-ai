@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}{{ name }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ name }}</h1><p class="muted">Last 400 lines, credentials redacted. <a href="/admin/system">Back to system</a></p></div>
+{% include "_lines.html" %}
+{% endblock %}

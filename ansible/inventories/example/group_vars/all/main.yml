@@ -1,0 +1,17 @@
+---
+# Values shared by servers and workstations.
+ansible_user: deploy
+
+# The local-ai-infra wheel: built from the repository on the controller
+#   uv build --wheel --out-dir dist/
+localai_tool_source: local
+localai_tool_wheel_path: "{{ inventory_dir }}/../../../dist/local_ai_infra-0.1.0.dev0-py3-none-any.whl"
+# or a pinned artifact (sha256 is mandatory):
+# localai_tool_source: url
+# localai_tool_wheel_url: https://artifacts.example.org/local-ai-infra/local_ai_infra-0.1.0-py3-none-any.whl
+# localai_tool_wheel_sha256: "<64 hex>"
+
+# Secrets come from the vault file next to this one (vault.yml, encrypted with
+# ansible-vault; see vault.yml.example). Never put a secret in clear text here.
+localai_web_admin_password: "{{ vault_localai_web_admin_password | default('') }}"
+localai_hf_token: "{{ vault_localai_hf_token | default('') }}"

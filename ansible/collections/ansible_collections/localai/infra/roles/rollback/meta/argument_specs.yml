@@ -1,0 +1,13 @@
+---
+argument_specs:
+  main:
+    short_description: Roll back one journaled operation (explicit and confirmed)
+    options:
+      localai_rollback_op_id:
+        type: str
+        required: true
+        description: Operation id (C(local-ai rollback --list)) or C(last-install).
+      localai_rollback_confirm:
+        type: str
+        required: true
+        description: The same value typed again (confirmation).

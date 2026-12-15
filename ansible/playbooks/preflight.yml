@@ -1,0 +1,18 @@
+---
+# Fleet readiness: host prerequisites + `local-ai system check` on every server, aggregated
+# JSON/Markdown reports in localai_report_dir. Installs only the CLI (venv) to run the check
+# unless localai_preflight_install_tool is false. any_errors_fatal: one unfit host stops the
+# whole run before anything else happens.
+- name: Preflight of the inference servers
+  hosts: localai_servers
+  any_errors_fatal: true
+  gather_facts: true
+  tasks:
+    - name: Install the local-ai CLI (needed by the readiness report)
+      ansible.builtin.import_role:
+        name: localai.infra.tool
+      when: localai_preflight_install_tool | default(true)
+
+    - name: Check prerequisites and readiness
+      ansible.builtin.import_role:
+        name: localai.infra.preflight

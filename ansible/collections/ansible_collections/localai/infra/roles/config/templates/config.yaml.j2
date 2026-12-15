@@ -1,0 +1,5 @@
+# {{ localai_config_file }} - managed by Ansible (role localai.infra.config).
+# Local edits are overwritten on the next run: change the inventory instead.
+# Validated with the schema of the installed local-ai-infra before being written.
+# Keys absent here take the packaged defaults of the tool (config/defaults.yaml).
+{{ localai_config_document | to_nice_yaml(indent=2, sort_keys=true) }}

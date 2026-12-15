@@ -1,0 +1,127 @@
+# Pinned monitoring stack components (decision D-04, docs/research/observability.md).
+#
+# Every version, URL and SHA-256 below was verified on 2026-12-15:
+#   * GitHub release archives: the release's own checksum file (`sha256sums.txt` for the
+#     Prometheus family, `SHA256SUMS` for Loki and Alloy).
+#   * Grafana: https://grafana.com/api/downloads/grafana/versions/13.4.0 and the `.sha256`
+#     file next to the tarball on dl.grafana.com (both agree).
+#   * Containers: registry manifest digest (`docker-content-digest`) of the pinned tag.
+# An archive without a checksum for the host architecture is refused unless the operator
+# passes --allow-unverified-download.
+#
+# `url` placeholders: {version}, {arch} (amd64 | arm64).
+# `strip` = leading path components removed when extracting a tarball.
+# `rename` = files renamed after extraction (archive name -> installed name).
+
+schema = 1
+
+[components.node_exporter]
+version = "1.13.1"
+license = "Apache-2.0"
+port = 9100
+url = "https://github.com/prometheus/node_exporter/releases/download/v{version}/node_exporter-{version}.linux-{arch}.tar.gz"
+checksums_url = "https://github.com/prometheus/node_exporter/releases/download/v{version}/sha256sums.txt"
+strip = 1
+binary = "node_exporter"
+[components.node_exporter.sha256]
+amd64 = "5c00c5234f1ee45900b25539a5a0ab82146a098c15c16a4ec3bc855b597a6477"
+arm64 = "96d82b3b261803f89815b325601cbbc58f49cd8265617bfde1527211934bdd48"
+
+[components.smartctl_exporter]
+version = "0.15.0"
+license = "Apache-2.0"
+port = 9633
+url = "https://github.com/prometheus-community/smartctl_exporter/releases/download/v{version}/smartctl_exporter-{version}.linux-{arch}.tar.gz"
+checksums_url = "https://github.com/prometheus-community/smartctl_exporter/releases/download/v{version}/sha256sums.txt"
+strip = 1
+binary = "smartctl_exporter"
+[components.smartctl_exporter.sha256]
+amd64 = "32ff269f2ca5708e2aa8209c715192efcc32f87bd575cae50a76d391a484976e"
+arm64 = "9a870fe6401748f51f5edcd73057f1c90c0b975f1f48d986eacc61443320276c"
+
+[components.prometheus]
+version = "3.17.0"
+license = "Apache-2.0"
+port = 9090
+url = "https://github.com/prometheus/prometheus/releases/download/v{version}/prometheus-{version}.linux-{arch}.tar.gz"
+checksums_url = "https://github.com/prometheus/prometheus/releases/download/v{version}/sha256sums.txt"
+strip = 1
+binary = "prometheus"
+[components.prometheus.sha256]
+amd64 = "9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427"
+arm64 = "149efa3659ecb9b656f49ed1c3f6527e5d069730a0f7f54e072afa8f2377ae04"
+
+[components.alertmanager]
+version = "0.35.1"
+license = "Apache-2.0"
+port = 9093
+url = "https://github.com/prometheus/alertmanager/releases/download/v{version}/alertmanager-{version}.linux-{arch}.tar.gz"
+checksums_url = "https://github.com/prometheus/alertmanager/releases/download/v{version}/sha256sums.txt"
+strip = 1
+binary = "alertmanager"
+[components.alertmanager.sha256]
+amd64 = "626bb9ae4486e14044705a6d6a0394f2ad8e3bf40df918f18f15b3d3775aa069"
+arm64 = "780c75de6941bcb31f2663679d190c9b62a714f5de5fb1e449213b4240e1279c"
+
+# Loki v3.7.11 is the latest stable; v4.0.0 is still a release candidate (not pinned).
+[components.loki]
+version = "3.7.11"
+license = "AGPL-3.0"
+port = 3100
+url = "https://github.com/grafana/loki/releases/download/v{version}/loki-linux-{arch}.zip"
+checksums_url = "https://github.com/grafana/loki/releases/download/v{version}/SHA256SUMS"
+strip = 0
+binary = "loki"
+[components.loki.rename]
+"loki-linux-{arch}" = "loki"
+[components.loki.sha256]
+amd64 = "85063c20203a7c1f24c2eaab3b057ae088a849118a1ee7828351785ce195af79"
+arm64 = "d298898ecc1452337db75a5eef71250a541d1d18b8277730ce5987920ec8d1e3"
+
+# Grafana Alloy replaces Promtail (EOL 2026-03-02) as the log shipper.
+[components.alloy]
+version = "1.23.0"
+license = "Apache-2.0"
+port = 12345
+url = "https://github.com/grafana/alloy/releases/download/v{version}/alloy-linux-{arch}.zip"
+checksums_url = "https://github.com/grafana/alloy/releases/download/v{version}/SHA256SUMS"
+strip = 0
+binary = "alloy"
+[components.alloy.rename]
+"alloy-linux-{arch}" = "alloy"
+[components.alloy.sha256]
+amd64 = "4f29754be839b01d336fc5cc1432a78f8e8c1dc6b827cc92d9f5adfcea5a7863"
+arm64 = "82e611a85d32abc4976975c536e86ed9b0130d37474c760bb403f3122f039aeb"
+
+# Official standalone tarball (not the distro/grafana repo package): one install method on
+# every supported distribution (D-07), no third-party package repository or signing key to
+# trust, same pinned-checksum + rollback path as the other components. Released 2026-12-08.
+[components.grafana]
+version = "13.4.0"
+license = "AGPL-3.0"
+port = 3000
+url = "https://dl.grafana.com/grafana/release/{version}/grafana_{version}_47910217634_linux_{arch}.tar.gz"
+checksums_url = "https://dl.grafana.com/grafana/release/{version}/grafana_{version}_47910217634_linux_{arch}.tar.gz.sha256"
+strip = 1
+binary = "bin/grafana"
+[components.grafana.sha256]
+amd64 = "536489fe267a1679697abd4b389223e0ed3a58a94837590ca4cf422ffe8c8d23"
+arm64 = "83c3437a4033011f69aeee0400c482bf54bc7abcd14cd3535a3accb5fc4fbcf4"
+
+# DCGM exporter bundles DCGM: the official container is the only supported install path here.
+# Metric names are the >= 4.9 renamed ones (observability.md §1.1).
+[components.dcgm_exporter]
+version = "4.10.0"
+license = "Apache-2.0"
+port = 9400
+image = "nvcr.io/nvidia/k8s/dcgm-exporter"
+digest = "sha256:6cb85cec88759cd5c71565db2dc9b77588ab3a43981bdc87ac5258589bdee1ed"
+
+# AMD Device Metrics Exporter (Instinct focus; consumer Radeon support unverified).
+# Default port 5000 per upstream docs/installation/docker.md.
+[components.amd_device_metrics_exporter]
+version = "v1.5.4"
+license = "Apache-2.0"
+port = 5000
+image = "docker.io/rocm/device-metrics-exporter"
+digest = "sha256:435f01bb20470c905f65e5fa09756210030a96fd6c9c17ab1a0c4fb5cda9185c"

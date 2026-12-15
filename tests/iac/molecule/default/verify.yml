@@ -1,0 +1,160 @@
+---
+# Assertions after converge + idempotence. Facts only: nothing here changes the hosts.
+- name: Verify the converged containers
+  hosts: localai_servers
+  gather_facts: false
+  vars:
+    venv: /opt/local-ai/venv
+    root: /srv/localai-root
+    checker: /opt/local-ai/ansible/localai_config_check.py
+    tool_env: {LOCAL_AI_ROOT: /srv/localai-root, NO_COLOR: "1", LC_ALL: C.UTF-8}
+  tasks:
+    - name: Stat managed paths
+      ansible.builtin.stat:
+        path: "{{ item }}"
+        get_checksum: false
+      loop:
+        - "{{ venv }}/bin/python"
+        - /usr/local/bin/local-ai
+        - "{{ root }}/etc/local-ai"
+        - "{{ root }}/etc/local-ai/config.yaml"
+        - "{{ root }}/etc/local-ai/ansible"
+        - "{{ root }}/etc/local-ai/ansible/admin-password"
+        - "{{ root }}/etc/local-ai/tokens"
+        - "{{ root }}/etc/local-ai/tokens/hf_token"
+        - "{{ checker }}"
+        - "{{ root }}/var/lib/local-ai-ansible/tool.json"
+      register: st
+
+    - name: Index the stats
+      ansible.builtin.set_fact:
+        s: "{{ dict(st.results | map(attribute='item') | zip(st.results | map(attribute='stat'))) }}"
+
+    - name: Check files, owners and modes
+      ansible.builtin.assert:
+        that:
+          - s[venv ~ '/bin/python'].exists
+          - s['/usr/local/bin/local-ai'].islnk and s['/usr/local/bin/local-ai'].lnk_source == venv ~ '/bin/local-ai'
+          - s[root ~ '/etc/local-ai'].mode == '0750' and s[root ~ '/etc/local-ai'].gr_name == 'local-ai'
+          - s[root ~ '/etc/local-ai/config.yaml'].mode == '0640'
+          - s[root ~ '/etc/local-ai/config.yaml'].pw_name == 'root' and s[root ~ '/etc/local-ai/config.yaml'].gr_name == 'local-ai'
+          - s[root ~ '/etc/local-ai/ansible'].mode == '0700'
+          - s[root ~ '/etc/local-ai/ansible/admin-password'].mode == '0600'
+          - s[root ~ '/etc/local-ai/ansible/admin-password'].pw_name == 'root'
+          - s[root ~ '/etc/local-ai/tokens'].mode == '0700'
+          - s[root ~ '/etc/local-ai/tokens/hf_token'].mode == '0600'
+          - s[checker].mode == '0755'
+          - s[root ~ "/var/lib/local-ai-ansible/tool.json"].exists
+        quiet: true
+
+    - name: Read the tool version
+      ansible.builtin.command:
+        argv: ["{{ venv }}/bin/local-ai", --version]
+      register: version
+      changed_when: false
+
+    - name: Validate config.yaml with the installed schema
+      ansible.builtin.command:
+        argv: ["{{ venv }}/bin/python", "{{ checker }}", validate, "{{ root }}/etc/local-ai/config.yaml"]
+      register: cfg
+      changed_when: false
+
+    - name: Check version and effective settings
+      vars:
+        eff: "{{ (cfg.stdout | from_json).effective }}"
+      ansible.builtin.assert:
+        that:
+          - version.stdout is match('^local-ai \\d')
+          - eff.runtimes.default == 'llama.cpp'
+          - eff.runtimes.llama_cpp.enabled and not eff.runtimes.vllm.enabled and not eff.runtimes.ollama.enabled
+          - eff.runtimes.llama_cpp.models_max == 2
+          - eff.models.selected | map(attribute='id') | list == ['qwen3-8b-gguf']
+          - eff.monitoring.prometheus_retention == '15d'
+          - eff.server.bind_address == '127.0.0.1'
+        quiet: true
+
+    - name: Run the readiness report (JSON)
+      ansible.builtin.command:
+        argv: ["{{ venv }}/bin/local-ai", --json, system, check]
+      environment: {NO_COLOR: "1"}
+      register: check
+      changed_when: false
+      failed_when: check.rc not in [0, 4, 14]
+
+    - name: Check the readiness report is parsable
+      ansible.builtin.assert:
+        that:
+          - (check.stdout | from_json).verdict in ['ready', 'ready_with_warnings', 'not_ready']
+          - (check.stdout | from_json).checks | length > 0
+        quiet: true
+
+    - name: Plan the installation again (dry-run) to inspect what would be rendered
+      ansible.builtin.command:
+        argv: ["{{ venv }}/bin/local-ai", --json, --dry-run, --yes, install, --runtime, llama.cpp, --skip-check, --no-web, --no-monitoring, --no-tuning]
+        stdin: ""
+      environment: "{{ tool_env }}"
+      register: plan
+      changed_when: false
+
+    - name: Check the plan (units, token, runtime) and that dry-run changed nothing
+      vars:
+        report: "{{ plan.stdout | from_json }}"
+      ansible.builtin.assert:
+        that:
+          - report.exit_code in [0, 14]
+          - report.changed == false
+          - report.plan | selectattr('category', 'equalto', 'unit') | map(attribute='item') | list is contains('local-ai-llama.service')
+          - report.plan | selectattr('category', 'equalto', 'token') | list | length == 1
+          - report.plan | selectattr('category', 'equalto', 'runtime') | list | length == 1
+        quiet: true
+
+    - name: Look for files a dry-run must not create
+      ansible.builtin.find:
+        paths: ["{{ root }}/var/lib/local-ai", "{{ root }}/etc/systemd/system", "{{ root }}/opt/local-ai"]
+        recurse: true
+        file_type: any
+      register: leftovers
+
+    - name: Check dry-run left no tool state behind
+      ansible.builtin.assert:
+        that:
+          - leftovers.matched == 0
+        fail_msg: "dry-run created: {{ leftovers.files | map(attribute='path') | list }}"
+        quiet: true
+
+    - name: Search the whole managed tree and Ansible state for the test secrets
+      ansible.builtin.command:
+        argv:
+          - grep
+          - -rlF
+          - --binary-files=text
+          - --exclude=admin-password
+          - --exclude=hf_token
+          - --exclude=*.tmp
+          - -f
+          - "{{ item }}"
+          - "{{ root }}"
+          - "{{ root }}/var/lib/local-ai-ansible"
+          - /opt/local-ai/ansible
+      loop:
+        - "{{ root }}/etc/local-ai/ansible/admin-password"
+        - "{{ root }}/etc/local-ai/tokens/hf_token"
+      register: leak
+      changed_when: false
+      failed_when: leak.rc != 1
+
+    - name: Read the controller-side verify report
+      ansible.builtin.set_fact:
+        verify_report: >-
+          {{ lookup('ansible.builtin.file', lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY')
+                    ~ '/.cache/reports/default/' ~ inventory_hostname ~ '/verify.json') | from_json }}
+
+    - name: Check the verify report (honest skips, no failure, no secret)
+      ansible.builtin.assert:
+        that:
+          - verify_report.summary.verdict in ['PASSED', 'PASSED_WITH_WARNINGS']
+          - verify_report.checks | selectattr('name', 'equalto', 'services') | map(attribute='status') | first == 'skip'
+          - verify_report.checks | selectattr('name', 'equalto', 'config.schema') | map(attribute='status') | first == 'pass'
+          - "'Molecule-Admin-Passphrase-7f3c9a' not in (verify_report | to_json)"
+          - "'hf_moleculeFakeToken9d2e1b' not in (verify_report | to_json)"
+        quiet: true

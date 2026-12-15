@@ -1,0 +1,25 @@
+{%- import "macros.html" as m -%}
+{%- if request.headers.get("hx-request") -%}
+<div id="job"{% if job.status in ("queued", "running") %} hx-get="/admin/jobs/{{ job.id }}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+{%- endif %}
+<section class="card" aria-live="polite">
+  <p>{{ m.job_status(job.status) }}{% if job.cancel_requested and job.status == "running" %} <span class="muted">(cancellation requested)</span>{% endif %}</p>
+  {% if job.progress is not none %}<progress max="100" value="{{ '%.0f'|format(job.progress) }}" aria-label="Progress">{{ job.progress|pct }}</progress> <span>{{ job.progress|pct }}</span>{% endif %}
+  {% if job.result.get("rolled_back") %}{{ m.notice("warn", "The change failed its health check and was rolled back to " ~ (job.result.previous or "the previous state") ~ ".") }}{% endif %}
+  {% if job.kind == "client-check" %}
+  <p><span class="badge warn">API conformance only — not a client validation</span></p>
+  {% if job.result.get("compatibility") %}
+  <p>Backend compatibility for <strong>{{ job.result.client }}</strong>: {{ m.check_status({"compatible": "pass", "partial": "warn", "not-compatible": "fail", "not_compatible": "fail"}.get(job.result.compatibility, "info")) }} <strong>{{ job.result.compatibility }}</strong></p>
+  <table class="compact"><thead><tr><th scope="col">Result</th><th scope="col">Check</th><th scope="col">Detail</th></tr></thead><tbody>
+  {% for c in job.result.get("checks", []) %}<tr><td>{{ m.check_status(c.status) }}</td><td>{{ c.name }}</td><td>{{ c.detail }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% for n in job.result.get("notes", []) %}<p class="small">{{ n }}</p>{% endfor %}
+  {% endif %}
+  {% endif %}
+  <pre class="log" tabindex="0" aria-label="Job log">{% for line in job.lines %}{{ line }}
+{% else %}(waiting){% endfor %}</pre>
+  {% if job.status in ("queued", "running") %}
+    {{ m.action_form("/admin/jobs/" ~ job.id ~ "/cancel", csrf, "Cancel job", {}, confirm="Cancel this job?", danger=true) }}
+  {% endif %}
+</section>
+{%- if request.headers.get("hx-request") %}</div>{% endif %}

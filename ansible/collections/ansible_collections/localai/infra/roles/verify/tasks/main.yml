@@ -1,0 +1,33 @@
+---
+- name: Start with an empty check list
+  ansible.builtin.set_fact:
+    localai_verify_checks: []
+  tags: [localai_verify]
+
+- name: Tool and configuration
+  ansible.builtin.include_tasks: tool.yml
+  tags: [localai_verify]
+
+- name: Files, permissions, journal, logs and backups
+  ansible.builtin.include_tasks: files.yml
+  tags: [localai_verify]
+
+- name: Secrets never written to logs
+  ansible.builtin.include_tasks: secrets.yml
+  tags: [localai_verify]
+
+- name: Listening sockets
+  ansible.builtin.include_tasks: network.yml
+  tags: [localai_verify]
+
+- name: Runtimes, API, monitoring stack and log shipping
+  ansible.builtin.include_tasks: services.yml
+  tags: [localai_verify]
+
+- name: Web console (HTTPS, certificate, security headers)
+  ansible.builtin.include_tasks: web.yml
+  tags: [localai_verify]
+
+- name: Reports and verdict
+  ansible.builtin.include_tasks: report.yml
+  tags: [localai_verify]

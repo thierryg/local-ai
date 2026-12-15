@@ -1,0 +1,11 @@
+name: local-ai
+version: 0.0.1
+schema: v1
+models:
+- name: local-ai/local-model
+  provider: openai
+  model: local-model
+  apiBase: https://127.0.0.1:8443/v1
+  useResponsesApi: false
+  capabilities:
+  - tool_use

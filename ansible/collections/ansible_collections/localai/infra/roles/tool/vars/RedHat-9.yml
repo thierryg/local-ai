@@ -1,0 +1,9 @@
+---
+# EL9 platform Python is 3.9; the python3.12 AppStream package is used for the tool.
+localai_tool_platform_python: /usr/bin/python3.12
+localai_tool_platform_packages:
+  - python3.12
+  - python3.12-pip
+  - ca-certificates
+  - tar
+  - gzip

@@ -1,0 +1,33 @@
+---
+# Desired content of /etc/local-ai/config.yaml. Keys left null/absent are omitted from the
+# file, so the packaged defaults of the installed tool apply (config/defaults.yaml).
+# Every value is checked twice: types/choices by meta/argument_specs.yml before any task
+# runs, then the rendered file by the tool's own pydantic schema before it is written.
+
+# server: section (bind_address, api_port, tls, allow_lan).
+localai_server: {}
+
+# runtimes.<name> sections, keyed like the schema: llama_cpp, vllm, ollama.
+# Example: {llama_cpp: {backend: cuda, models_max: 2}}
+localai_runtime_settings: {}
+
+# models: policy keys (hf_endpoint, min_free_disk_gib, vram_safety_margin).
+localai_models_policy: {}
+
+# monitoring:, security:, clients: sections (same keys as the tool's schema).
+localai_monitoring: {}
+localai_security: {}
+localai_clients: {}
+
+# Escape hatch deep-merged last (new schema keys before this role knows them).
+# Still validated by the tool's schema: unknown keys are rejected.
+localai_config_extra: {}
+
+# Create the service account before the tool runs, with the exact properties the installer
+# would use (system user, no home creation, nologin), so that /etc/local-ai and config.yaml
+# get their final group from the first run.
+localai_manage_service_account: true
+
+# Hugging Face token (Ansible Vault), written 0600 root:root to {{ localai_hf_token_file }}
+# where `local-ai models` reads it. Empty: the file is left as it is.
+localai_hf_token: ""

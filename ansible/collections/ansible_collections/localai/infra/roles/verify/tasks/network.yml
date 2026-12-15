@@ -1,0 +1,37 @@
+---
+- name: List listening TCP sockets
+  ansible.builtin.command:
+    argv: [ss, -H, -l, -t, -n]
+  register: localai_verify_ss
+  changed_when: false
+  check_mode: false
+  failed_when: false
+
+- name: Compute the loopback-only ports of this host
+  vars:
+    localai_verify_rt: "{{ localai_effective_config.runtimes | default({}) }}"
+    localai_verify_mon: "{{ localai_effective_config.monitoring | default({}) }}"
+    localai_verify_srv: "{{ localai_effective_config.server | default({}) }}"
+  ansible.builtin.set_fact:
+    localai_verify_listeners: "{{ localai_verify_ss.stdout | default('') | localai.infra.ss_listeners }}"
+    localai_verify_loopback_ports: >-
+      {{ (['llama_cpp', 'vllm', 'ollama'] | select('in', localai_verify_rt) | map('extract', localai_verify_rt)
+          | selectattr('enabled') | map(attribute='port') | list)
+         + (localai_verify_stack_ports.values() | list if not localai_verify_mon.allow_non_loopback | default(false) else [])
+         + ([localai_verify_mon.agent_port] if localai_verify_mon.agent_port is defined and not localai_verify_mon.allow_non_loopback | default(false) else [])
+         + [localai_verify_web_internal_port]
+         + ([localai_verify_srv.api_port] if localai_verify_srv.api_port is defined and not localai_verify_srv.allow_lan | default(false) else []) }}
+
+- name: Record exposure checks
+  vars:
+    localai_verify_violations: "{{ localai_verify_listeners | localai.infra.exposure_violations(localai_verify_loopback_ports) }}"
+  ansible.builtin.set_fact:
+    localai_verify_checks: >-
+      {{ localai_verify_checks + [{
+           'name': 'network.loopback-only',
+           'status': ('skip' if localai_verify_ss.rc | default(1) != 0
+                      else 'fail' if localai_verify_violations | length > 0 else 'pass'),
+           'detail': ('ss unavailable: ' ~ (localai_verify_ss.msg | default(localai_verify_ss.stderr | default(''))) if localai_verify_ss.rc | default(1) != 0
+                      else 'exposed: ' ~ (localai_verify_violations | map(attribute='raw') | join('; ')) if localai_verify_violations | length > 0
+                      else 'managed ports ' ~ (localai_verify_loopback_ports | unique | sort | join(',')) ~ ' bound on loopback only (or not bound)')
+         }] }}

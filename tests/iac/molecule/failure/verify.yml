@@ -1,0 +1,146 @@
+---
+- name: Failure handling
+  hosts: localai_servers
+  gather_facts: true
+  vars:
+    root: /srv/localai-root
+    config: /srv/localai-root/etc/local-ai/config.yaml
+  tasks:
+    - name: Checksum config.yaml before the negative tests
+      ansible.builtin.stat:
+        path: "{{ config }}"
+        checksum_algorithm: sha256
+      register: before
+
+    # 1. Type error: rejected by meta/argument_specs.yml before any task of the role runs.
+    - name: Invalid runtime name
+      block:
+        - name: Run the config role with localai_runtimes=[bogus]
+          ansible.builtin.include_role:
+            name: localai.infra.config
+          vars:
+            localai_runtimes: [bogus]
+        - name: Must not be reached
+          ansible.builtin.set_fact:
+            neg_runtime: reached
+      rescue:
+        - name: Record where it failed
+          ansible.builtin.set_fact:
+            neg_runtime: "{{ ansible_failed_task.name }}"
+
+    # 2. Unknown key: passes the argument specs (escape hatch) but the tool's schema rejects it
+    #    in the template's validate step, before the file is replaced.
+    - name: Unknown configuration key
+      block:
+        - name: Run the config role with server.bogus_key
+          ansible.builtin.include_role:
+            name: localai.infra.config
+          vars:
+            localai_config_extra: {server: {bogus_key: 1}}
+        - name: Must not be reached
+          ansible.builtin.set_fact:
+            neg_key: reached
+      rescue:
+        - name: Record where it failed
+          ansible.builtin.set_fact:
+            neg_key: "{{ ansible_failed_task.name }}"
+            neg_key_msg: "{{ ansible_failed_result.stderr | default(ansible_failed_result.msg) }}"
+
+    # 3. Semantic error: an invalid IP address, rejected by the schema's validator.
+    - name: Invalid bind address
+      block:
+        - name: Run the config role with server.bind_address=not-an-ip
+          ansible.builtin.include_role:
+            name: localai.infra.config
+          vars:
+            localai_server: {bind_address: not-an-ip}
+        - name: Must not be reached
+          ansible.builtin.set_fact:
+            neg_ip: reached
+      rescue:
+        - name: Record where it failed
+          ansible.builtin.set_fact:
+            neg_ip: "{{ ansible_failed_task.name }}"
+
+    - name: Checksum config.yaml after the negative tests
+      ansible.builtin.stat:
+        path: "{{ config }}"
+        checksum_algorithm: sha256
+      register: after
+
+    - name: Check that invalid inputs failed early and changed nothing
+      ansible.builtin.assert:
+        that:
+          - neg_runtime is search('Validating arguments')
+          - neg_key == 'Render and validate config.yaml'
+          - neg_key_msg is search('bogus_key')
+          - neg_ip == 'Render and validate config.yaml'
+          - before.stat.checksum == after.stat.checksum
+        fail_msg: "runtime={{ neg_runtime }} key={{ neg_key }} ip={{ neg_ip }} checksum {{ before.stat.checksum }} -> {{ after.stat.checksum }}"
+
+    # 4. A real installation (not dry-run) under the relocated root: the tool downloads and
+    #    unpacks llama.cpp, writes the unit, then `systemctl daemon-reload` fails (no systemd
+    #    as PID 1). The tool must roll everything back (exit 6) and Ansible must fail clearly.
+    - name: Failing installation
+      block:
+        - name: Run the server role in apply mode
+          ansible.builtin.include_role:
+            name: localai.infra.server
+          vars:
+            localai_install_mode: apply
+        - name: Must not be reached
+          ansible.builtin.set_fact:
+            neg_install: reached
+      rescue:
+        - name: Record the failure
+          ansible.builtin.set_fact:
+            neg_install: "{{ ansible_failed_task.name }}"
+            neg_install_rc: "{{ localai_install_out.rc }}"
+            neg_install_op: "{{ localai_install_report.op_id | default('') }}"
+
+    - name: Look for leftovers of the failed operation
+      ansible.builtin.find:
+        paths:
+          - "{{ root }}/etc/systemd/system"
+          - "{{ root }}/opt/local-ai"
+          - "{{ root }}/etc/local-ai/llama.cpp"
+          - "{{ root }}/var/lib/local-ai/models"
+          - "{{ root }}/var/lib/local-ai/runtime-cache"
+        recurse: true
+        file_type: any
+      register: leftovers
+
+    - name: Stat the API token
+      ansible.builtin.stat:
+        path: "{{ root }}/etc/local-ai/tokens/api.token"
+      register: token
+
+    - name: Find the journal of the failed operation
+      ansible.builtin.find:
+        paths: "{{ root }}/var/lib/local-ai/journal"
+        patterns: "*.json"
+      register: journal
+
+    - name: Read the journal entry
+      ansible.builtin.slurp:
+        src: "{{ (journal.files | sort(attribute='mtime') | last).path }}"
+      register: entry
+
+    - name: Checksum config.yaml after the failed installation
+      ansible.builtin.stat:
+        path: "{{ config }}"
+        checksum_algorithm: sha256
+      register: after_install
+
+    - name: Check that the failure was rolled back completely
+      ansible.builtin.assert:
+        that:
+          - neg_install == 'Check the install exit code'
+          - neg_install_rc | int == 6
+          - leftovers.matched == 0
+          - not token.stat.exists
+          - (entry.content | b64decode | from_json).status == 'rolled-back'
+          - after_install.stat.checksum == before.stat.checksum
+        fail_msg: >-
+          task={{ neg_install }} rc={{ neg_install_rc }} leftovers={{ leftovers.files | map(attribute='path') | list }}
+          token={{ token.stat.exists }} status={{ (entry.content | b64decode | from_json).status }}

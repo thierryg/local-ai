@@ -1,0 +1,18 @@
+---
+galaxy_info:
+  role_name: preflight
+  namespace: localai
+  author: The local-ai-infra contributors
+  description: Host prerequisites and the tool's readiness report, with per-host and fleet reports
+  license: MIT
+  min_ansible_version: "2.18"
+  platforms:
+    - name: Debian
+      versions: [bookworm, trixie]
+    - name: Ubuntu
+      versions: [noble]
+    - name: EL
+      versions: ["9", "10"]
+  galaxy_tags: [ai, llm, inference]
+dependencies:
+  - role: localai.infra.common

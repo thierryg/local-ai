@@ -1,0 +1,9 @@
+---
+# Re-install or repair the monitoring and logging stack (day 2).
+- name: Monitoring stack
+  hosts: localai_servers
+  gather_facts: true
+  tasks:
+    - name: Run local-ai monitoring install
+      ansible.builtin.import_role:
+        name: localai.infra.monitoring

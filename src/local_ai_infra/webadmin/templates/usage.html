@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Usage{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>Usage</h1>
+<p class="muted">Requests and tokens per model from the runtimes' own counters. Rates over time, percentiles and per-client breakdowns are in {% if grafana %}<a href="{{ grafana }}dashboards?query=local-ai" target="_blank" rel="noopener noreferrer">Grafana</a>{% else %}Grafana{% endif %}.</p></div>
+{{ m.unavailable(error) }}
+<div class="table-wrap"><table>
+  <thead><tr><th scope="col">Runtime</th><th scope="col">Model</th><th scope="col">Requests</th><th scope="col">Prompt tokens</th><th scope="col">Generated tokens</th><th scope="col">In flight</th></tr></thead>
+  <tbody>
+  {% for r in usage.get("rows", []) %}
+    <tr><td>{{ r.runtime }}</td><td>{{ r.model }}</td><td>{{ r.requests|num }}</td><td>{{ r.prompt_tokens|num }}</td><td>{{ r.generated_tokens|num }}</td><td>{{ r.running|num }}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">No usage counters available.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% if usage.get("notes") %}<section class="card"><h2>What is missing and why</h2><ul>{% for n in usage.notes %}<li>{{ n }}</li>{% endfor %}</ul></section>{% endif %}
+<section class="card" aria-labelledby="h-probes">
+  <h2 id="h-probes">Synthetic probes (latency as users see it)</h2>
+  <table class="compact"><thead><tr><th scope="col">Model</th><th scope="col">Result</th><th scope="col">TTFT</th><th scope="col">Tokens/s</th><th scope="col">When</th></tr></thead><tbody>
+  {% for p in probes %}<tr><td>{{ p.model }}</td><td>{{ m.status("ok", "OK") if p.ok else m.status("crit", "Failed") }}</td><td>{{ (p.ttft_ms|round|int ~ " ms") if p.ttft_ms is not none else "-" }}</td><td>{{ p.tokens_per_s|num }}</td><td>{{ p.time|ts }}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">No probes yet: the monitoring agent runs them every few minutes when installed.</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endblock %}

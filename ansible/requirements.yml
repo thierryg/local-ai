@@ -1,0 +1,6 @@
+---
+# Collections required on the controller (versions verified on Galaxy 2026-12-15).
+#   ansible-galaxy collection install -r requirements.yml
+collections:
+  - name: community.general     # community.general.archive (role backup)
+    version: "==14.1.0"

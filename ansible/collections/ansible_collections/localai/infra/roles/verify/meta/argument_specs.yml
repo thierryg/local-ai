@@ -1,0 +1,26 @@
+---
+argument_specs:
+  main:
+    short_description: Deep read-only health checks and reports
+    options:
+      localai_verify_expect_services:
+        type: bool
+        description: Probe runtimes, API, monitoring and console (default true with systemd and the real root).
+      localai_verify_http_timeout: {type: int, default: 10, description: "HTTP timeout in seconds."}
+      localai_verify_tool_version: {type: str, description: "Expected tool version (empty = any)."}
+      localai_verify_cert_min_days: {type: int, default: 14, description: "Minimum remaining validity of the console certificate."}
+      localai_verify_ca_file: {type: str, default: "", description: "CA bundle used to validate the console certificate."}
+      localai_verify_web_host: {type: str, description: "Host name for SNI and URL of the console checks."}
+      localai_verify_web_public_port: {type: int, description: "Console port when web.yaml is absent."}
+      localai_verify_security_headers: {type: dict, description: "Required headers (uri lowercase_underscore names) and expected substrings."}
+      localai_verify_stack_ports: {type: dict, description: "Monitoring stack ports (loopback-only checks and probes)."}
+      localai_verify_web_internal_port: {type: int, default: 8090, description: "Console application port behind Caddy."}
+      localai_verify_public_ports_extra: {type: list, elements: int, default: [22], description: "Other ports allowed on non-loopback addresses."}
+      localai_verify_loki_query: {type: str, description: "LogQL selector proving log shipping."}
+      localai_verify_loki_window_hours: {type: int, default: 24, description: "Look-back window of the Loki query."}
+      localai_verify_models_integrity: {type: bool, default: false, description: "Re-hash model files (C(local-ai models verify)); slow."}
+      localai_verify_backup_max_age_days: {type: int, default: 0, description: "Maximum age of the newest Ansible backup (0 = not checked)."}
+      localai_verify_secret_files: {type: list, elements: path, description: "Files whose content must not appear in logs."}
+      localai_verify_secret_scan_paths: {type: list, elements: path, description: "Directories scanned for secret values."}
+      localai_verify_write_reports: {type: bool, default: true, description: "Write verify.json/.md and the fleet summary."}
+      localai_verify_fail_on_error: {type: bool, default: true, description: "Fail the host on a FAILED verdict."}

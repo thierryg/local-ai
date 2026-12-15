@@ -1,0 +1,10 @@
+---
+# Collections for the tests (verified on Galaxy 2026-12-15). Production needs only
+# ansible/requirements.yml (community.general).
+collections:
+  - name: community.general
+    version: "==14.1.0"
+  - name: community.docker      # Molecule docker driver
+    version: "==5.4.2"
+  - name: ansible.posix         # required by molecule-plugins[docker]
+    version: "==2.2.2"

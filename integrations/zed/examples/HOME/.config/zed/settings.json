@@ -1,0 +1,16 @@
+{
+  "language_models": {
+    "openai_compatible": {
+      "local-ai": {
+        "api_url": "https://127.0.0.1:8443/v1",
+        "available_models": [
+          {
+            "name": "local-model",
+            "display_name": "local-model (local-ai)",
+            "max_tokens": 32768
+          }
+        ]
+      }
+    }
+  }
+}

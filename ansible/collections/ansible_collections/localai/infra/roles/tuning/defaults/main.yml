@@ -1,0 +1,13 @@
+---
+# Host and runtime optimizations through `local-ai tune` (one journaled transaction,
+# verified, revertible with `local-ai tune revert`). The installer applies the same
+# optimizations during `local-ai install` (role server, localai_tuning_*); this role is for
+# day-2 changes (playbooks/tune.yml).
+#   apply:  local-ai tune apply --profile P [--include ids] [--exclude ids]
+#   revert: local-ai tune revert [--ids ids]
+#   status: local-ai tune status (read-only; exit 14 when drifted)
+localai_tuning_action: apply
+# Optimization ids to revert (empty = everything recorded).
+localai_tuning_revert_ids: []
+# Treat drift reported by `tune status` as a failure.
+localai_tuning_drift_is_failure: false
