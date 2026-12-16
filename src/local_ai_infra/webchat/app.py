@@ -326,6 +326,16 @@ def create_app(state: ChatState) -> FastAPI:  # noqa: PLR0915 - route table
     themes.install(templates.env)
     app.mount("/_auth/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon() -> Response:
+        """Browsers, bookmarks and OS shortcuts ask for /favicon.ico whatever the page
+        declares (it answered 404); the pages also link the SVG, PNG and touch icons."""
+        return Response(
+            (STATIC_DIR / "favicon.ico").read_bytes(),
+            media_type="image/x-icon",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+
     @app.middleware("http")
     async def security_headers(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]

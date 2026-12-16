@@ -281,6 +281,16 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
     templates.env.globals["runtime_dot"] = shell.runtime_dot
     app.mount("/admin/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon() -> Response:
+        """Browsers, bookmarks and OS shortcuts ask for /favicon.ico whatever the page
+        declares (it answered 404); the pages also link the SVG, PNG and touch icons."""
+        return Response(
+            (STATIC_DIR / "img" / "favicon.ico").read_bytes(),
+            media_type="image/x-icon",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+
     # -- middleware ---------------------------------------------------------------------
     @app.middleware("http")
     async def security_headers(
