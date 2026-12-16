@@ -344,12 +344,10 @@
   "Models": "모델",
   "No model installed yet. Pick one in the catalog below.": "아직 설치된 모델이 없습니다. 아래 카탈로그에서 선택하십시오.",
   "Refresh catalog": "카탈로그 새로 고침",
-  "Refresh the catalog from the upstream sources (network access)?": "업스트림 소스에서 카탈로그를 새로 고치시겠습니까(네트워크 접근)?",
   "Remove": "제거",
   "Remove %(model)s and its files?": "%(model)s과(와) 해당 파일을 제거하시겠습니까?",
   "Revision": "리비전",
   "Search": "검색",
-  "Search by name, family or repo": "이름, 제품군 또는 저장소로 검색",
   "Search the catalog": "카탈로그 검색",
   "Served alias": "제공 별칭",
   "Set default": "기본값으로 설정",
@@ -556,5 +554,25 @@
   "no driver bound": "바인딩된 드라이버 없음",
   "not enough VRAM for the smallest catalog model: inference stays on CPU": "카탈로그의 가장 작은 모델에 필요한 VRAM 부족: 추론은 CPU에서 계속",
   "not supported by current CUDA (%(arch)s, compute capability %(cc)s): inference stays on CPU": "현재 CUDA에서 지원되지 않음(%(arch)s, 연산 능력 %(cc)s): 추론은 CPU에서 계속",
-  "reserved for a virtual machine (vfio-pci)": "가상 머신용으로 예약됨(vfio-pci)"
+  "reserved for a virtual machine (vfio-pci)": "가상 머신용으로 예약됨(vfio-pci)",
+  "%(num)d model": [
+    "모델 %(num)d개"
+  ],
+  "%(num)d model update available": [
+    "모델 업데이트 %(num)d개 사용 가능"
+  ],
+  "Click a column header to sort.": "열 머리글을 클릭하면 정렬됩니다.",
+  "Flag: country of the publisher's headquarters (informational).": "국기: 게시자 본사 소재 국가(참고용).",
+  "Full changelog": "전체 변경 로그",
+  "No changelog published for this revision.": "이 리비전에 게시된 변경 로그가 없습니다.",
+  "No model update known. \"Refresh catalog\" also checks the installed models for new revisions.": "알려진 모델 업데이트가 없습니다. \"Refresh catalog\"는 설치된 모델의 새 리비전도 확인합니다.",
+  "Publisher": "게시자",
+  "Refresh the catalog from the upstream sources and check the installed models for updates (network access)?": "업스트림 소스에서 카탈로그를 새로 고치고 설치된 모델의 업데이트를 확인할까요(네트워크 접속)?",
+  "Review and apply": "검토 후 적용",
+  "Search by name, publisher, family or repo": "이름, 게시자, 계열 또는 저장소로 검색",
+  "Several countries or unknown": "여러 국가 또는 알 수 없음",
+  "Update to %(version)s": "%(version)s(으)로 업데이트",
+  "filter: %(q)s": "필터: %(q)s",
+  "license changed": "라이선스 변경됨",
+  "open the changelog below, then apply the update with integrity and license checks and a rollback:": "아래 변경 로그를 열어 본 뒤, 무결성·라이선스 확인과 롤백을 포함해 업데이트를 적용하세요:"
 }

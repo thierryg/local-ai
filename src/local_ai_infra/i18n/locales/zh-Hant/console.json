@@ -344,12 +344,10 @@
   "Models": "模型",
   "No model installed yet. Pick one in the catalog below.": "尚未安裝任何模型。請從下方目錄中挑選一個。",
   "Refresh catalog": "重新整理目錄",
-  "Refresh the catalog from the upstream sources (network access)?": "要從上游來源重新整理目錄嗎（需要網路存取）？",
   "Remove": "移除",
   "Remove %(model)s and its files?": "要移除 %(model)s 及其檔案嗎？",
   "Revision": "修訂版本",
   "Search": "搜尋",
-  "Search by name, family or repo": "依名稱、系列或儲存庫搜尋",
   "Search the catalog": "搜尋目錄",
   "Served alias": "提供的別名",
   "Set default": "設為預設",
@@ -556,5 +554,25 @@
   "no driver bound": "未綁定驅動程式",
   "not enough VRAM for the smallest catalog model: inference stays on CPU": "VRAM 不足以執行目錄中最小的模型：推論仍在 CPU 上執行",
   "not supported by current CUDA (%(arch)s, compute capability %(cc)s): inference stays on CPU": "目前的 CUDA 不支援（%(arch)s，運算能力 %(cc)s）：推論仍在 CPU 上執行",
-  "reserved for a virtual machine (vfio-pci)": "保留給虛擬機器（vfio-pci）"
+  "reserved for a virtual machine (vfio-pci)": "保留給虛擬機器（vfio-pci）",
+  "%(num)d model": [
+    "%(num)d 個模型"
+  ],
+  "%(num)d model update available": [
+    "有 %(num)d 個模型更新"
+  ],
+  "Click a column header to sort.": "點選欄位標題即可排序。",
+  "Flag: country of the publisher's headquarters (informational).": "旗幟：發布者總部所在國家（僅供參考）。",
+  "Full changelog": "完整變更記錄",
+  "No changelog published for this revision.": "此修訂版本未發布變更記錄。",
+  "No model update known. \"Refresh catalog\" also checks the installed models for new revisions.": "目前沒有已知的模型更新。「Refresh catalog」也會檢查已安裝模型的新修訂版本。",
+  "Publisher": "發布者",
+  "Refresh the catalog from the upstream sources and check the installed models for updates (network access)?": "要從上游來源重新整理目錄，並檢查已安裝模型的更新嗎（需要網路連線）？",
+  "Review and apply": "檢閱並套用",
+  "Search by name, publisher, family or repo": "依名稱、發布者、系列或儲存庫搜尋",
+  "Several countries or unknown": "多個國家或未知",
+  "Update to %(version)s": "更新至 %(version)s",
+  "filter: %(q)s": "篩選：%(q)s",
+  "license changed": "授權已變更",
+  "open the changelog below, then apply the update with integrity and license checks and a rollback:": "請開啟下方的變更記錄，然後以完整性與授權檢查及回復機制套用更新："
 }

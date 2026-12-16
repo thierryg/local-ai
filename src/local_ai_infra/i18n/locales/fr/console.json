@@ -348,12 +348,10 @@
   "Models": "Modèles",
   "No model installed yet. Pick one in the catalog below.": "Aucun modèle installé pour l'instant. Choisissez-en un dans le catalogue ci-dessous.",
   "Refresh catalog": "Actualiser le catalogue",
-  "Refresh the catalog from the upstream sources (network access)?": "Actualiser le catalogue depuis les sources amont (accès réseau) ?",
   "Remove": "Supprimer",
   "Remove %(model)s and its files?": "Supprimer %(model)s et ses fichiers ?",
   "Revision": "Révision",
   "Search": "Rechercher",
-  "Search by name, family or repo": "Rechercher par nom, famille ou dépôt",
   "Search the catalog": "Rechercher dans le catalogue",
   "Served alias": "Alias servi",
   "Set default": "Définir par défaut",
@@ -563,5 +561,27 @@
   "no driver bound": "aucun pilote lié",
   "not enough VRAM for the smallest catalog model: inference stays on CPU": "VRAM insuffisante pour le plus petit modèle du catalogue : l'inférence reste sur le CPU",
   "not supported by current CUDA (%(arch)s, compute capability %(cc)s): inference stays on CPU": "non pris en charge par CUDA actuel (%(arch)s, capacité de calcul %(cc)s) : l'inférence reste sur le CPU",
-  "reserved for a virtual machine (vfio-pci)": "réservé à une machine virtuelle (vfio-pci)"
+  "reserved for a virtual machine (vfio-pci)": "réservé à une machine virtuelle (vfio-pci)",
+  "%(num)d model": [
+    "%(num)d modèle",
+    "%(num)d modèles"
+  ],
+  "%(num)d model update available": [
+    "%(num)d mise à jour de modèle disponible",
+    "%(num)d mises à jour de modèles disponibles"
+  ],
+  "Click a column header to sort.": "Cliquez sur un en-tête de colonne pour trier.",
+  "Flag: country of the publisher's headquarters (informational).": "Drapeau : pays du siège de l'éditeur (à titre indicatif).",
+  "Full changelog": "Changelog complet",
+  "No changelog published for this revision.": "Aucun changelog publié pour cette révision.",
+  "No model update known. \"Refresh catalog\" also checks the installed models for new revisions.": "Aucune mise à jour de modèle connue. « Refresh catalog » vérifie aussi les nouvelles révisions des modèles installés.",
+  "Publisher": "Éditeur",
+  "Refresh the catalog from the upstream sources and check the installed models for updates (network access)?": "Rafraîchir le catalogue depuis les sources amont et vérifier les mises à jour des modèles installés (accès réseau) ?",
+  "Review and apply": "Examiner et appliquer",
+  "Search by name, publisher, family or repo": "Rechercher par nom, éditeur, famille ou dépôt",
+  "Several countries or unknown": "Plusieurs pays ou inconnu",
+  "Update to %(version)s": "Mettre à jour vers %(version)s",
+  "filter: %(q)s": "filtre : %(q)s",
+  "license changed": "licence modifiée",
+  "open the changelog below, then apply the update with integrity and license checks and a rollback:": "ouvrez le changelog ci-dessous, puis appliquez la mise à jour avec vérification d'intégrité et de licence et retour arrière :"
 }

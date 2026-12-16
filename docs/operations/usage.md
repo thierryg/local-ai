@@ -157,7 +157,7 @@ The console is installed by the installer's web step (`--web-port`, `--web-domai
 |---|---|
 | Dashboard, live values | `/admin/` |
 | Hardware inventory, JSON or Markdown download | `/admin/inventory` |
-| Install or remove models, catalog | `/admin/models` |
+| Install or remove models, catalog | `/admin/models`: full catalog (search by name, publisher, family or repo; every column sortable; publisher flag = country of its headquarters, informational). **Refresh catalog** refreshes the facts from the hubs and checks the installed models for new revisions: an update shows a badge and its changelog in a panel, applied from `/admin/components` |
 | Start, stop, restart runtimes, switch the served model, edit whitelisted settings | `/admin/runtimes` |
 | GPU usage, request usage | `/admin/gpu`, `/admin/usage` |
 | Client configuration, API tokens | `/admin/clients` |

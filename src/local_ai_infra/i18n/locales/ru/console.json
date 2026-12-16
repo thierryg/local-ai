@@ -352,12 +352,10 @@
   "Models": "Модели",
   "No model installed yet. Pick one in the catalog below.": "Модели ещё не установлены. Выберите модель в каталоге ниже.",
   "Refresh catalog": "Обновить каталог",
-  "Refresh the catalog from the upstream sources (network access)?": "Обновить каталог из исходных источников (нужен доступ к сети)?",
   "Remove": "Удалить",
   "Remove %(model)s and its files?": "Удалить %(model)s и её файлы?",
   "Revision": "Ревизия",
   "Search": "Поиск",
-  "Search by name, family or repo": "Поиск по названию, семейству или репозиторию",
   "Search the catalog": "Поиск в каталоге",
   "Served alias": "Обслуживаемый псевдоним",
   "Set default": "Сделать по умолчанию",
@@ -570,5 +568,29 @@
   "no driver bound": "драйвер не привязан",
   "not enough VRAM for the smallest catalog model: inference stays on CPU": "недостаточно VRAM для самой маленькой модели каталога: инференс остаётся на CPU",
   "not supported by current CUDA (%(arch)s, compute capability %(cc)s): inference stays on CPU": "не поддерживается текущей CUDA (%(arch)s, вычислительная способность %(cc)s): инференс остаётся на CPU",
-  "reserved for a virtual machine (vfio-pci)": "зарезервирован для виртуальной машины (vfio-pci)"
+  "reserved for a virtual machine (vfio-pci)": "зарезервирован для виртуальной машины (vfio-pci)",
+  "%(num)d model": [
+    "%(num)d модель",
+    "%(num)d модели",
+    "%(num)d моделей"
+  ],
+  "%(num)d model update available": [
+    "доступно %(num)d обновление модели",
+    "доступно %(num)d обновления моделей",
+    "доступно %(num)d обновлений моделей"
+  ],
+  "Click a column header to sort.": "Нажмите на заголовок столбца для сортировки.",
+  "Flag: country of the publisher's headquarters (informational).": "Флаг: страна штаб-квартиры издателя (для справки).",
+  "Full changelog": "Полный журнал изменений",
+  "No changelog published for this revision.": "Для этой ревизии журнал изменений не опубликован.",
+  "No model update known. \"Refresh catalog\" also checks the installed models for new revisions.": "Обновлений моделей нет. «Refresh catalog» также проверяет новые ревизии установленных моделей.",
+  "Publisher": "Издатель",
+  "Refresh the catalog from the upstream sources and check the installed models for updates (network access)?": "Обновить каталог из исходных источников и проверить обновления установленных моделей (доступ к сети)?",
+  "Review and apply": "Просмотреть и применить",
+  "Search by name, publisher, family or repo": "Поиск по названию, издателю, семейству или репозиторию",
+  "Several countries or unknown": "Несколько стран или неизвестно",
+  "Update to %(version)s": "Обновить до %(version)s",
+  "filter: %(q)s": "фильтр: %(q)s",
+  "license changed": "лицензия изменена",
+  "open the changelog below, then apply the update with integrity and license checks and a rollback:": "откройте журнал изменений ниже и примените обновление с проверкой целостности и лицензии и возможностью отката:"
 }

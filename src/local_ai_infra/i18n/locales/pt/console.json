@@ -348,12 +348,10 @@
   "Models": "Modelos",
   "No model installed yet. Pick one in the catalog below.": "Ainda não há modelos instalados. Escolha um no catálogo abaixo.",
   "Refresh catalog": "Atualizar catálogo",
-  "Refresh the catalog from the upstream sources (network access)?": "Atualizar o catálogo a partir das fontes upstream (acesso à rede)?",
   "Remove": "Remover",
   "Remove %(model)s and its files?": "Remover %(model)s e os respetivos ficheiros?",
   "Revision": "Revisão",
   "Search": "Pesquisar",
-  "Search by name, family or repo": "Pesquisar por nome, família ou repositório",
   "Search the catalog": "Pesquisar no catálogo",
   "Served alias": "Alias servido",
   "Set default": "Definir como predefinido",
@@ -563,5 +561,27 @@
   "no driver bound": "nenhum driver associado",
   "not enough VRAM for the smallest catalog model: inference stays on CPU": "VRAM insuficiente para o menor modelo do catálogo: a inferência permanece na CPU",
   "not supported by current CUDA (%(arch)s, compute capability %(cc)s): inference stays on CPU": "não suportada pelo CUDA atual (%(arch)s, capacidade de computação %(cc)s): a inferência permanece na CPU",
-  "reserved for a virtual machine (vfio-pci)": "reservada para uma máquina virtual (vfio-pci)"
+  "reserved for a virtual machine (vfio-pci)": "reservada para uma máquina virtual (vfio-pci)",
+  "%(num)d model": [
+    "%(num)d modelo",
+    "%(num)d modelos"
+  ],
+  "%(num)d model update available": [
+    "%(num)d atualização de modelo disponível",
+    "%(num)d atualizações de modelos disponíveis"
+  ],
+  "Click a column header to sort.": "Clique num cabeçalho de coluna para ordenar.",
+  "Flag: country of the publisher's headquarters (informational).": "Bandeira: país da sede do editor (informativo).",
+  "Full changelog": "Registo de alterações completo",
+  "No changelog published for this revision.": "Nenhum registo de alterações publicado para esta revisão.",
+  "No model update known. \"Refresh catalog\" also checks the installed models for new revisions.": "Nenhuma atualização de modelo conhecida. «Refresh catalog» também verifica novas revisões dos modelos instalados.",
+  "Publisher": "Editor",
+  "Refresh the catalog from the upstream sources and check the installed models for updates (network access)?": "Atualizar o catálogo a partir das fontes originais e verificar atualizações dos modelos instalados (acesso à rede)?",
+  "Review and apply": "Rever e aplicar",
+  "Search by name, publisher, family or repo": "Pesquisar por nome, editor, família ou repositório",
+  "Several countries or unknown": "Vários países ou desconhecido",
+  "Update to %(version)s": "Atualizar para %(version)s",
+  "filter: %(q)s": "filtro: %(q)s",
+  "license changed": "licença alterada",
+  "open the changelog below, then apply the update with integrity and license checks and a rollback:": "abra o registo de alterações abaixo e aplique a atualização com verificações de integridade e licença e reversão:"
 }

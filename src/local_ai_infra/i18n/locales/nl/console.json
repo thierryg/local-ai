@@ -348,12 +348,10 @@
   "Models": "Modellen",
   "No model installed yet. Pick one in the catalog below.": "Nog geen model geïnstalleerd. Kies er een in de catalogus hieronder.",
   "Refresh catalog": "Catalogus vernieuwen",
-  "Refresh the catalog from the upstream sources (network access)?": "De catalogus vernieuwen vanuit de upstreambronnen (netwerktoegang)?",
   "Remove": "Verwijderen",
   "Remove %(model)s and its files?": "%(model)s en de bestanden ervan verwijderen?",
   "Revision": "Revisie",
   "Search": "Zoeken",
-  "Search by name, family or repo": "Zoeken op naam, familie of repository",
   "Search the catalog": "De catalogus doorzoeken",
   "Served alias": "Aangeboden alias",
   "Set default": "Als standaard instellen",
@@ -563,5 +561,27 @@
   "no driver bound": "geen stuurprogramma gekoppeld",
   "not enough VRAM for the smallest catalog model: inference stays on CPU": "te weinig VRAM voor het kleinste catalogusmodel: inferentie blijft op de CPU",
   "not supported by current CUDA (%(arch)s, compute capability %(cc)s): inference stays on CPU": "niet ondersteund door huidige CUDA (%(arch)s, rekencapaciteit %(cc)s): inferentie blijft op de CPU",
-  "reserved for a virtual machine (vfio-pci)": "gereserveerd voor een virtuele machine (vfio-pci)"
+  "reserved for a virtual machine (vfio-pci)": "gereserveerd voor een virtuele machine (vfio-pci)",
+  "%(num)d model": [
+    "%(num)d model",
+    "%(num)d modellen"
+  ],
+  "%(num)d model update available": [
+    "%(num)d modelupdate beschikbaar",
+    "%(num)d modelupdates beschikbaar"
+  ],
+  "Click a column header to sort.": "Klik op een kolomkop om te sorteren.",
+  "Flag: country of the publisher's headquarters (informational).": "Vlag: land van het hoofdkantoor van de uitgever (ter informatie).",
+  "Full changelog": "Volledige changelog",
+  "No changelog published for this revision.": "Geen changelog gepubliceerd voor deze revisie.",
+  "No model update known. \"Refresh catalog\" also checks the installed models for new revisions.": "Geen modelupdate bekend. \"Refresh catalog\" controleert ook de geïnstalleerde modellen op nieuwe revisies.",
+  "Publisher": "Uitgever",
+  "Refresh the catalog from the upstream sources and check the installed models for updates (network access)?": "De catalogus vernieuwen vanuit de bronnen en de geïnstalleerde modellen op updates controleren (netwerktoegang)?",
+  "Review and apply": "Bekijken en toepassen",
+  "Search by name, publisher, family or repo": "Zoeken op naam, uitgever, familie of repository",
+  "Several countries or unknown": "Meerdere landen of onbekend",
+  "Update to %(version)s": "Bijwerken naar %(version)s",
+  "filter: %(q)s": "filter: %(q)s",
+  "license changed": "licentie gewijzigd",
+  "open the changelog below, then apply the update with integrity and license checks and a rollback:": "open de changelog hieronder en pas de update toe met integriteits- en licentiecontroles en terugdraaien:"
 }

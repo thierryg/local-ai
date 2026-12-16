@@ -152,3 +152,84 @@
     initChrome();
   }
 })();
+
+/* Sortable tables: <table data-sortable>, headers <th data-sort="text|num"> (a header
+   without data-sort is not sortable). A cell may carry data-sort-value (raw number, ISO
+   date...) when its text is formatted ("7.6 B", "32 K"). Clicking a header cycles
+   ascending / descending; empty values always sort last. Delegated on document, so tables
+   swapped in by htmx (catalog search) keep working; the current order is re-applied
+   after a swap. */
+(function () {
+  "use strict";
+  var state = {}; // table id -> {col, dir}
+
+  function cellValue(row, col, kind) {
+    var cell = row.cells[col];
+    if (!cell) return null;
+    var raw = cell.hasAttribute("data-sort-value")
+      ? cell.getAttribute("data-sort-value")
+      : cell.textContent.trim();
+    if (raw === "" || raw === "-") return null;
+    if (kind === "num") {
+      var n = parseFloat(raw);
+      return isNaN(n) ? null : n;
+    }
+    return raw.toLowerCase();
+  }
+
+  function sortTable(table, col, dir) {
+    var head = table.tHead && table.tHead.rows[0];
+    var body = table.tBodies[0];
+    if (!head || !body) return;
+    var th = head.cells[col];
+    var kind = th.getAttribute("data-sort") || "text";
+    var rows = Array.prototype.slice.call(body.rows).filter(function (r) {
+      return r.cells.length > 1; // keep the "no entry" placeholder row out
+    });
+    rows.sort(function (a, b) {
+      var x = cellValue(a, col, kind), y = cellValue(b, col, kind);
+      if (x === null && y === null) return 0;
+      if (x === null) return 1;
+      if (y === null) return -1;
+      var c = kind === "num" ? x - y : x.localeCompare(y);
+      return dir === "asc" ? c : -c;
+    });
+    rows.forEach(function (r) { body.appendChild(r); });
+    Array.prototype.forEach.call(head.cells, function (cell, i) {
+      if (cell.hasAttribute("data-sort")) {
+        cell.setAttribute("aria-sort", i === col ? (dir === "asc" ? "ascending" : "descending") : "none");
+      }
+    });
+  }
+
+  function key(table) {
+    return table.id || "table";
+  }
+
+  document.addEventListener("click", function (ev) {
+    var th = ev.target.closest && ev.target.closest("table[data-sortable] th[data-sort]");
+    if (!th) return;
+    var table = th.closest("table");
+    var col = th.cellIndex;
+    var prev = state[key(table)];
+    var dir = prev && prev.col === col && prev.dir === "asc" ? "desc" : "asc";
+    state[key(table)] = { col: col, dir: dir };
+    sortTable(table, col, dir);
+  });
+
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Enter" && ev.key !== " ") return;
+    var th = ev.target.closest && ev.target.closest("table[data-sortable] th[data-sort]");
+    if (!th) return;
+    ev.preventDefault();
+    th.click();
+  });
+
+  document.addEventListener("htmx:afterSwap", function (ev) {
+    var tables = ev.target.querySelectorAll ? ev.target.querySelectorAll("table[data-sortable]") : [];
+    Array.prototype.forEach.call(tables, function (table) {
+      var s = state[key(table)];
+      if (s) sortTable(table, s.col, s.dir);
+    });
+  });
+})();

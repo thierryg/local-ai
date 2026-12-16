@@ -808,6 +808,7 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
         installed, inst_err = attempt(state.services.models.installed)
         catalog, cat_err = attempt(lambda: state.services.models.catalog(q[:100]))
         runtimes, _ = attempt(state.services.runtimes.list)
+        updates, _ = attempt(lambda: model_updates(request))
         return render(
             request,
             "models.html",
@@ -815,17 +816,61 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
             page="models",
             installed=installed or [],
             installed_error=inst_err,
+            installed_ids={x.get("id") for x in installed or []},
             catalog=catalog or [],
             catalog_error=cat_err,
             q=q[:100],
             default_model=state.ctx.settings.clients.default_model,
             runtimes=runtimes or [],
+            model_updates=updates or {},
         )
 
     @app.get("/admin/partials/catalog", response_class=HTMLResponse)
     def catalog_partial(request: Request, p: AdminDep, q: str = "") -> Response:
         catalog, cat_err = attempt(lambda: state.services.models.catalog(q[:100]))
-        return render(request, "_catalog.html", p, catalog=catalog or [], catalog_error=cat_err)
+        installed, _ = attempt(state.services.models.installed)
+        return render(
+            request,
+            "_catalog.html",
+            p,
+            catalog=catalog or [],
+            catalog_error=cat_err,
+            q=q[:100],
+            installed_ids={x.get("id") for x in installed or []},
+        )
+
+    def model_updates(request: Request) -> dict[str, dict[str, Any]]:
+        """Installed model -> its update (latest candidate, changelog) from the last check of
+        the component updates (cached; no network). Empty when the port is unavailable."""
+        from local_ai_infra.webadmin.component_updates_view import item_view
+
+        port = getattr(request.app.state, "components_port", None)
+        if port is None:
+            return {}
+        out = {}
+        for status in port.statuses():
+            if status.kind == "models" and status.latest is not None:
+                out[status.component.split(":", 1)[-1]] = item_view(status)
+        return out
+
+    def refresh_catalog_and_updates(job: JobHandle) -> None:
+        """ "Refresh catalog": catalog facts from the hubs, then the update check of the
+        installed models (new revisions, changelogs) shown on the Models page."""
+        state.services.models.refresh_catalog(job)
+        port = getattr(app.state, "components_port", None)
+        if port is None:
+            return
+        from local_ai_infra.components import updates as component_updates
+
+        ids = [s.component for s in port.statuses() if s.kind == "models"]
+        if not ids:
+            return
+        job.log(f"checking {len(ids)} installed model(s) for updates")
+        items = component_updates.check(state.ctx, force=True, ids=ids, log=job.log)
+        found = [c for c, st in items.items() if st.latest is not None]
+        job.log(
+            f"{len(found)} model update(s) available" if found else "installed models up to date"
+        )
 
     def model_job(kind: str, model_id: str) -> tuple[str, Callable[[JobHandle], None]]:
         models = state.services.models
@@ -850,7 +895,7 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
                 p,
                 "catalog-refresh",
                 "Refresh catalog",
-                state.services.models.refresh_catalog,
+                refresh_catalog_and_updates,
             )
             return back(f"/admin/jobs/{jid}")
         messages = {

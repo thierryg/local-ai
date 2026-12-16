@@ -296,3 +296,19 @@ span.swatch.viz-s1 { background: var(--viz-1); } span.swatch.viz-s2 { background
 /* Longer translations (de, ru, nl) wrap instead of overflowing buttons, tables and the sidebar. */
 .btn, th, td, .sidenav a, .navgroup summary, .notice, dt, dd, label { overflow-wrap: anywhere; }
 .topbar { flex-wrap: nowrap; }
+
+/* Publisher flag (Models catalog) */
+img.flag { display: inline-block; width: 21px; height: 14px; vertical-align: -2px; margin-right: .35rem;
+  border-radius: 2px; box-shadow: 0 0 0 1px rgba(127, 127, 127, .35); object-fit: cover; }
+
+/* Sortable tables (admin.js): pointer, arrow showing the current order */
+table[data-sortable] th[data-sort] { cursor: pointer; user-select: none; white-space: nowrap; }
+table[data-sortable] th[data-sort]::after { content: "\2195"; opacity: .35; margin-left: .3rem; font-size: .8em; }
+table[data-sortable] th[aria-sort="ascending"]::after { content: "\25B2"; opacity: .9; }
+table[data-sortable] th[aria-sort="descending"]::after { content: "\25BC"; opacity: .9; }
+table[data-sortable] th[data-sort]:focus-visible { outline: 2px solid var(--pico-primary, #0ea5e9); outline-offset: -2px; }
+
+/* Model updates (Models page): changelog panel */
+.model-update summary { cursor: pointer; }
+.model-update .changelog { max-height: 22rem; overflow: auto; padding: .75rem 1rem; margin-top: .5rem;
+  border: 1px solid var(--pico-muted-border-color, #334155); border-radius: .5rem; }

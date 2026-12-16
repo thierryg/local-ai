@@ -1,22 +1,39 @@
 {%- import "macros.html" as m -%}
 {%- set fit_label = {"fits": _("Fits"), "partial": _("Partial"), "no": _("No"), "does-not-fit": _("Does not fit"), "unknown": _("Unknown")} -%}
+{%- set fit_rank = {"fits": 0, "partial": 1, "does-not-fit": 2, "no": 2, "unknown": 3} -%}
 {{ m.unavailable(catalog_error) }}
-<div class="table-wrap"><table>
-  <thead><tr><th scope="col">{{ _("Model") }}</th><th scope="col">{{ _("Category") }}</th><th scope="col">{{ _("Parameters") }}</th><th scope="col">{{ _("Context") }}</th><th scope="col">{{ _("License") }}</th><th scope="col">{{ _("Weights") }}</th><th scope="col">{{ _("Fit on this host") }}</th><th scope="col"></th></tr></thead>
+<p class="muted small" aria-live="polite">{{ ngettext("%(num)d model", "%(num)d models", catalog|length) }}{% if q %} · {{ _("filter: %(q)s", q=q) }}{% endif %} · {{ _("Click a column header to sort.") }}</p>
+<div class="table-wrap"><table id="catalog-table" data-sortable>
+  <thead><tr>
+    <th scope="col" data-sort="text" tabindex="0" aria-sort="none">{{ _("Model") }}</th>
+    <th scope="col" data-sort="text" tabindex="0" aria-sort="none">{{ _("Publisher") }}</th>
+    <th scope="col" data-sort="text" tabindex="0" aria-sort="none">{{ _("Category") }}</th>
+    <th scope="col" data-sort="num" tabindex="0" aria-sort="none">{{ _("Parameters") }}</th>
+    <th scope="col" data-sort="num" tabindex="0" aria-sort="none">{{ _("Context") }}</th>
+    <th scope="col" data-sort="text" tabindex="0" aria-sort="none">{{ _("License") }}</th>
+    <th scope="col" data-sort="num" tabindex="0" aria-sort="none">{{ _("Weights") }}</th>
+    <th scope="col" data-sort="num" tabindex="0" aria-sort="none">{{ _("Fit on this host") }}</th>
+    <th scope="col"><span class="sr-only">{{ _("Actions") }}</span></th>
+  </tr></thead>
   <tbody>
   {% for c in catalog %}
     {% set fit = c.fit or {} %}
+    {% set v = fit.verdict or "unknown" %}
     <tr>
-      <td><strong>{{ c.name }}</strong><br><code class="small">{{ c.id }}</code></td>
+      <td data-sort-value="{{ c.name }}"><strong>{{ c.name }}</strong><br><code class="small">{{ c.id }}</code></td>
+      <td data-sort-value="{{ c.country_name or '~' }} {{ c.organization or '' }}">
+        {%- if c.country %}<img class="flag" src="/admin/static/img/flags/{{ c.country|lower }}.svg" alt="{{ c.country_name }}" title="{{ c.country_name }}" width="21" height="14" loading="lazy">
+        {%- else %}<img class="flag" src="/admin/static/img/flags/xx.svg" alt="{{ _('Several countries or unknown') }}" title="{{ _('Several countries or unknown') }}" width="21" height="14" loading="lazy">{% endif %}
+        {{ c.organization or "-" }}</td>
       <td>{{ c.category or "-" }}</td>
-      <td>{{ c.parameters|num }}</td>
-      <td>{{ c.context_length|num }}</td>
+      <td data-sort-value="{{ c.parameters or '' }}">{{ c.parameters|num }}</td>
+      <td data-sort-value="{{ c.context_length or '' }}">{{ c.context_length|num }}</td>
       <td>{{ c.license or _("unverified") }}</td>
-      <td>{{ c.size_bytes|bytes }}</td>
-      <td>{% set v = fit.verdict or "unknown" %}{{ m.status({"fits": "ok", "partial": "warn", "no": "crit", "does-not-fit": "crit"}.get(v, "unknown"), fit_label.get(v, v|capitalize)) }}<br><span class="muted small">{{ fit.detail }}</span></td>
-      <td>{{ m.action_form("/admin/models/install", csrf, _("Install"), {"model_id": c.id}, confirm=_("Download and install %(model)s?", model=c.id), cls="btn primary") }}</td>
+      <td data-sort-value="{{ c.size_bytes or '' }}">{{ c.size_bytes|bytes }}</td>
+      <td data-sort-value="{{ fit_rank.get(v, 3) }}">{{ m.status({"fits": "ok", "partial": "warn", "no": "crit", "does-not-fit": "crit"}.get(v, "unknown"), fit_label.get(v, v|capitalize)) }}<br><span class="muted small">{{ fit.detail }}</span></td>
+      <td>{% if c.id in installed_ids %}{{ m.status("ok", _("Installed")) }}{% else %}{{ m.action_form("/admin/models/install", csrf, _("Install"), {"model_id": c.id}, confirm=_("Download and install %(model)s?", model=c.id), cls="btn primary") }}{% endif %}</td>
     </tr>
-  {% else %}<tr><td colspan="8" class="muted">{{ _("No catalog entry matches.") }}</td></tr>{% endfor %}
+  {% else %}<tr><td colspan="9" class="muted">{{ _("No catalog entry matches.") }}</td></tr>{% endfor %}
   </tbody>
 </table></div>
-<p class="muted small">{{ _("Fit is an estimate with a safety margin, never a guarantee (decision D-10).") }}</p>
+<p class="muted small">{{ _("Fit is an estimate with a safety margin, never a guarantee (decision D-10).") }} {{ _("Flag: country of the publisher's headquarters (informational).") }}</p>

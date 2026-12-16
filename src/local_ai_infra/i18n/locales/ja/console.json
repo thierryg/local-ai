@@ -344,12 +344,10 @@
   "Models": "モデル",
   "No model installed yet. Pick one in the catalog below.": "インストール済みのモデルはまだありません。下のカタログから選択してください。",
   "Refresh catalog": "カタログを更新",
-  "Refresh the catalog from the upstream sources (network access)?": "アップストリームのソースからカタログを更新しますか？（ネットワークにアクセスします）",
   "Remove": "削除",
   "Remove %(model)s and its files?": "%(model)s とそのファイルを削除しますか？",
   "Revision": "リビジョン",
   "Search": "検索",
-  "Search by name, family or repo": "名前、ファミリー、リポジトリで検索",
   "Search the catalog": "カタログを検索",
   "Served alias": "提供エイリアス",
   "Set default": "既定に設定",
@@ -556,5 +554,25 @@
   "no driver bound": "ドライバーがバインドされていません",
   "not enough VRAM for the smallest catalog model: inference stays on CPU": "カタログ最小のモデルに対して VRAM が不足：推論は CPU のまま",
   "not supported by current CUDA (%(arch)s, compute capability %(cc)s): inference stays on CPU": "現在の CUDA では非対応（%(arch)s、Compute Capability %(cc)s）：推論は CPU のまま",
-  "reserved for a virtual machine (vfio-pci)": "仮想マシン用に予約済み（vfio-pci）"
+  "reserved for a virtual machine (vfio-pci)": "仮想マシン用に予約済み（vfio-pci）",
+  "%(num)d model": [
+    "%(num)d 件のモデル"
+  ],
+  "%(num)d model update available": [
+    "%(num)d 件のモデル更新があります"
+  ],
+  "Click a column header to sort.": "列の見出しをクリックすると並べ替えます。",
+  "Flag: country of the publisher's headquarters (informational).": "旗：公開元の本社所在国（参考情報）。",
+  "Full changelog": "変更履歴の全文",
+  "No changelog published for this revision.": "このリビジョンの変更履歴は公開されていません。",
+  "No model update known. \"Refresh catalog\" also checks the installed models for new revisions.": "既知のモデル更新はありません。「Refresh catalog」はインストール済みモデルの新しいリビジョンも確認します。",
+  "Publisher": "公開元",
+  "Refresh the catalog from the upstream sources and check the installed models for updates (network access)?": "上流ソースからカタログを更新し、インストール済みモデルの更新を確認しますか（ネットワーク接続）？",
+  "Review and apply": "確認して適用",
+  "Search by name, publisher, family or repo": "名前、公開元、ファミリー、リポジトリで検索",
+  "Several countries or unknown": "複数の国または不明",
+  "Update to %(version)s": "%(version)s に更新",
+  "filter: %(q)s": "フィルター: %(q)s",
+  "license changed": "ライセンスが変更されました",
+  "open the changelog below, then apply the update with integrity and license checks and a rollback:": "下の変更履歴を開き、整合性とライセンスの確認およびロールバック付きで更新を適用してください:"
 }

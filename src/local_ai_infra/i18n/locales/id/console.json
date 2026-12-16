@@ -344,12 +344,10 @@
   "Models": "Model",
   "No model installed yet. Pick one in the catalog below.": "Belum ada model yang terinstal. Pilih satu di katalog di bawah.",
   "Refresh catalog": "Segarkan katalog",
-  "Refresh the catalog from the upstream sources (network access)?": "Segarkan katalog dari sumber upstream (akses jaringan)?",
   "Remove": "Hapus",
   "Remove %(model)s and its files?": "Hapus %(model)s beserta file-filenya?",
   "Revision": "Revisi",
   "Search": "Cari",
-  "Search by name, family or repo": "Cari berdasarkan nama, keluarga, atau repo",
   "Search the catalog": "Cari di katalog",
   "Served alias": "Alias yang disajikan",
   "Set default": "Jadikan default",
@@ -556,5 +554,25 @@
   "no driver bound": "tidak ada driver terikat",
   "not enough VRAM for the smallest catalog model: inference stays on CPU": "VRAM tidak cukup untuk model terkecil di katalog: inferensi tetap di CPU",
   "not supported by current CUDA (%(arch)s, compute capability %(cc)s): inference stays on CPU": "tidak didukung oleh CUDA saat ini (%(arch)s, kemampuan komputasi %(cc)s): inferensi tetap di CPU",
-  "reserved for a virtual machine (vfio-pci)": "dicadangkan untuk mesin virtual (vfio-pci)"
+  "reserved for a virtual machine (vfio-pci)": "dicadangkan untuk mesin virtual (vfio-pci)",
+  "%(num)d model": [
+    "%(num)d model"
+  ],
+  "%(num)d model update available": [
+    "%(num)d pembaruan model tersedia"
+  ],
+  "Click a column header to sort.": "Klik judul kolom untuk mengurutkan.",
+  "Flag: country of the publisher's headquarters (informational).": "Bendera: negara kantor pusat penerbit (informasi).",
+  "Full changelog": "Changelog lengkap",
+  "No changelog published for this revision.": "Tidak ada changelog yang diterbitkan untuk revisi ini.",
+  "No model update known. \"Refresh catalog\" also checks the installed models for new revisions.": "Tidak ada pembaruan model yang diketahui. \"Refresh catalog\" juga memeriksa revisi baru model yang terpasang.",
+  "Publisher": "Penerbit",
+  "Refresh the catalog from the upstream sources and check the installed models for updates (network access)?": "Segarkan katalog dari sumber hulu dan periksa pembaruan model yang terpasang (akses jaringan)?",
+  "Review and apply": "Tinjau dan terapkan",
+  "Search by name, publisher, family or repo": "Cari berdasarkan nama, penerbit, keluarga, atau repositori",
+  "Several countries or unknown": "Beberapa negara atau tidak diketahui",
+  "Update to %(version)s": "Perbarui ke %(version)s",
+  "filter: %(q)s": "filter: %(q)s",
+  "license changed": "lisensi berubah",
+  "open the changelog below, then apply the update with integrity and license checks and a rollback:": "buka changelog di bawah, lalu terapkan pembaruan dengan pemeriksaan integritas dan lisensi serta rollback:"
 }

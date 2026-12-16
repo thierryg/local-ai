@@ -6,12 +6,29 @@
 <section class="card" aria-labelledby="h-inst">
   <h2 id="h-inst">{{ _("Installed") }}</h2>
   {{ m.unavailable(installed_error) }}
+  {% if model_updates %}
+  <div class="notice notice-warn" role="status"><strong>{{ ngettext("%(num)d model update available", "%(num)d model updates available", model_updates|length) }}</strong> — {{ _("open the changelog below, then apply the update with integrity and license checks and a rollback:") }} <a href="/admin/components">{{ _("Models & components") }}</a></div>
+  {% else %}
+  <p class="muted small">{{ _("No model update known. \"Refresh catalog\" also checks the installed models for new revisions.") }}</p>
+  {% endif %}
   <div class="table-wrap"><table>
     <thead><tr><th scope="col">{{ _("Model") }}</th><th scope="col">{{ _("Runtime") }}</th><th scope="col">{{ _("Served alias") }}</th><th scope="col">{{ _("Size") }}</th><th scope="col">{{ _("License") }}</th><th scope="col">{{ _("Revision") }}</th><th scope="col">{{ _("Actions") }}</th></tr></thead>
     <tbody>
     {% for x in installed %}
       <tr>
-        <td><strong>{{ x.id }}</strong>{% if x.id == default_model %} {{ m.status("ok", _("Default")) }}{% endif %}<br><span class="muted small">{{ x.repo or "" }} {{ x.format or "" }}</span></td>
+        {% set up = model_updates.get(x.id) %}
+        <td><strong>{{ x.id }}</strong>{% if x.id == default_model %} {{ m.status("ok", _("Default")) }}{% endif %}{% if up %} {{ m.status("crit" if up.security else "warn", _("Update available")) }}{% endif %}<br><span class="muted small">{{ x.repo or "" }} {{ x.format or "" }}</span>
+        {% if up %}{% set cand = up.candidates[0] if up.candidates else None %}
+          <details class="model-update">
+            <summary>{{ _("Update to %(version)s", version=up.latest_short) }}{% if cand and cand.published %} · {{ cand.published }}{% endif %}{% if up.license_changed %} · <strong>{{ _("license changed") }}</strong>{% endif %}</summary>
+            <div class="changelog">
+              {% if cand and cand.changelog_html %}{{ cand.changelog_html }}{% else %}<p class="muted">{{ _("No changelog published for this revision.") }}</p>{% endif %}
+              {% if cand and cand.changelog_url %}<p><a href="{{ cand.changelog_url }}" rel="noopener noreferrer" target="_blank">{{ _("Full changelog") }}</a></p>{% endif %}
+              {% if cand and cand.files_changed %}<p class="muted small">{{ _("Files changed:") }} {% for f in cand.files_changed %}<code>{{ f }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+              <p><a class="btn" href="/admin/components">{{ _("Review and apply") }}</a></p>
+            </div>
+          </details>
+        {% endif %}</td>
         <td>{{ x.runtime or "-" }}</td>
         <td><code>{{ x.alias or x.id }}</code></td>
         <td>{{ x.size_bytes|bytes }}</td>
@@ -30,11 +47,11 @@
 <section class="card" aria-labelledby="h-cat">
   <div class="cardhead">
     <h2 id="h-cat">{{ _("Catalog") }}</h2>
-    {{ m.action_form("/admin/models/refresh", csrf, _("Refresh catalog"), {}, confirm=_("Refresh the catalog from the upstream sources (network access)?")) }}
+    {{ m.action_form("/admin/models/refresh", csrf, _("Refresh catalog"), {}, confirm=_("Refresh the catalog from the upstream sources and check the installed models for updates (network access)?")) }}
   </div>
   <form method="get" action="/admin/models" role="search" class="searchbar">
     <label for="q" class="sr-only">{{ _("Search the catalog") }}</label>
-    <input id="q" type="search" name="q" value="{{ q }}" placeholder="{{ _("Search by name, family or repo") }}" maxlength="100"
+    <input id="q" type="search" name="q" value="{{ q }}" placeholder="{{ _("Search by name, publisher, family or repo") }}" maxlength="100"
            hx-get="/admin/partials/catalog" hx-trigger="input changed delay:400ms, search" hx-target="#catalog" hx-swap="innerHTML">
     <button class="btn" type="submit">{{ _("Search") }}</button>
   </form>
