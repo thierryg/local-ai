@@ -19,11 +19,15 @@ index.md
 [Concepts: AI primer]
 concepts/README.md
 concepts/ai-fundamentals.md
+concepts/machine-learning-algorithms.md
 concepts/model-taxonomy.md
 concepts/llm-anatomy.md
 concepts/model-parameters.md
 concepts/training-and-fine-tuning.md
 concepts/ai-landscape.md
+concepts/agentic-systems.md
+concepts/agent-protocols.md
+concepts/ai-ecosystem.md
 concepts/*.md
 
 [Installation]

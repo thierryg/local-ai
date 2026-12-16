@@ -1,0 +1,47 @@
+# Order of docs/local-ai-ai-knowledge.pdf: how AI models (LLM, VLM, ...) work.
+# Built by `scripts/docs_to_pdf.py knowledge` (also by `all`, `make docs-pdf`).
+#
+# Same syntax as pdf-order.txt, but strict: only the files placed here are in the book
+# (no "Other documents"). Links to pages that are not in this book are printed as text.
+# Keep it to knowledge about models; product operation stays in the full documentation.
+
+[Foundations]
+concepts/README.md
+concepts/ai-fundamentals.md
+concepts/machine-learning-algorithms.md
+concepts/ai-landscape.md
+
+[Model families]
+concepts/model-taxonomy.md
+research/models.md
+
+[Inside an LLM]
+concepts/llm-anatomy.md
+
+[Parameters and model behavior]
+concepts/model-parameters.md
+
+[Training and fine-tuning]
+concepts/training-and-fine-tuning.md
+administration/lora-adapters.md
+
+[Inference: runtimes, memory and hardware]
+research/runtimes.md
+models/catalog.md
+administration/performance-tuning.md
+research/gpu-stacks.md
+
+[Agents and their protocols]
+concepts/agentic-systems.md
+concepts/agent-protocols.md
+research/agent-protocols.md
+
+[The AI ecosystem]
+concepts/ai-ecosystem.md
+
+[Licenses and security of models]
+research/licenses.md
+research/ai-security.md
+
+[Appendix: Glossary]
+concepts/glossary.md

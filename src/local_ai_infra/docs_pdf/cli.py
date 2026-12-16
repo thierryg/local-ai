@@ -3,7 +3,9 @@
     docs_to_pdf.py [docs] [--docs docs] [--output docs/local-ai-documentation.pdf]
                    [--include GLOB] [--exclude GLOB] [--title TITLE] [--no-mermaid] [--check]
     docs_to_pdf.py manuals [--kind admin|user] [--lang CODE] [--output-dir docs/manuals]
-    docs_to_pdf.py all     (documentation PDF and every manual)
+    docs_to_pdf.py knowledge [--output docs/local-ai-ai-knowledge.pdf]
+                   (AI knowledge book: how LLMs, VLMs and other models work)
+    docs_to_pdf.py all     (documentation PDF, AI knowledge book and every manual)
 
 Exit status: 0 success; 1 ``--check`` found broken links, anchors or missing files (or the
 build found none to render); 2 no PDF engine or invalid usage.
@@ -20,8 +22,15 @@ from typing import TextIO
 from local_ai_infra.docs_pdf.build import DEFAULT_TITLE, DocsOptions, Report, build_docs
 from local_ai_infra.docs_pdf.engine import ENGINES, EngineError
 
-COMMANDS = ("docs", "manuals", "all")
+COMMANDS = ("docs", "knowledge", "manuals", "all")
 DEFAULT_OUTPUT = "local-ai-documentation.pdf"
+KNOWLEDGE_OUTPUT = "local-ai-ai-knowledge.pdf"
+KNOWLEDGE_ORDER = "pdf-knowledge.txt"
+KNOWLEDGE_TITLE = "How AI models work"
+KNOWLEDGE_SUBTITLE = (
+    "LLMs, VLMs and other models: concepts, architecture, parameters, training, "
+    "inference, hardware, licenses and security"
+)
 
 
 def _common(parser: argparse.ArgumentParser) -> None:
@@ -57,6 +66,13 @@ def parser() -> argparse.ArgumentParser:
                       help="drop files matching GLOB (repeatable)")  # fmt: skip
     docs.add_argument("--title", default=DEFAULT_TITLE)
     docs.add_argument("--mmdc", help="mermaid-cli executable (default: $MMDC, PATH, user install)")
+    knowledge = sub.add_parser(
+        "knowledge", help=f"AI knowledge book (files placed by <docs>/{KNOWLEDGE_ORDER})"
+    )
+    _common(knowledge)
+    knowledge.add_argument("--output", type=Path,
+                           help=f"PDF file (default: <docs>/{KNOWLEDGE_OUTPUT})")  # fmt: skip
+    knowledge.add_argument("--mmdc", help="mermaid-cli executable")
     for name in ("manuals", "all"):
         summary = "admin and user manuals" if name == "manuals" else "PDF and manuals"
         manuals = sub.add_parser(name, help=summary)
@@ -108,6 +124,22 @@ def main(argv: Sequence[str] | None = None, out: TextIO = sys.stdout) -> int:
                 mmdc=getattr(args, "mmdc", None),
             )
             reports.append(("documentation", build_docs(options)))
+        if args.command in ("knowledge", "all"):
+            knowledge = DocsOptions(
+                docs=args.docs,
+                output=(getattr(args, "output", None) if args.command == "knowledge" else None)
+                or args.docs / KNOWLEDGE_OUTPUT,
+                title=KNOWLEDGE_TITLE,
+                subtitle=KNOWLEDGE_SUBTITLE,
+                order=KNOWLEDGE_ORDER,
+                strict=True,
+                mermaid=not args.no_mermaid,
+                check=args.check,
+                engine=args.engine,
+                mmdc=getattr(args, "mmdc", None),
+                name="AI knowledge",
+            )
+            reports.append(("AI knowledge", build_docs(knowledge)))
         if args.command in ("manuals", "all"):
             from local_ai_infra.docs_pdf.manuals import ManualError, build_manuals  # noqa: PLC0415
 

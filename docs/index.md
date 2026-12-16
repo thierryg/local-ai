@@ -80,6 +80,7 @@ flowchart LR
 | Document | Content |
 |---|---|
 | [local-ai-documentation.pdf](local-ai-documentation.pdf) | The whole documentation as one PDF (table of contents, bookmarks, rendered diagrams) |
+| [local-ai-ai-knowledge.pdf](local-ai-ai-knowledge.pdf) | AI knowledge book: how LLMs, VLMs and other models work, agents and their protocols (MCP, A2A, ACP), classical machine learning, the AI ecosystem, training, inference, licenses and security, glossary |
 | [manuals/README.md](manuals/README.md) | Admin manual (en, fr) and user manual (12 languages) as PDF, built from the built-in guides |
 | [development/documentation-pdf.md](development/documentation-pdf.md) | How to regenerate the PDFs (`make docs-pdf`, `make docs-check`) |
 

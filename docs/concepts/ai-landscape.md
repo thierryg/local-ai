@@ -66,7 +66,9 @@ flowchart LR
 | **A2A** (Agent2Agent) | Agent ↔ agent | v1.0.x; hosted by the Agentic AI Foundation since 2026-08-17 |
 | **AG-UI** | Agent ↔ user interface (event stream) | Leading agent-to-front-end protocol |
 
-Details, security analysis and recommendations: [agent-protocols.md](../research/agent-protocols.md#1-executive-summary).
+Each protocol explained with its messages and complete exchanges: [agent-protocols.md](agent-protocols.md).
+Agent patterns and multi-agent teams: [agentic-systems.md](agentic-systems.md). Normative
+detail, security analysis and recommendations: [research/agent-protocols.md](../research/agent-protocols.md#1-executive-summary).
 In this project the server-side agent layer (decision **D-11**: MCP / A2A / AG-UI) is
 **not started** ([overview.md §6](../architecture/overview.md#6-design-decisions)); clients
 such as Claude Code or OpenCode run their own agent loop and MCP servers against the

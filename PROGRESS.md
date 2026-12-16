@@ -54,7 +54,7 @@ a verification date and a confidence level; unverifiable facts are marked `unver
 | Web chat ("prompt web"): chat users managed from the admin console (login/password, Argon2id, must-change, allowed models), `local-ai-chat.service` login + forward-auth, three front ends chosen in the installer (`builtin`, `openwebui`, `librechat`), API-front gateway identity | `webchat/`, `settings/chat.py`, `cli/chat*.py`, `webadmin/chat_users_view.py`, `apifront/` | Designed 2026-12-15 (`docs/architecture/web-chat.md`); settings + user store unit tested (18 tests); implementation in progress |
 | CLI client adapters (21 clients incl. ChatGPT/Gemini status), backend conformance, client smoke tests | `clients/`, `cli/clients.py`, `integrations/` | Unit tested (183 tests); no client validated against a real server yet |
 
-## Delivered 2026-12-15/16 (unit tested; whole-suite gate green on 2026-12-16: ruff, mypy strict 346 files, 2957 tests passed, IaC static)
+## Delivered 2026-12-15/16 (unit tested; whole-suite gate green on 2026-12-16: ruff, mypy strict 346 files, 2959 tests passed, IaC static)
 
 | Item | Where | Validation |
 |---|---|---|
@@ -65,8 +65,8 @@ a verification date and a confidence level; unverifiable facts are marked `unver
 | Per-user UI language, 12 languages (en default/key, fr, es, pt, it, nl, de, zh-Hant, ru, ja, ko, id), installer default language | `i18n/`, both UIs, e-mails, guides, `docs/administration/i18n.md`, C-19 | complete catalogs, every page rendered in 12 languages; **machine-translated, needs native review**; admin guide en+fr only |
 | Model configuration in the console: extended presets (DRY, XTC, Mirostat, dynamic temperature, logit bias, response format, thinking switch, allowed ranges with clamp metric), use-case profiles, model-card defaults, MoE CPU offload and vLLM LoRA load parameters, effective-request preview | `apifront/presets.py`, `apifront/profiles.py`, `runtimes/params.py`, console AI → Presets | field names checked against pinned runtime sources; not run against real runtimes |
 | Fine-tuned models: `local-ai models import` (local GGUF/safetensors) and LoRA adapters (`local-ai models adapters`, console AI → Adapters, API alias `<base>+<name>`), Ansible `localai_model_imports` / `localai_lora_adapters` | `models/importer.py`, `models/adapters.py`, `docs/administration/lora-adapters.md` | unit tested + IaC static; Molecule not run for these tasks; llama.cpp `lora` INI keys unverified |
-| AI concepts guide (fundamentals, model taxonomy, LLM anatomy, model parameters, training and fine-tuning, landscape, glossary of 338 terms) | `docs/concepts/` | links and Mermaid checked |
-| PDF editions: whole documentation, admin manual (en, fr), user manual (12 languages), converter `scripts/docs_to_pdf.py` / `make docs-pdf` | `docs/local-ai-documentation.pdf`, `docs/manuals/`, `src/local_ai_infra/docs_pdf/` | outlines, links, CJK/Cyrillic text checked with pypdf |
+| AI concepts guide (fundamentals, classical ML algorithms, model taxonomy, LLM anatomy, model parameters, training and fine-tuning, landscape, agentic systems and multi-agent teams, agent protocols MCP/A2A/ACP/AG-UI, AI ecosystem tech stack, glossary of 371 terms) | `docs/concepts/` | links and Mermaid checked |
+| PDF editions: whole documentation, AI knowledge book (`docs/local-ai-ai-knowledge.pdf`, order `docs/pdf-knowledge.txt`, `docs_to_pdf.py knowledge`), admin manual (en, fr), user manual (12 languages), converter `scripts/docs_to_pdf.py` / `make docs-pdf` | `docs/local-ai-documentation.pdf`, `docs/manuals/`, `src/local_ai_infra/docs_pdf/` | outlines, links, CJK/Cyrillic text checked with pypdf |
 | Ansible: every new feature deployable, all credentials in Ansible Vault (enforced) | `ansible/`, `docs/deployment/ansible.md` | `run.sh static` + Molecule default (debian13, rocky9, ubuntu2404) passed |
 
 ## Future work (documented, not implemented)

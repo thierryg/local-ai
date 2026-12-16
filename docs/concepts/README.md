@@ -17,7 +17,11 @@
 | 4 | [model-parameters.md](model-parameters.md) | Every sampling, output and serving parameter in detail (temperature, top-p, min-p, penalties, DRY, XTC, Mirostat, seed, max tokens, JSON schema, tool calling, reasoning effort, context, KV cache, slots, GPU offload...), its name per runtime, where to set it in this project, hallucination and other phenomena, troubleshooting table |
 | 5 | [training-and-fine-tuning.md](training-and-fine-tuning.md) | Model life cycle, when not to fine-tune, LoRA/QLoRA, data, hardware estimates, tools, evaluation, pitfalls, and the workflow to serve a fine-tuned model on this server |
 | 6 | [ai-landscape.md](ai-landscape.md) | Applications, agents and MCP/A2A, benchmarks, safety and security, privacy and local inference, licenses, EU AI Act, energy and hardware, open problems |
-| 7 | [glossary.md](glossary.md) | 338 terms and acronyms, alphabetical, linked to the chapters |
+| 7 | [machine-learning-algorithms.md](machine-learning-algorithms.md) | The classical algorithms (linear and logistic regression, trees, random forest, gradient boosting, SVM, k-NN, Naive Bayes, k-means, hierarchical clustering, PCA, MLP, CNN, RNN, Transformer, autoencoders, DBSCAN): intuition, formula, assumptions, pros and cons, when not to use, metrics |
+| 8 | [agentic-systems.md](agentic-systems.md) | Traditional AI vs agentic AI vs agentic RAG; the agent loop, ReAct, planning, reflection; multi-agent teams (orchestrator, specialists, shared memory, tools, approval gates); memory; failure modes; building agents on a local model |
+| 9 | [agent-protocols.md](agent-protocols.md) | How agents talk, in detail: MCP (agent ↔ tools), A2A (agent ↔ agent), ACP (IBM, merged into A2A), AG-UI, Agent Client Protocol: actors, messages on the wire, complete exchanges, security, when to use which |
+| 10 | [ai-ecosystem.md](ai-ecosystem.md) | The tech stack around a model: LLM providers, agent frameworks, RAG, embeddings, MCP servers, guardrails, observability, memory, agent platforms, automation, vector databases; a self-hosted reference stack |
+| 11 | [glossary.md](glossary.md) | Terms and acronyms, alphabetical, linked to the chapters |
 
 ```mermaid
 flowchart LR
@@ -29,7 +33,12 @@ flowchart LR
     P --> TR
     A --> L["6. Landscape"]
     TR --> L
-    G[("7. Glossary")] -.-> F
+    F --> ML["7. Classical ML<br/>algorithms"]
+    L --> AS["8. Agentic systems"]
+    AS --> PR["9. Agent protocols"]
+    L --> EC["10. AI ecosystem"]
+    PR --> EC
+    G[("11. Glossary")] -.-> F
     G -.-> T
     G -.-> A
     G -.-> P
@@ -63,7 +72,8 @@ flowchart LR
 2. [model-parameters.md](model-parameters.md) §2–3 (request-time parameters, structured output, tool calling, reasoning effort).
 3. [training-and-fine-tuning.md](training-and-fine-tuning.md) in full.
 4. [ai-landscape.md §3–5](ai-landscape.md#3-agents-and-protocols): agents, evaluation, security.
-5. Then: [clients/README.md](../clients/README.md), [agent-protocols.md](../research/agent-protocols.md), [ai-security.md](../research/ai-security.md).
+5. [agentic-systems.md](agentic-systems.md) and [agent-protocols.md](agent-protocols.md): agent patterns, MCP, A2A, AG-UI; then [ai-ecosystem.md](ai-ecosystem.md) for the surrounding stack.
+6. Then: [clients/README.md](../clients/README.md), the protocol audit [research/agent-protocols.md](../research/agent-protocols.md), [ai-security.md](../research/ai-security.md).
 
 ## How this guide relates to the project
 
@@ -74,7 +84,7 @@ flowchart LR
 | Runtimes (llama.cpp, vLLM, Ollama) | [runtimes.md](../administration/runtimes.md), [research/runtimes.md](../research/runtimes.md) |
 | Sampling defaults, presets, runtime parameters | [model-parameters.md](model-parameters.md), [ai-console.md](../administration/ai-console.md), [console-coverage.md](../administration/console-coverage.md), `src/local_ai_infra/apifront/presets.py`, `src/local_ai_infra/runtimes/params.py` |
 | Licenses | [licenses.md](../research/licenses.md) |
-| Agents, MCP, A2A | [agent-protocols.md](../research/agent-protocols.md) (decision D-11, not started) |
+| Agents, MCP, A2A | [agent-protocols.md](agent-protocols.md) (explained), [research/agent-protocols.md](../research/agent-protocols.md) (audit); server-side agent layer: decision D-11, not started |
 | Hardware and accelerators | [hardware-inventory.md](../administration/hardware-inventory.md), [gpu-stacks.md](../research/gpu-stacks.md) |
 
 ## Project gaps found while writing this guide

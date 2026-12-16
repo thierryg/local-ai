@@ -30,7 +30,7 @@ iac:             ## Ansible IaC: lint, contract, unit, Molecule (containers)
 iac-static:      ## Ansible IaC static checks (no container)
 	tests/iac/run.sh static
 
-docs-pdf:        ## Documentation PDF + admin/user manuals (needs the docs extra)
+docs-pdf:        ## Documentation PDF, AI knowledge book, admin/user manuals (needs the docs extra)
 	$(PY) scripts/docs_to_pdf.py all
 
 docs-check:      ## Check documentation links and anchors (no rendering)

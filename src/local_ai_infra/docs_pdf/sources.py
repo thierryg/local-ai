@@ -157,16 +157,25 @@ def select(
     include: Sequence[str] = (),
     exclude: Sequence[str] = (),
     order_text: str | None = None,
+    order_name: str = ORDER_FILE,
+    strict: bool = False,
 ) -> Selection:
     """Files of the PDF, in order. ``include`` / ``exclude`` are globs relative to ``docs``
-    (``--include`` keeps only matching files)."""
+    (``--include`` keeps only matching files). ``order_name`` is the order file under
+    ``docs``; with ``strict`` only the files it places are kept (no "Other documents": a
+    thematic PDF such as the AI knowledge book), and the file must exist."""
     docs = docs.resolve()
     if order_text is None:
-        order_file = docs / ORDER_FILE
-        order_text = order_file.read_text(encoding="utf-8") if order_file.is_file() else None
+        order_file = docs / order_name
+        if order_file.is_file():
+            order_text = order_file.read_text(encoding="utf-8")
+        elif strict:
+            return Selection([], errors=[f"{order_name} does not exist"])
     available = collect(docs)
     if order_text is not None:
-        selection = _from_order(docs, available, parse_order_file(order_text))
+        selection = _from_order(
+            docs, available, parse_order_file(order_text), order_name=order_name, strict=strict
+        )
     else:
         selection = _from_index(docs, available)
     kept = []
@@ -181,7 +190,14 @@ def select(
     return selection
 
 
-def _from_order(docs: Path, available: list[Path], entries: list[OrderEntry]) -> Selection:
+def _from_order(
+    docs: Path,
+    available: list[Path],
+    entries: list[OrderEntry],
+    *,
+    order_name: str = ORDER_FILE,
+    strict: bool = False,
+) -> Selection:
     selection = Selection([])
     excluded = [e.pattern for e in entries if e.exclude]
     explicit = {
@@ -211,17 +227,19 @@ def _from_order(docs: Path, available: list[Path], entries: list[OrderEntry]) ->
         path = (docs / entry.pattern).resolve()
         if not path.is_file():
             if not entry.optional:
-                selection.errors.append(f"{ORDER_FILE}: {entry.pattern} does not exist")
+                selection.errors.append(f"{order_name}: {entry.pattern} does not exist")
             continue
         if not _inside(path, docs.parent):
-            selection.errors.append(f"{ORDER_FILE}: {entry.pattern} is outside the repository")
+            selection.errors.append(f"{order_name}: {entry.pattern} is outside the repository")
             continue
         if path not in placed:
             placed.append(path)
             selection.sources.append(Source(path, entry.part))
+    if strict:
+        return selection
     rest = [p for p in available if p not in placed and not _matches(_rel(p, docs), excluded)]
     for path in rest:
-        selection.warnings.append(f"{_rel(path, docs)} is not placed by {ORDER_FILE}")
+        selection.warnings.append(f"{_rel(path, docs)} is not placed by {order_name}")
         selection.sources.append(Source(path, "Other documents"))
     return selection
 

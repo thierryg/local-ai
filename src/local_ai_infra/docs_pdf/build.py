@@ -29,9 +29,10 @@ from local_ai_infra.docs_pdf.render import (
     prepare,
     render,
 )
-from local_ai_infra.docs_pdf.sources import INDEX_NAMES, Selection, page_id, select
+from local_ai_infra.docs_pdf.sources import INDEX_NAMES, ORDER_FILE, Selection, page_id, select
 
 DEFAULT_TITLE = "local-ai-infra documentation"
+DEFAULT_SUBTITLE = "Installation, operation, architecture and research"
 EXTERNAL_SCHEMES = ("http", "https", "mailto")
 _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 
@@ -149,6 +150,12 @@ class DocsOptions:
     check: bool = False
     engine: str = "auto"
     mmdc: str | None = None
+    subtitle: str = DEFAULT_SUBTITLE
+    order: str = ORDER_FILE
+    """Order file under ``docs``."""
+    strict: bool = False
+    """Keep only the files the order file places (thematic PDF)."""
+    name: str = "documentation"
 
 
 def load_pages(selection: Selection, docs: Path) -> dict[Path, Page]:
@@ -219,11 +226,17 @@ def build_docs(
     """Build (or with ``options.check`` only check) the documentation PDF."""
     docs = options.docs.resolve()
     repo = docs.parent
-    report = Report()
+    report = Report(name=options.name)
     if not docs.is_dir():
         report.errors.append(f"{docs} is not a directory")
         return report
-    selection = select(docs, include=options.include, exclude=options.exclude)
+    selection = select(
+        docs,
+        include=options.include,
+        exclude=options.exclude,
+        order_name=options.order,
+        strict=options.strict,
+    )
     report.errors += selection.errors
     report.warnings += selection.warnings
     pages = load_pages(selection, docs)
@@ -249,7 +262,7 @@ def build_docs(
         cover.append(("Commit", commit))
     book = Book(
         title=options.title,
-        subtitle="Installation, operation, architecture and research",
+        subtitle=options.subtitle,
         chapters=chapters,
         cover_lines=cover,
         created=created if reproducible() else None,

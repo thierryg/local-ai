@@ -129,6 +129,38 @@ def test_unplaced_file_is_appended_and_reported(tmp_path: Path) -> None:
     assert selection.warnings == ["new.md is not placed by pdf-order.txt"]
 
 
+def test_strict_order_keeps_only_placed_files(tmp_path: Path) -> None:
+    docs = tmp_path / "docs"
+    for rel in ("c/a.md", "c/b.md", "other.md"):
+        write(docs, rel, f"# {rel}\n")
+    write(docs, "book.txt", "[Concepts]\nc/*.md\nmissing.md\n")
+    selection = select(docs, order_name="book.txt", strict=True)
+    assert [s.path.name for s in selection.sources] == ["a.md", "b.md"]
+    assert selection.warnings == []  # other.md is simply not in this book
+    assert selection.errors == ["book.txt: missing.md does not exist"]
+    missing = select(docs, order_name="nope.txt", strict=True)
+    assert missing.sources == []
+    assert missing.errors == ["nope.txt does not exist"]
+
+
+def test_knowledge_book_cli(tmp_path: Path) -> None:
+    docs = tmp_path / "docs"
+    write(docs, "index.md", "# I\n[a](c/a.md)\n")
+    write(docs, "c/a.md", "# A\n[back](../index.md) [gone](gone.md)\n")
+    out = io.StringIO()
+    assert main(["knowledge", "--check", "--docs", str(docs)], out=out) == 1
+    assert "pdf-knowledge.txt does not exist" in out.getvalue()
+    write(docs, "pdf-knowledge.txt", "[Concepts]\nc/a.md\n")
+    out = io.StringIO()
+    assert main(["knowledge", "--check", "--docs", str(docs)], out=out) == 1
+    text = out.getvalue()
+    assert "missing file: gone.md" in text  # broken link reported
+    assert "index.md" not in text  # a page outside the book is printed as text, not an error
+    assert "AI knowledge: 1 documents checked" in text
+    write(docs, "c/gone.md", "# Gone\n")
+    assert main(["knowledge", "--check", "--docs", str(docs)], out=io.StringIO()) == 0
+
+
 def test_include_exclude(tmp_path: Path) -> None:
     docs = tmp_path / "docs"
     for rel in ("a/one.md", "a/two.md", "b/three.md"):

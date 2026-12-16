@@ -3,11 +3,14 @@
 `scripts/docs_to_pdf.py` converts the Markdown documentation into one PDF,
 [`docs/local-ai-documentation.pdf`](../local-ai-documentation.pdf). It also converts the guides
 built into the web console and the web chat into the admin and user manuals in
-[`docs/manuals/`](../manuals/README.md). `make docs-pdf` builds all of them.
+[`docs/manuals/`](../manuals/README.md), and the AI chapters into a thematic book,
+[`docs/local-ai-ai-knowledge.pdf`](../local-ai-ai-knowledge.pdf). `make docs-pdf` builds all
+of them.
 
 | Output | Source | Languages |
 |---|---|---|
 | `docs/local-ai-documentation.pdf` | `README.md`, `docs/**/*.md`, `CONTRIBUTING.md`, in the order of `docs/pdf-order.txt` | English |
+| `docs/local-ai-ai-knowledge.pdf` | The AI knowledge book: how LLMs, VLMs and other models work, agents and their protocols, classical ML, the ecosystem; the files placed by `docs/pdf-knowledge.txt` | English |
 | `docs/manuals/local-ai-admin-manual-<lang>.pdf` | `src/local_ai_infra/webadmin/guide/` (`/admin/guide` in the console) | en, fr |
 | `docs/manuals/local-ai-user-manual-<lang>.pdf` | `src/local_ai_infra/webchat/guide/` (`/_auth/guide` in the chat) | en, fr, es, pt, it, nl, de, zh-Hant, ru, ja, ko, id |
 
@@ -71,13 +74,14 @@ a note. A diagram that mermaid-cli rejects falls back the same way, and the buil
 ## 2. Use
 
 ```sh
-make docs-pdf                                     # documentation PDF + all manuals
+make docs-pdf                                     # documentation PDF, AI knowledge book, all manuals
 make docs-check                                   # links and anchors only (CI), no rendering
 
 .venv/bin/python scripts/docs_to_pdf.py                       # documentation PDF only
 .venv/bin/python scripts/docs_to_pdf.py --check               # check it
 .venv/bin/python scripts/docs_to_pdf.py --include 'architecture/*' --output /tmp/arch.pdf
 .venv/bin/python scripts/docs_to_pdf.py --exclude 'research/*' --title "Operator handbook"
+.venv/bin/python scripts/docs_to_pdf.py knowledge                 # AI knowledge book only
 .venv/bin/python scripts/docs_to_pdf.py manuals --kind user --lang ja --lang ko
 .venv/bin/python scripts/docs_to_pdf.py all --no-mermaid
 ```
@@ -92,6 +96,7 @@ make docs-check                                   # links and anchors only (CI),
 | `--check` | Validate links, anchors, images and the order file; render nothing; exit 1 on problems |
 | `--engine auto\|weasyprint\|chromium` | PDF engine (default: WeasyPrint, else Chromium) |
 | `--mmdc PATH` | mermaid-cli executable |
+| `knowledge --output FILE` | AI knowledge book (default `<docs>/local-ai-ai-knowledge.pdf`) |
 | `manuals --kind admin\|user --lang CODE --output-dir DIR` | Manuals to build (default: all kinds and languages, `<docs>/manuals`) |
 
 Exit status: `0` on success, `1` when `--check` finds problems, `2` when no engine is
@@ -122,6 +127,18 @@ Decisions:
 - The AI primer (`docs/concepts/`) comes right after the introduction. Its glossary is the
   last part, as an appendix.
 - `docs/manuals/` is excluded. The manuals are separate PDFs.
+
+### 3.1 The AI knowledge book
+
+[`docs/pdf-knowledge.txt`](../pdf-knowledge.txt) selects and orders the chapters of
+`docs/local-ai-ai-knowledge.pdf` with the same syntax, in **strict** mode: only the files it
+places are in the book (there is no "Other documents" part), and a missing order file is an
+error. It gathers the knowledge about how models work, spread over `docs/concepts/`,
+`docs/research/` (model families, runtimes, GPU stacks, agent protocols, licenses, AI
+security), `docs/models/catalog.md` (memory estimates) and two administration pages
+(performance tuning, LoRA adapters). Links to pages outside the book are printed as text.
+When you write a new chapter about AI itself (not about operating the product), add it to
+both order files.
 
 ## 4. How the PDF is built
 
