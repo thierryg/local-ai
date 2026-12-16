@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from types import ModuleType
 from typing import Any
 
+from local_ai_infra.hardware.gpu_support import INFERENCE_MIN_CC, parse_cc
 from local_ai_infra.hardware.hostfs import ProbeEnv
 from local_ai_infra.hardware.model import MIB, Accelerator, AcceleratorKind
 from local_ai_infra.hardware.pci import (
@@ -215,6 +216,13 @@ class NvidiaGpuProbe(AcceleratorProbe):
             elif dev.driver == "nouveau":
                 apis = ("vulkan",)
             cuda = str(info["cuda"]) if "cuda" in info else cuda_for_driver(driver_version)
+            cc = parse_cc(str(info["cc"])) if "cc" in info else None
+            too_old = cc is not None and cc < INFERENCE_MIN_CC
+            if too_old:
+                notes.append(
+                    f"compute capability {info['cc']}: not supported by current CUDA "
+                    "runtimes; inference stays on CPU"
+                )
             out.append(
                 Accelerator(
                     kind=AcceleratorKind.GPU,
@@ -230,7 +238,7 @@ class NvidiaGpuProbe(AcceleratorProbe):
                     cuda_version=cuda,
                     device_nodes=nodes if bound else drm_nodes(env, dev),
                     device_nodes_accessible=all_accessible(env, nodes) if bound else None,
-                    usable_for_inference=bound and has_ctl,
+                    usable_for_inference=bound and has_ctl and not too_old,
                     source=str(info.get("source", "sysfs")),
                     notes=tuple(notes),
                 )

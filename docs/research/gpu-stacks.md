@@ -334,6 +334,62 @@ Detection must work **before** any driver is installed. Use layers in this order
 
 ---
 
+## 7. Driver step of `local-ai install`
+
+Implementation: `src/local_ai_infra/hardware/gpu_support.py` (detection, pure) and
+`src/local_ai_infra/services/gpu_driver.py` (plan and apply). Operator view:
+docs/installation/installation.md, "GPU driver". Verified 2026-12-16 unless noted.
+
+### 7.1 Generation and compute capability without a driver
+
+| Fact | Value used | Confidence | Source |
+|---|---|---|---|
+| Chip code → architecture (GF Fermi, GK Kepler, GM Maxwell, GP Pascal, GV Volta, TU Turing, GA Ampere, GH Hopper, AD Ada Lovelace, GB Blackwell) | prefix table | high (GP100/GA100/GH100 are absent from the page: data-center chips, same prefixes) | [S42] |
+| Compute capability per product: Quadro K2000 3.0, Tesla K40 (GK180) 3.5, Tesla K80 (GK210) 3.7, GTX 750 Ti (GM107) 5.0, Tesla M40 (GM200) 5.2, Tesla P100 (GP100) 6.0, GTX 1080 (GP104) 6.1, V100 (GV100) 7.0, Fermi 2.0 / 2.1 | per-chip table | high | [S43] |
+| T4 7.5, A100 8.0, RTX 3090 8.6, RTX 4090 8.9, H100 9.0, B200 10.0, RTX 5090 12.0 | per-chip table | high | [S44] |
+| Device name of `10de:0ffe` is `GK107GL [Quadro K2000]` | chip code parsed from the `pci.ids` name (first source) | high | [S45]; real host `lspci` |
+| Device-id ranges per chip (fallback when the host has no `pci.ids`) | `NVIDIA_ID_RANGES` | high up to Ampere: all 522 NVIDIA ids of pci.ids 2022.01.22 that carry a chip code map to the same compute capability; **medium** for GH100 (`2330`-`234f`), Ada (`2680`-`28ff`) and GB202 (`2b80`-`2bff`), newer than that file | [S45] |
+| Quadro K2000 memory: 2 GB GDDR5 (VRAM unknown without a driver otherwise) | `KNOWN_NVIDIA_VRAM` | medium (product brief, not re-fetched) | [S46] |
+
+Anything not matched is reported as *unknown*: the step then relies on the distribution's own
+modalias table (`ubuntu-drivers`).
+
+### 7.2 Inference support decision
+
+| Runtime build | Minimum compute capability | Source |
+|---|---|---|
+| llama.cpp CUDA asset pinned in `config/runtime-versions.toml` (CUDA 13.5 build) | 7.5 (CUDA 13 dropped Maxwell, Pascal and Volta, §1.2) | [S1] |
+| vLLM | 7.0 (CUDA 13 wheels: 7.5) | vLLM GPU installation docs (medium, not re-fetched) |
+| Ollama (CUDA) | 5.0 (5.0-6.2 need driver >= 570) | runtimes.md §3 |
+
+A GPU is **supported for inference** when its compute capability is >= 5.0 (the lowest of
+these) and its VRAM, when known, holds at least the smallest catalog model (memory estimator,
+`models/estimator.py`, lowest estimate). Below 5.0 (Kepler, Fermi) no current CUDA runtime
+runs: inference stays on the CPU, whatever driver is installed. When the GPU is older than
+7.5, `runtimes.llama_cpp.backend: auto` uses Vulkan instead of the CUDA 13.5 build.
+
+### 7.3 Driver branches and packages
+
+| Fact | Value | Confidence | Source |
+|---|---|---|---|
+| Last branch for Kepler | 470 (legacy; CUDA <= 11.4) | high (NVIDIA legacy list; Debian 11 still ships 470.256.02, §1.1) | [S5][S25] |
+| Last branch for Fermi | 390 | high | [S5] |
+| Last branch for Maxwell, Pascal, Volta | 580 | high | [S5] |
+| Open kernel modules need Turing or newer | `-open` packages only for compute capability >= 7.5 | medium (§1.2) | [S4] |
+| Ubuntu: compute/server drivers | `ubuntu-drivers list --gpgpu`; `-server` (ERD) packages "recommended on servers and for computing tasks"; `ubuntu-drivers install --gpgpu`; then `nvidia-utils-<branch>-server` | high | [S47] |
+| Ubuntu: kernel modules | pre-built `linux-modules-nvidia-${BRANCH}${SERVER}-$(uname -r)`, signed by Canonical ("known to work with Secure Boot"); DKMS `nvidia-dkms-${BRANCH}${SERVER}` (+ `linux-headers`) is not signed with Canonical's key and needs MOK enrollment | high | [S47] |
+| Ubuntu: user space | `nvidia-driver-${BRANCH}${SERVER}` | high | [S47] |
+| Debian: driver | `nvidia-driver` + `firmware-misc-nonfree` from `contrib non-free non-free-firmware`, DKMS (`nvidia-kernel-dkms`), kernel headers; Debian 13 ships 550.163.01 (§1.1) | medium (Debian wiki, not re-fetched) / high (version) | [S25][S48] |
+| Debian: DKMS signing key | `/var/lib/dkms/mok.pub` (`mokutil --import`) | medium | [S48] |
+| Ubuntu: DKMS/shim MOK key | `/var/lib/shim-signed/mok/MOK.der` | medium (shim-signed packaging, not re-fetched) | — |
+
+The packages the step installs (`nvidia-*`, `libnvidia-*`, `linux-modules-nvidia-*`, ...) all
+match the updates wrapper's GPU hold patterns (`updates/backends.py`, `GPU_HOLDS`), so
+`updates.hold_gpu_stack` keeps the installed branch (unit test
+`test_driver_packages_held_by_updates`).
+
+---
+
 ## Sources
 
 | ID | Organization | Title | URL | Type | Date (if known) | Accessed |
@@ -379,3 +435,10 @@ Detection must work **before** any driver is installed. Use layers in this order
 | S39 | Intel | Intel OMIX Bare-Metal Installation Guide | https://dgpu-docs.intel.com/getting-started/installing-omix.html | Vendor docs | n/a | 2026-12-15 |
 | S40 | Intel | intel/xpumanager README | https://github.com/intel/xpumanager | Vendor source repo | n/a | 2026-12-15 |
 | S41 | Intel | intel/linux-npu-driver README | https://github.com/intel/linux-npu-driver | Vendor source repo | n/a | 2026-12-15 |
+| S42 | freedesktop.org (nouveau) | CodeNames | https://nouveau.freedesktop.org/CodeNames.html | Community driver docs | n/a | 2026-12-16 |
+| S43 | NVIDIA | Legacy CUDA GPU Compute Capability | https://developer.nvidia.com/cuda-legacy-gpus | Vendor page | n/a | 2026-12-16 |
+| S44 | NVIDIA | CUDA GPUs - Compute Capability | https://developer.nvidia.com/cuda-gpus | Vendor page | n/a | 2026-12-16 |
+| S45 | The PCI ID Repository | pci.ids (local copy version 2022.01.22, `/usr/share/misc/pci.ids`) | https://pci-ids.ucw.cz/ | Community database | 2022-01-22 | 2026-12-16 |
+| S46 | NVIDIA | Quadro K2000 product brief | https://www.nvidia.com/content/PDF/data-sheet/DS_NV_Quadro_K2000_OCT13_NV_US_LR.pdf | Vendor datasheet | 2013 | not re-fetched |
+| S47 | Canonical | Ubuntu Server docs: Install NVIDIA drivers | https://ubuntu.com/server/docs/how-to/graphics/install-nvidia-drivers/ | Distro docs | n/a | 2026-12-16 |
+| S48 | Debian | NvidiaGraphicsDrivers (wiki) | https://wiki.debian.org/NvidiaGraphicsDrivers | Distro wiki | n/a | not re-fetched |

@@ -17,9 +17,40 @@
       <td>{% if g.power is not none %}{{ g.power|round|int }} W{% if g.power_limit %} / {{ g.power_limit|round|int }} W{% endif %}{% else %}-{% endif %}</td>
       <td><code class="small">{{ g.uuid or "-" }}</code></td>
     </tr>
-  {% else %}<tr><td colspan="7" class="muted">{{ _("No GPU detected or no GPU telemetry available.") }}</td></tr>{% endfor %}
+  {% else %}<tr><td colspan="7" class="muted">{% if pci_gpus %}{{ _("No GPU telemetry: no working GPU driver. The GPUs found on the PCI bus are listed below.") }}{% else %}{{ _("No GPU detected or no GPU telemetry available.") }}{% endif %}</td></tr>{% endfor %}
   </tbody>
 </table></div>
+{% if pci_gpus %}
+<section class="card" aria-labelledby="h-pci-gpus">
+  <h2 id="h-pci-gpus">{{ _("GPUs on the PCI bus") }}</h2>
+  <p class="muted small">{{ _("From the hardware inventory: generation and compute capability are inferred from the PCI device when no driver reports them.") }}</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">{{ _("Device") }}</th><th scope="col">{{ _("Architecture") }}</th><th scope="col">{{ _("Compute capability") }}</th><th scope="col">VRAM</th><th scope="col">{{ _("Driver") }}</th><th scope="col">{{ _("State") }}</th><th scope="col">{{ _("Remediation") }}</th></tr></thead>
+    <tbody>
+    {% for g in pci_gpus %}
+      <tr>
+        <td><strong>{{ g.name }}</strong><br><span class="muted small">{{ g.model }} · <code>{{ g.pci_id or "-" }}</code> {{ g.address or "" }}</span></td>
+        <td>{{ g.architecture or _("unknown") }}</td>
+        <td>{% if g.compute_capability %}{{ g.compute_capability }}{% if g.cc_source and g.cc_source != "driver" %} <span class="muted small">({{ _("inferred") }})</span>{% endif %}{% else %}-{% endif %}</td>
+        <td>{{ g.vram_bytes|bytes if g.vram_bytes else "-" }}</td>
+        <td>{% if g.driver %}<code>{{ g.driver }}</code>{% else %}{{ _("none") }}{% endif %}</td>
+        <td>
+          {% if g.status == "unsupported" %}{{ _("not supported by current CUDA (%(arch)s, compute capability %(cc)s): inference stays on CPU", arch=g.architecture or "?", cc=g.compute_capability or "?") }}
+          {% elif g.status == "no-driver" %}{{ _("no driver bound") }}
+          {% elif g.status == "nouveau" %}{{ _("bound to nouveau: no CUDA") }}
+          {% elif g.status == "reboot-required" %}{{ _("driver installed, reboot required") }}
+          {% elif g.status == "low-vram" %}{{ _("not enough VRAM for the smallest catalog model: inference stays on CPU") }}
+          {% elif g.status == "vfio" %}{{ _("reserved for a virtual machine (vfio-pci)") }}
+          {% elif g.status == "ready" %}{{ _("driver loaded, no telemetry") }}
+          {% else %}{{ _("unknown") }}{% endif %}
+        </td>
+        <td>{% if g.legacy %}<span class="small">{{ _("Monitoring and Vulkan only (legacy driver):") }}</span><br>{% endif %}{% if g.remediation %}<code class="small">{{ g.remediation }}</code>{% else %}-{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
 <section class="card" aria-labelledby="h-procs">
   <h2 id="h-procs">{{ _("Processes using VRAM") }}</h2>
   {{ m.unavailable(procs_error) }}

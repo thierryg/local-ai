@@ -2,6 +2,9 @@
 
 ## 0.1.0 (unreleased)
 
+- GPU driver step: `localai_gpu_driver` (`auto` | `none` | package, passed as `--gpu-driver`)
+  and `localai_gpu_driver_replace` (`--gpu-driver-replace`) in role `server`; a driver install
+  reports `requires_reboot: [GPU driver]`: reboot, then run the play again.
 - First version: roles common, preflight, tool, config, server, models, tuning, monitoring,
   webconsole, chat, clients, verify, backup, rollback, uninstall; filter plugin `localai.infra.*`.
 - Web chat: `localai_chat_*` (front end, port, 2FA policy, `chat:` settings), `localai_admin_mfa`,

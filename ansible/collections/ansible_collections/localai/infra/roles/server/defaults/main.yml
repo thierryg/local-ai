@@ -14,6 +14,13 @@ localai_install_skip_check: "{{ localai_prefix | length > 0 }}"
 localai_install_allow_unsupported: false
 localai_install_skip_packages: false
 localai_install_allow_unverified_download: false
+# GPU driver step (docs/installation/installation.md, stage 3): auto installs the NVIDIA
+# driver only for a GPU supported for inference without a working driver; none skips the
+# step; any other value is a Debian/Ubuntu package name (e.g. a legacy branch for monitoring).
+# A driver install needs a reboot, then a second run switches the runtimes to the GPU.
+localai_gpu_driver: auto
+# Remove NVIDIA driver packages of another branch (never done otherwise).
+localai_gpu_driver_replace: false
 # Global --force: replace files not managed by local-ai (a backup is kept by the tool).
 localai_install_force: false
 localai_install_extra_args: []

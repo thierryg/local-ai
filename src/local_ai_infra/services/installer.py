@@ -84,6 +84,7 @@ LOCAL_CA_MODULE = "local_ai_infra.services.localca"
 COMPONENTS_TIMER_MODULE = "local_ai_infra.components.timer"
 TIME_MODULE = "local_ai_infra.timesync.service"
 UPDATES_MODULE = "local_ai_infra.updates.config"
+GPU_DRIVER_MODULE = "local_ai_infra.services.gpu_driver"
 UPDATE_MODES = ("security", "all", "notify", "off")
 REBOOT_POLICIES = ("never", "when-required")
 MFA_POLICIES = ("off", "optional", "required")
@@ -207,6 +208,10 @@ class InstallOptions:
     updates: str | None = None
     update_time: str | None = None
     reboot_policy: str | None = None
+    # GPU driver step (docs/installation/installation.md, stage 3): None = ask (interactive)
+    # or "auto"; "none" skips it; any other value is a package name (Debian/Ubuntu).
+    gpu_driver: str | None = None
+    gpu_driver_replace: bool = False
     # host firewall (docs/administration/firewall.md)
     no_firewall: bool = False
     firewall_sources: tuple[str, ...] = ()
@@ -240,6 +245,15 @@ class InstallOptions:
             raise UsageError(f"--reboot-policy must be one of {', '.join(REBOOT_POLICIES)}")
         if self.update_time is not None and not _HHMM.match(self.update_time):
             raise UsageError("--update-time must be HH:MM (24 h, server local time)")
+        self._check_gpu_options()
+
+    def _check_gpu_options(self) -> None:
+        if self.gpu_driver is not None:
+            from local_ai_infra.services.gpu_driver import validate_choice  # noqa: PLC0415
+
+            validate_choice(self.gpu_driver)
+        if self.gpu_driver_replace and self.gpu_driver == "none":
+            raise UsageError("--gpu-driver-replace cannot be combined with --gpu-driver none")
 
     def _check_time_options(self) -> None:
         if self.no_ntp and self.ntp_servers:
@@ -347,6 +361,9 @@ class _State:
     local_ca: Any = None
     profiles: dict[str, Any] = field(default_factory=dict)
     packages: list[str] = field(default_factory=list)
+    gpu_api: tuple[Callable[..., Any], ...] | None = None
+    gpu_plan: Any = None
+    gpu_reboot: bool = False
 
 
 def _lazy(module: str, *names: str) -> tuple[Callable[..., Any], ...]:
@@ -554,6 +571,7 @@ class Installer:
     def stage_questions(self) -> None:
         self._models_selection()
         self.state.desired = self._desired_settings()
+        self._gpu_driver_question()
         self._tuning_questions()
         self._web_questions()
         self._api_front_question()
@@ -996,6 +1014,133 @@ class Installer:
         state = "synchronized" if ntp.get("synchronized") else "not synchronized yet"
         return f"{text}; NTP: {client}, {state}"
 
+    # -- GPU driver -------------------------------------------------------------------------------
+    def _gpu_driver_question(self) -> None:
+        """Decide the GPU driver step (``services/gpu_driver.py``): flag, question or auto.
+
+        Interactively, the question is asked only when ``auto`` would install a driver or a
+        GPU is unsupported (the legacy driver can still be requested by package name)."""
+        o, ctx = self.options, self.ctx
+        explicit = o.gpu_driver is not None
+        try:
+            api = _lazy(GPU_DRIVER_MODULE, "plan_gpu_driver", "apply_gpu_driver",
+                        "smallest_model_bytes", "gpu_entries")  # fmt: skip
+        except ImportError as exc:
+            if explicit:
+                self._warn(f"--gpu-driver ignored: GPU driver module unavailable ({exc})",
+                           degrade=False)  # fmt: skip
+            return
+        distro = _required(self.state.distro, "distribution")
+        inventory = self.state.inventory_dict
+        choice = o.gpu_driver
+        if o.skip_packages and choice in (None, "auto"):
+            ctx.console.skip("GPU driver not installed (--skip-packages)")
+            choice = "none"
+        # The catalog is read only when there is a GPU to judge (VRAM vs smallest model).
+        min_bytes = api[2](ctx) if api[3](inventory) else None
+        plan = None
+        if choice is None and ctx.interactive and not ctx.assume_yes:
+            plan = api[0](ctx, distro, inventory, "auto", replace=o.gpu_driver_replace,
+                          min_model_bytes=min_bytes)  # fmt: skip
+            if plan.installs or any(g.status == "unsupported" for g in plan.gpus):
+                choice = self._ask_gpu_driver(plan)
+                if choice != "auto":
+                    plan = None
+        if plan is None:
+            plan = api[0](ctx, distro, inventory, choice or "auto",
+                          replace=o.gpu_driver_replace, min_model_bytes=min_bytes)  # fmt: skip
+        self.state.gpu_api = api
+        self.state.gpu_plan = plan
+        self._gpu_backend_guard(plan)
+
+    def _ask_gpu_driver(self, plan: Any) -> str:
+        lines = ["GPU driver:"]
+        lines += [f"  {g.label}: {g.reason}" for g in plan.gpus]
+        if plan.installs:
+            lines.append(f"  auto  install {', '.join(plan.packages)} (reboot required)")
+        else:
+            lines.append("  auto  nothing to install for inference")
+        lines.append("  none  leave the GPU driver alone")
+        lines.append("  or a package name (e.g. a legacy branch for monitoring only)")
+        self.ctx.console.info("\n".join(lines))
+        while True:
+            answer = self.ask("GPU driver [auto]: ").strip()
+            if not answer:
+                return "auto"
+            if answer in ("auto", "none") or re.match(r"^[a-z0-9][a-z0-9+.-]{1,99}$", answer):
+                return answer
+            self.ctx.console.warn("answer auto, none or a package name")
+
+    def _gpu_backend_guard(self, plan: Any) -> None:
+        """Never run a CUDA build on a GPU it does not support (llama.cpp ``backend: auto``).
+
+        The pinned llama.cpp CUDA asset is a CUDA 13.5 build (compute capability >= 7.5):
+        older NVIDIA GPUs get the Vulkan backend (>= 5.0) or the CPU (< 5.0)."""
+        from local_ai_infra.hardware.gpu_support import (  # noqa: PLC0415
+            CUDA13_MIN_CC,
+            INFERENCE_MIN_CC,
+            parse_cc,
+        )
+
+        ccs = [parse_cc(g.compute_capability) for g in plan.gpus if g.vendor == "nvidia"]
+        known = [c for c in ccs if c is not None]
+        if not known or len(known) != len(ccs) or max(known) >= CUDA13_MIN_CC:
+            return
+        fallback = "vulkan" if max(known) >= INFERENCE_MIN_CC else "cpu"
+        for runtime in self.state.runtimes:
+            backend = getattr(runtime, "backend", None)
+            cfg = getattr(runtime, "cfg", None)
+            if not callable(backend) or not callable(cfg):
+                continue
+            if getattr(runtime, "backend_override", "") is not None:
+                continue
+            if cfg(self.ctx.settings).backend == "auto" and backend(self.ctx) == "cuda":
+                setattr(runtime, "backend_override", fallback)  # noqa: B010 - llama.cpp only
+                self._warn(
+                    f"{runtime.name}: {fallback} backend instead of CUDA (the NVIDIA GPU is "
+                    "older than the CUDA 13.5 build supports)",
+                    degrade=False,
+                )
+
+    def _plan_gpu_driver(self) -> list[PlannedStep]:
+        plan = self.state.gpu_plan
+        if plan is None:
+            return []
+        for line in plan.notes:
+            self.ctx.console.info(f"GPU: {line}")
+        for line in plan.warnings:
+            self._warn(f"GPU: {line}", degrade=False)
+        steps: list[PlannedStep] = list(plan.steps())
+        if plan.installs:
+            desired = self.state.desired or self.ctx.settings
+            held = bool(desired.updates.hold_gpu_stack)
+            steps.append(PlannedStep(
+                "gpu-driver", "updates.hold_gpu_stack", "hold" if held else "not held",
+                "GPU driver stack held by the automatic updates" if held else
+                "automatic updates may upgrade the driver (reboot needed each time)",
+            ))  # fmt: skip
+        return steps
+
+    def _apply_gpu_driver(self, tx: Transaction) -> None:
+        api, plan = self.state.gpu_api, self.state.gpu_plan
+        if api is None or plan is None or not plan.installs:
+            return
+        self.state.gpu_reboot = bool(api[1](self.ctx, tx, plan))
+        if self.state.gpu_reboot:
+            self.report.components["gpu-driver"] = " ".join(plan.packages)
+
+    def _gpu_summary(self) -> None:
+        plan = self.state.gpu_plan
+        if plan is None:
+            return
+        for gpu in plan.gpus:
+            self.ctx.console.info(f"GPU: {gpu.label}: {gpu.reason}")
+        if self.state.gpu_reboot:
+            self.ctx.console.warn(
+                "GPU driver installed: the runtimes use their CPU backend until the reboot; "
+                "after it, run 'local-ai install' again to switch them to the GPU backend"
+            )
+
     # -- automatic OS updates -------------------------------------------------------------------
     def _updates_questions(self) -> None:
         """``updates.mode`` / ``schedule`` / ``reboot`` (``local-ai-update.timer``).
@@ -1302,6 +1447,7 @@ class Installer:
         steps: list[PlannedStep] = []
         server = ctx.settings.server
         steps += self._plan_packages()
+        steps += self._plan_gpu_driver()
         steps.append(
             PlannedStep(
                 "user", f"{server.service_user}:{server.service_group}", "ensure", "system account"
@@ -1417,6 +1563,14 @@ class Installer:
             ctx.confirm(
                 f"Expose the authenticated API front on all interfaces (port {server.api_port})? "
                 "Make sure a firewall restricts who can reach it",
+                critical=True,
+            )
+        gpu = self.state.gpu_plan
+        if gpu is not None and gpu.replaces:
+            ctx.confirm(
+                "Remove the installed NVIDIA driver packages "
+                f"{', '.join(gpu.remove_set)} and install {', '.join(gpu.packages)}? "
+                "The GPU is unusable until the reboot",
                 critical=True,
             )
         ctx.confirm("Apply this installation plan?")
@@ -1591,6 +1745,7 @@ class Installer:
         ctx, tx = self.ctx, _required(self.tx, "transaction")
         hooks = systemd.UnitRollback(ctx, tx)
         self._apply_packages()
+        self._apply_gpu_driver(tx)
         self._apply_account(tx)
         self._apply_directories(tx)
         self._apply_config(tx)
@@ -2091,6 +2246,8 @@ class Installer:
             _label(t, "id", "name") for t in self.state.tuning_selected
             if getattr(t, "requires_reboot", False)
         ]  # fmt: skip
+        if self.state.gpu_reboot:
+            report.requires_reboot.append("GPU driver")
         if not report.endpoints:
             report.endpoints = [ep.base_url for r in self.state.runtimes for ep in r.endpoints(ctx)]
         ctx.console.kv(
@@ -2130,6 +2287,7 @@ class Installer:
         for line in (self._language_summary(), self._time_summary(), self._updates_summary()):
             if line is not None:
                 ctx.console.info(line)
+        self._gpu_summary()
         ctx.console.info("next steps: local-ai runtime status; local-ai clients configure <client>")
         if users_hint is not None:
             ctx.console.info(users_hint)

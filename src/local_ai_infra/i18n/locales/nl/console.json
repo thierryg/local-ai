@@ -548,5 +548,20 @@
   "%(num)d of them is a security update.": [
     "Daarvan is %(num)d een beveiligingsupdate.",
     "Daarvan zijn %(num)d beveiligingsupdates."
-  ]
+  ],
+  "Architecture": "Architectuur",
+  "Compute capability": "Rekencapaciteit",
+  "Driver": "Stuurprogramma",
+  "From the hardware inventory: generation and compute capability are inferred from the PCI device when no driver reports them.": "Uit de hardware-inventaris: generatie en rekencapaciteit worden afgeleid van het PCI-apparaat wanneer geen stuurprogramma ze meldt.",
+  "GPUs on the PCI bus": "GPU's op de PCI-bus",
+  "Monitoring and Vulkan only (legacy driver):": "Alleen monitoring en Vulkan (verouderd stuurprogramma):",
+  "No GPU telemetry: no working GPU driver. The GPUs found on the PCI bus are listed below.": "Geen GPU-telemetrie: geen werkend GPU-stuurprogramma. De GPU's op de PCI-bus staan hieronder.",
+  "bound to nouveau: no CUDA": "gekoppeld aan nouveau: geen CUDA",
+  "driver installed, reboot required": "stuurprogramma geïnstalleerd, herstart vereist",
+  "driver loaded, no telemetry": "stuurprogramma geladen, geen telemetrie",
+  "inferred": "afgeleid",
+  "no driver bound": "geen stuurprogramma gekoppeld",
+  "not enough VRAM for the smallest catalog model: inference stays on CPU": "te weinig VRAM voor het kleinste catalogusmodel: inferentie blijft op de CPU",
+  "not supported by current CUDA (%(arch)s, compute capability %(cc)s): inference stays on CPU": "niet ondersteund door huidige CUDA (%(arch)s, rekencapaciteit %(cc)s): inferentie blijft op de CPU",
+  "reserved for a virtual machine (vfio-pci)": "gereserveerd voor een virtuele machine (vfio-pci)"
 }

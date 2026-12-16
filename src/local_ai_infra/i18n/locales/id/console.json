@@ -541,5 +541,20 @@
   ],
   "%(num)d of them is a security update.": [
     "%(num)d di antaranya pembaruan keamanan."
-  ]
+  ],
+  "Architecture": "Arsitektur",
+  "Compute capability": "Kemampuan komputasi",
+  "Driver": "Driver",
+  "From the hardware inventory: generation and compute capability are inferred from the PCI device when no driver reports them.": "Dari inventaris perangkat keras: generasi dan kemampuan komputasi disimpulkan dari perangkat PCI jika tidak ada driver yang melaporkannya.",
+  "GPUs on the PCI bus": "GPU di bus PCI",
+  "Monitoring and Vulkan only (legacy driver):": "Hanya pemantauan dan Vulkan (driver lama):",
+  "No GPU telemetry: no working GPU driver. The GPUs found on the PCI bus are listed below.": "Tidak ada telemetri GPU: tidak ada driver GPU yang berfungsi. GPU yang ditemukan di bus PCI tercantum di bawah.",
+  "bound to nouveau: no CUDA": "terikat ke nouveau: tanpa CUDA",
+  "driver installed, reboot required": "driver terpasang, perlu reboot",
+  "driver loaded, no telemetry": "driver dimuat, tanpa telemetri",
+  "inferred": "disimpulkan",
+  "no driver bound": "tidak ada driver terikat",
+  "not enough VRAM for the smallest catalog model: inference stays on CPU": "VRAM tidak cukup untuk model terkecil di katalog: inferensi tetap di CPU",
+  "not supported by current CUDA (%(arch)s, compute capability %(cc)s): inference stays on CPU": "tidak didukung oleh CUDA saat ini (%(arch)s, kemampuan komputasi %(cc)s): inferensi tetap di CPU",
+  "reserved for a virtual machine (vfio-pci)": "dicadangkan untuk mesin virtual (vfio-pci)"
 }

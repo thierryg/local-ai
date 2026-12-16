@@ -50,6 +50,7 @@ from local_ai_infra.webadmin import (
     cert_view,
     certrenew,
     clients_view,
+    gpu_view,
     inventory,
     navigation,
     operations,
@@ -1080,6 +1081,10 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
         for proc in procs or []:
             if not proc.get("model") and proc.get("runtime"):
                 proc["model"] = served.get(proc["runtime"])
+        # No telemetry (no working driver): list the GPUs of the inventory (PCI) and why.
+        pci = (
+            [] if (snap or {}).get("gpus") else gpu_view.pci_gpus(state.ctx, state.inventory.load())
+        )
         return render(
             request,
             "gpu.html",
@@ -1089,6 +1094,7 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
             error=err,
             procs=procs or [],
             procs_error=perr,
+            pci_gpus=pci,
         )
 
     @app.get("/admin/usage", response_class=HTMLResponse)

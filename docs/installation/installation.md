@@ -64,6 +64,8 @@ apply to every command; see `local-ai --help`.
 | `--skip-packages` | Do not install distribution packages (Gentoo/NixOS, air-gapped hosts). |
 | `--allow-unsupported` | Allow Tier 3 distributions (no support claim). |
 | `--allow-unverified-download` | Accept a release asset or image without a pinned digest (a warning prints the computed SHA-256). Never needed with the shipped pins. Also required for a `runtimes.<name>.version` override that has no integrity data in `config/runtime-versions.toml` (see below). |
+| `--gpu-driver auto\|none\|PACKAGE` | GPU driver step (stage 3, [GPU driver](#gpu-driver)). `auto` (default with `--yes`; interactive runs ask when there is something to decide) installs the NVIDIA driver **only** when a GPU is supported for inference (compute capability >= 5.0) and no working driver is bound. `none` skips the step. A package name (Debian/Ubuntu, e.g. `nvidia-driver-580-server-open`, or `nvidia-driver-470-server` for monitoring a Kepler card) installs that package. |
+| `--gpu-driver-replace` | Allow the step to remove NVIDIA driver packages of **another branch** already installed (critical confirmation, like `--expose-lan`). Without it they are never removed, and the step installs nothing while they are present. |
 | `--expose-lan` | Configure the API **front** on `0.0.0.0` (critical confirmation). Runtimes always stay on loopback. |
 | `--no-monitoring` | Do not install the monitoring and logging stack. |
 | `--monitoring-components a,b` | Install only these monitoring components (names from the plan). |
@@ -100,11 +102,11 @@ Every stage is timed; the summary and `--json` output list them.
 |---|---|---|---|
 | 0 | start | Opens `/var/log/local-ai/install-<UTC>.log`; resolves the runtimes. | — |
 | 1 | preflight | Distribution and support tier; root; `local-ai system check` (NOT_READY stops with exit 4 unless `--force`); systemd present; hardware inventory. | Nothing changed. |
-| 2 | questions | Model selection; web console answers (port, domain, TLS, admin); web chat; default language; SMTP; time zone and NTP servers; automatic OS updates; host optimizations proposed from the inventory and the selected models (checklist), tuned runtime profile (llama.cpp args, vLLM args, Ollama env). **All questions are asked here**, before any change. | Nothing changed. |
+| 2 | questions | Model selection; GPU driver (only when the step has something to decide); web console answers (port, domain, TLS, admin); web chat; default language; SMTP; time zone and NTP servers; automatic OS updates; host optimizations proposed from the inventory and the selected models (checklist), tuned runtime profile (llama.cpp args, vLLM args, Ollama env). **All questions are asked here**, before any change. | Nothing changed. |
 | 2 | plan | Prints the full plan table: packages, service account, directories and modes, configuration file, token, optimizations, runtime (version, backend, asset size, integrity), runtime profile, units, models, monitoring components (version, method, port), web console, ports. Then asks for confirmation; `--expose-lan` adds a critical confirmation. | Exit 15 if declined. |
-| 3 | apply | One transaction (`install`): missing packages; system user/group `local-ai` (`useradd --system`); directories (`/etc/local-ai` 0751 root:local-ai, traversable but not listable by other accounts so that Caddy (`local-ai-caddy`) reaches `/etc/local-ai/caddy/`; an existing 0750 directory is changed, undone on rollback; `/etc/local-ai/tokens` 0750 root:local-ai (an existing 0700 directory is changed, undone on rollback), `/var/lib/local-ai` 0750, models 0750, logs 0750, cache 0750; `/etc/local-ai/secrets`, `/etc/local-ai/security`, `/var/lib/local-ai/security` and `/var/cache/local-ai/security` 0750 `local-ai:local-ai`, written by the console and the scan timer); `/etc/local-ai/config.yaml` (0640); time zone and NTP client (`time:`, through `timedatectl` and the client's drop-in, before any service starts); API token (0640 root:local-ai); API front unit `local-ai-api.service` (`enable --now`) and its Caddy site `/etc/local-ai/caddy/conf.d/api-front.caddy`; host optimizations; runtime install (download + SHA-256 + extract, or image pull by digest); models (`models install`, at the reviewed revision `components.model_revisions.<id>` when one is pinned); runtime configuration and units (`daemon-reload`, `enable --now`); monitoring and logging stack; web console; web chat; SMTP settings; vulnerability scan timer `local-ai-security-scan.timer` (`security.scan_schedule`, `enable --now`; removed when `"off"`); model and component update units (`local-ai-component-check.timer`, daily read-only check as `local-ai`, enabled when `components.check.enabled`; `local-ai-component-update.service`, root oneshot started by the console); automatic OS updates (`local-ai-update.timer`, native drop-ins, `updates:`); `systemctl reload-or-restart local-ai-caddy` when the API site changed. | Rollback of everything done so far, exit 6 (130 on SIGINT/SIGTERM, 7 if the rollback itself fails). |
+| 3 | apply | One transaction (`install`): missing packages; GPU driver (see [GPU driver](#gpu-driver)); system user/group `local-ai` (`useradd --system`); directories (`/etc/local-ai` 0751 root:local-ai, traversable but not listable by other accounts so that Caddy (`local-ai-caddy`) reaches `/etc/local-ai/caddy/`; an existing 0750 directory is changed, undone on rollback; `/etc/local-ai/tokens` 0750 root:local-ai (an existing 0700 directory is changed, undone on rollback), `/var/lib/local-ai` 0750, models 0750, logs 0750, cache 0750; `/etc/local-ai/secrets`, `/etc/local-ai/security`, `/var/lib/local-ai/security` and `/var/cache/local-ai/security` 0750 `local-ai:local-ai`, written by the console and the scan timer); `/etc/local-ai/config.yaml` (0640); time zone and NTP client (`time:`, through `timedatectl` and the client's drop-in, before any service starts); API token (0640 root:local-ai); API front unit `local-ai-api.service` (`enable --now`) and its Caddy site `/etc/local-ai/caddy/conf.d/api-front.caddy`; host optimizations; runtime install (download + SHA-256 + extract, or image pull by digest); models (`models install`, at the reviewed revision `components.model_revisions.<id>` when one is pinned); runtime configuration and units (`daemon-reload`, `enable --now`); monitoring and logging stack; web console; web chat; SMTP settings; vulnerability scan timer `local-ai-security-scan.timer` (`security.scan_schedule`, `enable --now`; removed when `"off"`); model and component update units (`local-ai-component-check.timer`, daily read-only check as `local-ai`, enabled when `components.check.enabled`; `local-ai-component-update.service`, root oneshot started by the console); automatic OS updates (`local-ai-update.timer`, native drop-ins, `updates:`); `systemctl reload-or-restart local-ai-caddy` when the API site changed. | Rollback of everything done so far, exit 6 (130 on SIGINT/SIGTERM, 7 if the rollback itself fails). |
 | 4 | verify | Per runtime endpoint: health with retries and exponential backoff (llama.cpp `/health` returns 503 while loading; vLLM `/health`; Ollama `/api/version`) up to 300 s; API smoke test `GET /v1/models` with the token; the port must be bound to loopback **only** (psutil, fallback `ss -Hltn`). Then the API front (`GET http://127.0.0.1:8081/readyz`, same retries), time (zone, NTP client, synchronization, offset, RTC: warnings only), automatic updates, monitoring, web console and optimization checks; once the console is up with `web.tls_mode: internal`, the public root certificate of Caddy's local CA is copied to `/etc/local-ai/public/local-ca.pem` (its SHA-256 fingerprint is printed in the summary, to check on the workstations that import it; a missing CA is a warning only). | Runtime failure: `VerificationError`, exit 8, **rollback**. API front/monitoring/web/tuning failure: warning, exit 14 at the end, no rollback. |
-| 5 | summary | Components and versions, loopback endpoints, token file path, log file, journal op-id, reboot-required optimizations, next steps. | — |
+| 5 | summary | Components and versions, loopback endpoints, token file path, log file, journal op-id, reboot-required items (optimizations, `GPU driver`), each GPU with its status, next steps. | — |
 
 ### Why optional checks do not roll back
 
@@ -203,6 +205,72 @@ for MongoDB) unless the pinned images are mirrored. The summary prints the chat 
 next step: create chat users in the console (`<console URL>chat-users`) or with
 `local-ai chat users add`. A failed chat verification is a warning (exit 13), never a
 rollback. Architecture, files and ports per front end: `docs/architecture/web-chat.md` §8.
+
+### GPU driver
+
+Stage 1 detects every GPU on the PCI bus, with or without a driver
+(`hardware/gpu_support.py`): NVIDIA generation and compute capability are taken from the
+driver when one is bound, otherwise inferred from the `pci.ids` chip name (`GK107GL [Quadro
+K2000]` → Kepler, 3.0) or from a device-id range table; VRAM when known; the bound driver;
+the installed NVIDIA driver packages; Secure Boot (`mokutil --sb-state`); kernel headers.
+Sources: [gpu-stacks.md §7](../research/gpu-stacks.md#7-driver-step-of-local-ai-install).
+
+| GPU | `auto` does | Why |
+|---|---|---|
+| NVIDIA, compute capability >= 5.0, no driver (or nouveau) | installs the driver (below) | CUDA runtimes need it: llama.cpp CUDA 13.5 build >= 7.5, vLLM >= 7.0, Ollama >= 5.0 |
+| NVIDIA, compute capability < 5.0 (Kepler, Fermi) | nothing; warning in the plan and the summary, e.g. `Quadro K2000 (Kepler, compute capability 3.0, 2 GiB): not supported by current CUDA runtimes; inference stays on CPU` | no current CUDA runtime runs on it. The last driver (Kepler: 470 legacy, CUDA <= 11.4) gives monitoring and Vulkan only: `--gpu-driver nvidia-driver-470-server` on explicit request |
+| NVIDIA with a working driver | nothing | — |
+| NVIDIA, generation unknown | installs only what `ubuntu-drivers` recommends, branch >= 525 | the distribution's modalias table decides |
+| AMD | nothing (`amdgpu` is in the kernel: Vulkan works); advice when no driver is bound (firmware) | ROCm userspace is optional and advisory ([gpu-stacks.md §2](../research/gpu-stacks.md#2-amd)) |
+| Intel | nothing (`i915`/`xe` are in the kernel); advice when no driver is bound | — |
+
+Per distribution:
+
+- **Ubuntu**: the `-server` (ERD, recommended for compute) variant from
+  `ubuntu-drivers list --gpgpu`, `-open` for Turing and newer (open kernel modules need
+  Turing), the highest branch. Packages: Canonical's pre-built **signed** kernel modules
+  `linux-modules-nvidia-<branch>-server[-open]-<running kernel>` when they exist (Secure Boot
+  works without MOK), otherwise `nvidia-dkms-<branch>-server[-open]` and the running kernel's
+  headers; `nvidia-driver-<branch>-server[-open]`; `nvidia-utils-<branch>-server`.
+- **Debian**: `nvidia-driver` + `firmware-misc-nonfree`, which need the `contrib non-free
+  non-free-firmware` components (the installer never edits `sources.list`: when the package
+  is not available the step is advisory), plus the running kernel's headers (DKMS).
+- **Fedora / RHEL family / SUSE / Arch**: advisory only (RPM Fusion, NVIDIA CUDA repository,
+  `nvidia-open`); `--gpu-driver PACKAGE` is refused there.
+
+Safety rules:
+
+- NVIDIA driver packages of another branch already installed (for example
+  `nvidia-driver-590` and `nvidia-driver-595` next to `nvidia-dkms-470`) are shown in the
+  plan and **never removed automatically**: `auto` then installs nothing, an explicit package
+  stops with exit 13, and `--gpu-driver-replace` (critical confirmation) removes them in the
+  same apt command.
+- The install is one journaled apt command inside the transaction. Its undo purges exactly
+  the packages `apt-get -s` reported as newly installed by this step and reinstalls the ones
+  it removed: pre-existing packages are never purged (upgrades pulled in by apt are listed in
+  the plan and not undone). `/var/lib/local-ai/gpu-driver.json` records what was installed and
+  in which boot.
+- Secure Boot enabled with a DKMS module: the plan warns that the module loads only after its
+  key is enrolled: `sudo mokutil --import /var/lib/shim-signed/mok/MOK.der` (Ubuntu) or
+  `sudo mokutil --import /var/lib/dkms/mok.pub` (Debian), a one-time password, a reboot and
+  *Enroll MOK* in the MOK manager.
+- The driver packages are covered by the automatic updates' GPU hold
+  (`updates.hold_gpu_stack`, row `updates.hold_gpu_stack` of the plan).
+- On a GPU older than the pinned llama.cpp CUDA build supports (compute capability < 7.5),
+  `runtimes.llama_cpp.backend: auto` uses Vulkan (>= 5.0) or the CPU instead of CUDA.
+
+**Two-pass flow (reboot).** A new kernel module is not loaded by the install. Verification
+does not fail on it: the runtimes are installed and verified on their **CPU backend**, and
+the summary reports `reboot required for: GPU driver`. After the reboot, run
+`local-ai install` again: the NVIDIA device nodes now exist, the runtime backend switches to
+CUDA (llama.cpp downloads its CUDA build; vLLM becomes possible), and the GPU step reports
+`ready`. Until the reboot, the console's GPU page shows *driver installed, reboot required*.
+
+```bash
+sudo local-ai --yes install --gpu-driver auto      # pass 1: runtimes on CPU, driver installed
+sudo reboot
+sudo local-ai --yes install                         # pass 2: runtimes switch to the GPU
+```
 
 ### Host optimizations
 

@@ -19,6 +19,7 @@ from typing import Any
 from local_ai_infra.core.errors import ExitCode
 from local_ai_infra.distributions.detect import Distribution, Tier
 from local_ai_infra.hardware.gpu import CUDA13_MIN_COMPUTE_CAPABILITY, ROCM_SUPPORTED_GFX
+from local_ai_infra.hardware.gpu_support import INFERENCE_MIN_CC, GpuAssessment, assess_gpu
 from local_ai_infra.hardware.model import (
     GIB,
     AcceleratorKind,
@@ -436,14 +437,16 @@ def _gpus(inv: Inventory) -> list[Check]:
     )
     for g in gpus:
         ref = g.pci_address or g.model
+        support = assess_gpu(g.to_dict())
         if g.driver is None and g.pci_address:
             checks.append(
                 Check(
                     f"gpu.driver.{ref}",
                     f"GPU driver ({g.model})",
                     Status.WARN,
-                    "no kernel driver bound",
-                    "install the vendor driver: local-ai install (GPU step)",
+                    "no kernel driver bound"
+                    + (f"; {support.reason}" if support.status == "unsupported" else ""),
+                    _driver_hint(support),
                 )
             )
         elif g.driver in ("nouveau", "vfio-pci"):
@@ -502,7 +505,9 @@ def _gpus(inv: Inventory) -> list[Check]:
         if g.pcie is not None:
             checks.append(_pcie(g.model, ref, g.pcie))
         if g.vendor.startswith("NVIDIA") and g.driver != "nouveau":
-            checks.extend(_nvidia(g.model, ref, g.compute_capability, g.driver_version))
+            checks.extend(
+                _nvidia(g.model, ref, g.compute_capability, g.driver_version, support=support)
+            )
         if g.gfx_target is not None or (
             g.vendor.startswith(("AMD", "Advanced Micro")) and g.driver == "amdgpu"
         ):
@@ -538,11 +543,58 @@ def _pcie(model: str, ref: str, link: PcieLink) -> Check:
     return Check(f"pcie.{ref}", title, Status.PASS, detail)
 
 
-def _nvidia(model: str, ref: str, cc: str | None, driver: str | None) -> list[Check]:
+def _driver_hint(support: GpuAssessment) -> str:
+    """Remediation of a GPU without a kernel driver (names the real install flags)."""
+    if support.status == "unsupported":
+        branch = support.legacy_branch
+        legacy = (
+            f"; for monitoring/Vulkan only: local-ai install --gpu-driver "
+            f"nvidia-driver-{branch}-server"
+            if branch in (390, 470)
+            else ""
+        )
+        return "no driver needed for inference (it stays on CPU)" + legacy
+    if support.vendor == "nvidia":
+        return (
+            "install the NVIDIA driver: local-ai install --gpu-driver auto (then reboot and "
+            "run 'local-ai install' again to switch the runtimes to the GPU)"
+        )
+    return support.remediation or "check the in-kernel driver and its firmware"
+
+
+def _nvidia(
+    model: str,
+    ref: str,
+    cc: str | None,
+    driver: str | None,
+    *,
+    support: GpuAssessment | None = None,
+) -> list[Check]:
     checks: list[Check] = []
     title = f"NVIDIA compute capability ({model})"
     floor = ".".join(str(x) for x in CUDA13_MIN_COMPUTE_CAPABILITY)
-    if cc is None:
+    inferred = support.compute_capability if support is not None and cc is None else None
+    if inferred is not None and support is not None:
+        arch = support.architecture or "unknown architecture"
+        major, _, minor = inferred.partition(".")
+        value = (int(major), int(minor or 0))
+        if value < INFERENCE_MIN_CC:
+            remediation = _driver_hint(support)
+        elif value < CUDA13_MIN_COMPUTE_CAPABILITY:
+            remediation = (
+                "pre-Turing: driver branch 580 with CUDA 12 / Ollama, or the Vulkan backend; "
+                "local-ai install --gpu-driver auto"
+            )
+        else:
+            remediation = "install the driver to confirm: local-ai install --gpu-driver auto"
+        detail = f"{inferred} ({arch}, inferred from the PCI id, no driver)"
+        if value < INFERENCE_MIN_CC:
+            detail += (
+                f": not supported by current CUDA runtimes (>= "
+                f"{INFERENCE_MIN_CC[0]}.{INFERENCE_MIN_CC[1]} needed); inference stays on CPU"
+            )
+        checks.append(Check(f"nvidia.cc.{ref}", title, Status.WARN, detail, remediation))
+    elif cc is None:
         checks.append(
             Check(
                 f"nvidia.cc.{ref}",
@@ -555,7 +607,18 @@ def _nvidia(model: str, ref: str, cc: str | None, driver: str | None) -> list[Ch
     else:
         major, _, minor = cc.partition(".")
         value = (int(major), int(minor or 0))
-        if value >= CUDA13_MIN_COMPUTE_CAPABILITY:
+        if value < INFERENCE_MIN_CC:
+            checks.append(
+                Check(
+                    f"nvidia.cc.{ref}",
+                    title,
+                    Status.WARN,
+                    f"{cc}: not supported by current CUDA runtimes (>= "
+                    f"{INFERENCE_MIN_CC[0]}.{INFERENCE_MIN_CC[1]} needed)",
+                    "inference stays on CPU; the GPU is usable for monitoring/Vulkan only",
+                )
+            )
+        elif value >= CUDA13_MIN_COMPUTE_CAPABILITY:
             checks.append(
                 Check(
                     f"nvidia.cc.{ref}", title, Status.PASS, f"{cc} (>= {floor}: CUDA 13 supported)"

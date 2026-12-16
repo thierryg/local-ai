@@ -241,13 +241,14 @@ def test_algorithms_narrowed_to_discovery(rp: RelyingParty, idp: FakeIdp) -> Non
         ({"azp": "other"}, "wrong-azp"),
         ({"exp": int(time.time()) - 120}, "expired"),
         ({"exp": None}, "missing-exp"),
-        ({"iat": int(time.time()) + 600}, "iat-in-future"),
+        # Values computed at collection: a one-day margin outlasts the whole suite.
+        ({"iat": int(time.time()) + 86400}, "iat-in-future"),
         ({"iat": int(time.time()) - 3600}, "token-too-old"),
         ({"iat": None}, "missing-iat"),
         ({"nonce": "other"}, "nonce-mismatch"),
         ({"nonce": None}, "nonce-mismatch"),
         ({"sub": ""}, "bad-subject"),
-        ({"nbf": int(time.time()) + 600}, "not-yet-valid"),
+        ({"nbf": int(time.time()) + 86400}, "not-yet-valid"),
     ],
 )
 def test_id_token_refusals(

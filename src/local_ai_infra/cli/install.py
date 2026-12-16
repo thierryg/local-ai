@@ -215,6 +215,21 @@ def install(  # noqa: PLR0917 - one parameter per CLI option (Typer)
         str | None,
         typer.Option("--reboot-policy", help="After updates: never (default) | when-required."),
     ] = None,
+    gpu_driver: Annotated[
+        str | None,
+        typer.Option(
+            "--gpu-driver",
+            help="GPU driver step: auto (default: install only for a supported GPU without "
+            "a working driver) | none | <package> (Debian/Ubuntu).",
+        ),
+    ] = None,
+    gpu_driver_replace: Annotated[
+        bool,
+        typer.Option(
+            "--gpu-driver-replace",
+            help="Remove NVIDIA driver packages of another branch (critical confirmation).",
+        ),
+    ] = False,
     no_firewall: Annotated[
         bool, typer.Option("--no-firewall", help="Do not add local-ai firewall rules.")
     ] = False,
@@ -286,6 +301,8 @@ def install(  # noqa: PLR0917 - one parameter per CLI option (Typer)
             updates=updates,
             update_time=update_time,
             reboot_policy=reboot_policy,
+            gpu_driver=gpu_driver,
+            gpu_driver_replace=gpu_driver_replace,
             no_firewall=no_firewall,
             firewall_sources=_csv(firewall_sources),
             tuning_profile=tuning_profile,

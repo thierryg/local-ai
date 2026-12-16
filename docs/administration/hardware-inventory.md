@@ -110,10 +110,10 @@ Verdict:
 | `storage.health` | — | — | SMART reports failure | Root only |
 | `memory.ecc` | — | uncorrected EDAC errors since boot | — | Faulty DIMM |
 | `gpu.present` | GPU(s) found | — (INFO if none: CPU-only) | — | |
-| `gpu.driver.*` | vendor driver bound | none, `nouveau`, `vfio-pci` | — | |
+| `gpu.driver.*` | vendor driver bound | none, `nouveau`, `vfio-pci` | — | Remediation names the real flag: `local-ai install --gpu-driver auto` (then reboot and install again). An unsupported GPU (compute capability < 5.0, e.g. Kepler) says why and that inference stays on CPU; its legacy driver (`--gpu-driver nvidia-driver-470-server`) is for monitoring/Vulkan only |
 | `gpu.nodes.*` | nodes present and RW for the user | missing, or not accessible | — | The service account must be in the `render`/`video` groups |
 | `pcie.*` | link at max width and speed | current width < max width (e.g. x4 of x16) | — (INFO when only the speed is lower) | Width limits model loading and multi-GPU traffic. Laptops often wire the dGPU at x4/x8 by design. **Speed** below the maximum is normal at idle because of PCIe power management, so it is only INFO: re-check under load |
-| `nvidia.cc.*` | ≥ 7.5 (Turing) | < 7.5, or unknown | — | CUDA 13 dropped pre-Turing (gpu-stacks.md §1.2) |
+| `nvidia.cc.*` | ≥ 7.5 (Turing) | < 7.5, unknown, or inferred from the PCI id without a driver (shown as `3.0 (Kepler, inferred from the PCI id, no driver)`) | — | CUDA 13 dropped pre-Turing (gpu-stacks.md §1.2); below 5.0 no current CUDA runtime runs (gpu-stacks.md §7) |
 | `nvidia.driver.*` | branch ≥ 580 | 525–579 (CUDA 12 only) | < 525 | gpu-stacks.md §6 |
 | `amd.gfx.*` | target in the ROCm 10.2 matrix | not in the matrix, or unknown (unverified) | — | gpu-stacks.md §2.2. Otherwise Vulkan |
 | `npu.*`, `tpu.*`, `lpu.*`, `dpu.*`, `other.*` | usable NPU | — (INFO) | — | Reported so the operator knows what is (not) used |

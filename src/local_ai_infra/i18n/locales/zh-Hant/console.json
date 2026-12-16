@@ -541,5 +541,20 @@
   ],
   "%(num)d of them is a security update.": [
     "其中 %(num)d 個是安全性更新。"
-  ]
+  ],
+  "Architecture": "架構",
+  "Compute capability": "運算能力",
+  "Driver": "驅動程式",
+  "From the hardware inventory: generation and compute capability are inferred from the PCI device when no driver reports them.": "來自硬體清單：沒有驅動程式回報時，世代與運算能力由 PCI 裝置推斷。",
+  "GPUs on the PCI bus": "PCI 匯流排上的 GPU",
+  "Monitoring and Vulkan only (legacy driver):": "僅限監控與 Vulkan（舊版驅動程式）：",
+  "No GPU telemetry: no working GPU driver. The GPUs found on the PCI bus are listed below.": "沒有 GPU 遙測資料：沒有可用的 GPU 驅動程式。PCI 匯流排上找到的 GPU 列於下方。",
+  "bound to nouveau: no CUDA": "已綁定 nouveau：無 CUDA",
+  "driver installed, reboot required": "驅動程式已安裝，需要重新開機",
+  "driver loaded, no telemetry": "驅動程式已載入，無遙測資料",
+  "inferred": "推斷",
+  "no driver bound": "未綁定驅動程式",
+  "not enough VRAM for the smallest catalog model: inference stays on CPU": "VRAM 不足以執行目錄中最小的模型：推論仍在 CPU 上執行",
+  "not supported by current CUDA (%(arch)s, compute capability %(cc)s): inference stays on CPU": "目前的 CUDA 不支援（%(arch)s，運算能力 %(cc)s）：推論仍在 CPU 上執行",
+  "reserved for a virtual machine (vfio-pci)": "保留給虛擬機器（vfio-pci）"
 }

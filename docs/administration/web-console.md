@@ -147,6 +147,15 @@ limits, Playground, Benchmarks, GPU live & tuning, Memory planner, Configuration
 history): see [ai-console.md](ai-console.md) and the parameter inventory in
 [console-coverage.md](console-coverage.md).
 
+The **GPU** page (`/admin/gpu`) shows live telemetry (NVML or the sampler). When there is
+none, because no working driver is bound, it lists the GPUs of the hardware inventory (PCI)
+instead: name, architecture and compute capability (inferred from the PCI device when no
+driver reports them), VRAM when known, the bound driver, a status (*no driver bound*, *not
+supported by current CUDA (Kepler, compute capability 3.0): inference stays on CPU*,
+*driver installed, reboot required*, ...) and the remediation command (`local-ai install
+--gpu-driver auto`, or the legacy driver for monitoring only). See
+[installation.md, GPU driver](../installation/installation.md#gpu-driver).
+
 Console modules add their sidebar entries with
 `local_ai_infra.webadmin.navigation.register_nav(key, label, href, section=..., order=...)`
 (sections: `overview`, `inference`, `hardware`, `access`, `operations`, `observability`,

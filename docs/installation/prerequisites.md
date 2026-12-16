@@ -5,9 +5,11 @@ prerequisites apply to your hardware and runtime choices. Exact package names, p
 versions and download sources are in [dependencies.md](dependencies.md). This page does not
 repeat them.
 
-The installer detects prerequisites and reports what is missing. It never installs a GPU
-driver, a container engine or the NVIDIA Container Toolkit. Run `local-ai system check`
-first: it is read-only and needs no root.
+The installer detects prerequisites and reports what is missing. It installs the NVIDIA GPU
+driver only through its GPU driver step (Debian and Ubuntu, `--gpu-driver`, see
+[installation.md](installation.md#gpu-driver)); it never installs a container engine or the
+NVIDIA Container Toolkit. Run `local-ai system check` first: it is read-only and needs no
+root.
 
 ## 1. Which prerequisites apply
 
@@ -89,6 +91,23 @@ The result is an estimate with a margin, never a guarantee (decision D-10).
 | GPU device nodes | readable and writable by the service account (`render`, `video` groups) | `gpu.nodes.*` |
 | Secure Boot | out-of-tree modules signed (otherwise WARN) | `secureboot` |
 | Container engine | Podman or Docker, only for vLLM and container exporters | `container.engine` |
+
+### 3.1 GPU support matrix
+
+What local-ai does with each GPU family (sources: [gpu-stacks.md §7](../research/gpu-stacks.md#7-driver-step-of-local-ai-install)).
+"Inference" means a runtime uses the GPU; otherwise inference runs on the CPU.
+
+| GPU (compute capability) | Inference | Driver installed by `--gpu-driver auto` (Ubuntu / Debian) | Runtimes able to use it |
+|---|---|---|---|
+| NVIDIA Fermi (2.x), Kepler (3.x), e.g. Quadro K2000 | **no** (CPU) | none; legacy 390/470 only on explicit request (monitoring, Vulkan) | none |
+| NVIDIA Maxwell (5.x), Pascal (6.x) | yes | branch 580 (last for these GPUs), proprietary modules | Ollama CUDA, llama.cpp Vulkan |
+| NVIDIA Volta (7.0) | yes | branch 580 | Ollama CUDA, vLLM, llama.cpp Vulkan |
+| NVIDIA Turing (7.5) and newer (Ampere 8.0/8.6, Ada 8.9, Hopper 9.0, Blackwell 10.0/12.0) | yes | current `-server-open` branch | llama.cpp CUDA (13.5 build), vLLM, Ollama CUDA |
+| AMD Radeon / Instinct | yes (Vulkan; ROCm for supported gfx targets) | nothing: `amdgpu` is in the kernel; ROCm userspace advisory | llama.cpp Vulkan/ROCm, Ollama, vLLM (Instinct) |
+| Intel Arc / iGPU | yes (Vulkan, SYCL) | nothing: `i915`/`xe` are in the kernel | llama.cpp Vulkan/SYCL |
+
+A GPU also needs enough VRAM for at least one catalog model (memory estimator,
+`models/estimator.py`); otherwise the step reports it and inference stays on the CPU.
 
 ## 4. Network
 

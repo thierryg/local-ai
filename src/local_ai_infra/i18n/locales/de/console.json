@@ -548,5 +548,20 @@
   "%(num)d of them is a security update.": [
     "Davon ist %(num)d ein Sicherheitsupdate.",
     "Davon sind %(num)d Sicherheitsupdates."
-  ]
+  ],
+  "Architecture": "Architektur",
+  "Compute capability": "Compute Capability",
+  "Driver": "Treiber",
+  "From the hardware inventory: generation and compute capability are inferred from the PCI device when no driver reports them.": "Aus dem Hardware-Inventar: Generation und Compute Capability werden aus dem PCI-Gerät abgeleitet, wenn kein Treiber sie meldet.",
+  "GPUs on the PCI bus": "GPUs am PCI-Bus",
+  "Monitoring and Vulkan only (legacy driver):": "Nur Überwachung und Vulkan (Legacy-Treiber):",
+  "No GPU telemetry: no working GPU driver. The GPUs found on the PCI bus are listed below.": "Keine GPU-Telemetrie: kein funktionierender GPU-Treiber. Die am PCI-Bus gefundenen GPUs sind unten aufgeführt.",
+  "bound to nouveau: no CUDA": "an nouveau gebunden: kein CUDA",
+  "driver installed, reboot required": "Treiber installiert, Neustart erforderlich",
+  "driver loaded, no telemetry": "Treiber geladen, keine Telemetrie",
+  "inferred": "abgeleitet",
+  "no driver bound": "kein Treiber gebunden",
+  "not enough VRAM for the smallest catalog model: inference stays on CPU": "zu wenig VRAM für das kleinste Katalogmodell: Inferenz bleibt auf der CPU",
+  "not supported by current CUDA (%(arch)s, compute capability %(cc)s): inference stays on CPU": "von aktuellem CUDA nicht unterstützt (%(arch)s, Compute Capability %(cc)s): Inferenz bleibt auf der CPU",
+  "reserved for a virtual machine (vfio-pci)": "für eine virtuelle Maschine reserviert (vfio-pci)"
 }

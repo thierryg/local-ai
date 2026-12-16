@@ -31,6 +31,8 @@ localai_install_argv: >-
      + (['--allow-unsupported'] if localai_install_allow_unsupported else [])
      + (['--skip-packages'] if localai_install_skip_packages else [])
      + (['--allow-unverified-download'] if localai_install_allow_unverified_download else [])
+     + ['--gpu-driver', localai_gpu_driver]
+     + (['--gpu-driver-replace'] if localai_gpu_driver_replace else [])
      + (['--no-monitoring'] if not localai_monitoring_install
         else (['--monitoring-components', localai_monitoring_components | join(',')]
               if localai_monitoring_components | length > 0 else []))

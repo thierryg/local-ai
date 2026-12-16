@@ -23,6 +23,17 @@ argument_specs:
         type: bool
         default: false
         description: Pass --allow-unverified-download (not recommended).
+      localai_gpu_driver:
+        type: str
+        default: auto
+        description: >-
+          GPU driver step (C(--gpu-driver)): auto (install the NVIDIA driver only for a GPU
+          supported for inference without a working driver), none, or a Debian/Ubuntu package
+          name. A driver install requires a reboot, then a second run switches to the GPU.
+      localai_gpu_driver_replace:
+        type: bool
+        default: false
+        description: Pass --gpu-driver-replace (remove NVIDIA driver packages of another branch).
       localai_install_force:
         type: bool
         default: false

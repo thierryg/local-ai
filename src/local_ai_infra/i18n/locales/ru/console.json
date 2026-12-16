@@ -555,5 +555,20 @@
     "Из них %(num)d — обновление безопасности.",
     "Из них %(num)d — обновления безопасности.",
     "Из них %(num)d — обновлений безопасности."
-  ]
+  ],
+  "Architecture": "Архитектура",
+  "Compute capability": "Вычислительная способность",
+  "Driver": "Драйвер",
+  "From the hardware inventory: generation and compute capability are inferred from the PCI device when no driver reports them.": "Из аппаратной инвентаризации: поколение и вычислительная способность определяются по PCI-устройству, если драйвер их не сообщает.",
+  "GPUs on the PCI bus": "GPU на шине PCI",
+  "Monitoring and Vulkan only (legacy driver):": "Только мониторинг и Vulkan (устаревший драйвер):",
+  "No GPU telemetry: no working GPU driver. The GPUs found on the PCI bus are listed below.": "Нет телеметрии GPU: нет работающего драйвера GPU. Найденные на шине PCI GPU перечислены ниже.",
+  "bound to nouveau: no CUDA": "привязан к nouveau: CUDA недоступна",
+  "driver installed, reboot required": "драйвер установлен, требуется перезагрузка",
+  "driver loaded, no telemetry": "драйвер загружен, телеметрии нет",
+  "inferred": "определено",
+  "no driver bound": "драйвер не привязан",
+  "not enough VRAM for the smallest catalog model: inference stays on CPU": "недостаточно VRAM для самой маленькой модели каталога: инференс остаётся на CPU",
+  "not supported by current CUDA (%(arch)s, compute capability %(cc)s): inference stays on CPU": "не поддерживается текущей CUDA (%(arch)s, вычислительная способность %(cc)s): инференс остаётся на CPU",
+  "reserved for a virtual machine (vfio-pci)": "зарезервирован для виртуальной машины (vfio-pci)"
 }

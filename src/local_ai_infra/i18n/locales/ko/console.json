@@ -541,5 +541,20 @@
   ],
   "%(num)d of them is a security update.": [
     "그중 %(num)d개는 보안 업데이트입니다."
-  ]
+  ],
+  "Architecture": "아키텍처",
+  "Compute capability": "연산 능력",
+  "Driver": "드라이버",
+  "From the hardware inventory: generation and compute capability are inferred from the PCI device when no driver reports them.": "하드웨어 인벤토리 기준: 드라이버가 보고하지 않으면 세대와 연산 능력은 PCI 장치에서 추정합니다.",
+  "GPUs on the PCI bus": "PCI 버스의 GPU",
+  "Monitoring and Vulkan only (legacy driver):": "모니터링 및 Vulkan 전용(레거시 드라이버):",
+  "No GPU telemetry: no working GPU driver. The GPUs found on the PCI bus are listed below.": "GPU 텔레메트리 없음: 작동하는 GPU 드라이버가 없습니다. PCI 버스에서 찾은 GPU는 아래에 표시됩니다.",
+  "bound to nouveau: no CUDA": "nouveau에 바인딩됨: CUDA 없음",
+  "driver installed, reboot required": "드라이버 설치됨, 재부팅 필요",
+  "driver loaded, no telemetry": "드라이버 로드됨, 텔레메트리 없음",
+  "inferred": "추정",
+  "no driver bound": "바인딩된 드라이버 없음",
+  "not enough VRAM for the smallest catalog model: inference stays on CPU": "카탈로그의 가장 작은 모델에 필요한 VRAM 부족: 추론은 CPU에서 계속",
+  "not supported by current CUDA (%(arch)s, compute capability %(cc)s): inference stays on CPU": "현재 CUDA에서 지원되지 않음(%(arch)s, 연산 능력 %(cc)s): 추론은 CPU에서 계속",
+  "reserved for a virtual machine (vfio-pci)": "가상 머신용으로 예약됨(vfio-pci)"
 }

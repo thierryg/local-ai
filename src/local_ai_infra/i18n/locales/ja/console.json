@@ -541,5 +541,20 @@
   ],
   "%(num)d of them is a security update.": [
     "そのうち %(num)d 件はセキュリティ更新です。"
-  ]
+  ],
+  "Architecture": "アーキテクチャ",
+  "Compute capability": "Compute Capability",
+  "Driver": "ドライバー",
+  "From the hardware inventory: generation and compute capability are inferred from the PCI device when no driver reports them.": "ハードウェアインベントリより：ドライバーが報告しない場合、世代と Compute Capability は PCI デバイスから推定されます。",
+  "GPUs on the PCI bus": "PCI バス上の GPU",
+  "Monitoring and Vulkan only (legacy driver):": "監視と Vulkan のみ（レガシードライバー）：",
+  "No GPU telemetry: no working GPU driver. The GPUs found on the PCI bus are listed below.": "GPU テレメトリなし：動作する GPU ドライバーがありません。PCI バス上で見つかった GPU を以下に示します。",
+  "bound to nouveau: no CUDA": "nouveau にバインド：CUDA なし",
+  "driver installed, reboot required": "ドライバーはインストール済み、再起動が必要",
+  "driver loaded, no telemetry": "ドライバーは読み込み済み、テレメトリなし",
+  "inferred": "推定",
+  "no driver bound": "ドライバーがバインドされていません",
+  "not enough VRAM for the smallest catalog model: inference stays on CPU": "カタログ最小のモデルに対して VRAM が不足：推論は CPU のまま",
+  "not supported by current CUDA (%(arch)s, compute capability %(cc)s): inference stays on CPU": "現在の CUDA では非対応（%(arch)s、Compute Capability %(cc)s）：推論は CPU のまま",
+  "reserved for a virtual machine (vfio-pci)": "仮想マシン用に予約済み（vfio-pci）"
 }
