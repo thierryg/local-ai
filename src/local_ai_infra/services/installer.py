@@ -737,8 +737,6 @@ class Installer:
             self.ctx.console.skip(plan.summary())
             return
         self.state.ssh_guard_plan = plan
-        if LOGICAL_PACKAGE not in self.state.packages:
-            self.state.packages.append(LOGICAL_PACKAGE)
 
     def _apply_ssh_guard(self, tx: Transaction) -> None:
         plan = self.state.ssh_guard_plan
@@ -1743,6 +1741,9 @@ class Installer:
         # Disk-health exporter needs smartctl/nvme from the distribution (dependencies.md §2).
         if any("smartctl" in str(getattr(c, "name", "")) for c in self.state.monitoring or []):
             logical += [p for p in ("smartmontools", "nvme-cli") if p not in logical]
+        # SSH brute-force protection (planned in the questions stage, before this list).
+        if self.state.ssh_guard_plan is not None and "fail2ban" not in logical:
+            logical.append("fail2ban")
         self.state.packages = logical
         manager = package_manager_for(self.ctx.cmd, distro)
         missing = manager.missing(logical)

@@ -589,3 +589,15 @@ def test_console_state_dirs(harness: Harness) -> None:
     assert (state / "web").is_dir()
     # GPU live & host tuning page: "Permission denied: .../tuning/applied.json".
     assert oct((state / "tuning").stat().st_mode & 0o7777) == "0o750"
+
+
+def test_ssh_guard_installs_fail2ban_before_the_jail(harness: Harness) -> None:
+    """The real install failed with 'fail2ban-client: not found': the planned package list
+    was rebuilt after the SSH guard had added fail2ban to it."""
+    harness.first_run_script()
+    harness.runner.available |= {"systemctl", "fail2ban-client"}
+    report = harness.run(models=("org/tiny-model",), no_ssh_guard=False)
+    assert any(s.category == "ssh-guard" for s in report.plan)
+    packages = " ".join(s.item for s in report.plan if s.category == "package")
+    assert "fail2ban" in packages
+    assert (harness.root / "etc/fail2ban/jail.d/local-ai.conf").is_file()

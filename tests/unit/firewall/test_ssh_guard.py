@@ -117,3 +117,15 @@ def test_verify_reports_a_jail_that_did_not_load(ctx: AppContext, fake_runner: F
     assert verify_ssh_guard(ctx, plan) == []
     fake_runner.script[("fail2ban-client", "status", "sshd")] = (255, "", "Sorry but the jail")
     assert verify_ssh_guard(ctx, plan) == ["fail2ban sshd jail not running (Sorry but the jail)"]
+
+
+def test_skipped_with_a_warning_when_fail2ban_is_missing(
+    ctx: AppContext, fake_runner: FakeRunner
+) -> None:
+    """--skip-packages (or no fail2ban package): no jail written, the install goes on."""
+    fake_runner.available.discard("fail2ban-client")
+    plan = plan_ssh_guard(ctx, backend="ufw")
+    with ctx.transaction("t") as tx:
+        assert not apply_ssh_guard(ctx, tx, plan)
+    assert not ctx.paths.host(JAIL_FILE).exists()
+    assert ("fail2ban-client", "-t") not in fake_runner.calls

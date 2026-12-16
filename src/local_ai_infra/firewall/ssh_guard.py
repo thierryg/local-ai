@@ -136,6 +136,13 @@ def apply_ssh_guard(ctx: AppContext, tx: Transaction, plan: SshGuardPlan) -> boo
     caller (``fail2ban`` logical package). Returns ``True`` when something changed."""
     if not plan.enabled:
         return False
+    if not ctx.dry_run and ctx.cmd.which("fail2ban-client") is None:
+        # --skip-packages, or a package repository without fail2ban (RHEL without EPEL).
+        ctx.console.warn(
+            "SSH brute-force protection skipped: fail2ban is not installed "
+            "(install the fail2ban package, then re-run 'local-ai install')"
+        )
+        return False
     path = ctx.paths.host(JAIL_FILE)
     run = ctx.cmd.run
     was_enabled = run(["systemctl", "is-enabled", UNIT], mutating=False, check=False).ok
