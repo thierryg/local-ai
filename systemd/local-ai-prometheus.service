@@ -15,6 +15,9 @@ StateDirectory=local-ai/prometheus
 StateDirectoryMode=0750
 ExecStart=@OPT@/prometheus/current/prometheus --config.file=@ETC@/monitoring/prometheus/prometheus.yml --storage.tsdb.path=@STATE@/prometheus --storage.tsdb.retention.time=@PROMETHEUS_RETENTION@ --web.listen-address=127.0.0.1:9090
 ExecReload=/bin/kill -HUP $MAINPID
+# llama.cpp API key for its /metrics scrape (empty when no runtime requires a token): systemd
+# reads the 0600 root file and exposes a copy to this service only.
+@CREDENTIALS@
 Restart=on-failure
 RestartSec=5s
 TimeoutStopSec=120s

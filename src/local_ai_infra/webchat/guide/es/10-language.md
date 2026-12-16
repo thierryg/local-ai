@@ -3,6 +3,10 @@
 Cada página tiene un selector de **Idioma** en su cabecera, también antes de iniciar sesión (página de inicio de sesión,
 enlace de invitación, esta guía).
 
+Con la sesión iniciada, el idioma, el tema (Sistema, Claro, Oscuro) y la pantalla completa están en los
+ajustes rápidos, arriba del panel de notificaciones: haga clic en la campana arriba a la derecha, o en el
+código de idioma de la barra de estado, abajo de la pantalla.
+
 - Con la sesión iniciada, su elección se guarda en su cuenta: le acompaña en todos sus dispositivos y además
   establece el idioma de los correos electrónicos que recibe (invitación, restablecimiento de contraseña, avisos).
 - En **Mi cuenta**, **Automático** vuelve al valor predeterminado: el idioma de su navegador cuando está

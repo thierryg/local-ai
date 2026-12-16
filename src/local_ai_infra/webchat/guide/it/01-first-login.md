@@ -17,7 +17,7 @@ Se il Suo account richiede un secondo fattore, dopo la password viene chiesto un
 <!-- endif -->
 
 La sessione termina dopo un periodo di inattività e, in ogni caso, dopo alcune ore: acceda
-di nuovo. Usi **Esci** (in alto a destra) su un computer condiviso.
+di nuovo. Usi **Esci** (in alto a destra, o nel pannello delle notifiche sugli schermi piccoli) su un computer condiviso.
 <!-- if sso -->
 
 ## Accedere con SSO {#sign-in-with-sso}

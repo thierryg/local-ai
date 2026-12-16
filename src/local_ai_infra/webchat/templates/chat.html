@@ -3,7 +3,7 @@
 {% set body_class = "chat" %}
 {% block body %}
 <div class="layout">
-  <aside class="sidebar" id="sidebar">
+  <aside class="sidebar" id="sidebar" data-drawer>
     <a class="button new" href="/">+ {{ _("New conversation") }}</a>
     {% if history_enabled %}
     <form method="get" action="/" class="search" role="search">
@@ -69,7 +69,12 @@
         {% if m.error %}<p class="error small">{{ m.error }}</p>{% endif %}
       </article>
       {% else %}
-      <p class="empty muted" id="empty">{{ _("Ask anything. Answers come from the models served on this machine; nothing leaves it.") }}</p>
+      <div class="empty" id="empty">
+        <img src="/_auth/static/logo-icon.svg" alt="" width="64" height="64">
+        <p class="lai-name">local-ai</p>
+        <p class="lai-tagline">{{ _("Local AI, made simple.") }}</p>
+        <p class="muted">{{ _("Ask anything. Answers come from the models served on this machine; nothing leaves it.") }}</p>
+      </div>
       {% endfor %}
     </div>
 

@@ -135,6 +135,9 @@ class ChatUser:
     language: str | None = None
     """UI and e-mail language chosen by the user or an admin (``None``: automatic; additive
     field of store version 2, ``docs/administration/i18n.md``)."""
+    theme: str | None = None
+    """Color theme chosen by the user: ``light`` or ``dark`` (``None``: follow the system;
+    additive field, ``webadmin/theme.py``)."""
 
     @property
     def is_sso(self) -> bool:
@@ -576,6 +579,20 @@ class ChatUserStore:
             user = self._require(state, username)
             if user.language != code:
                 user.language = code
+                user.updated = now_iso()
+        return user
+
+    def set_theme(self, tx: Transaction, username: str, theme: str | None) -> ChatUser:
+        """Set (or, with ``None``/``""``/``system``, clear) the color theme of a user."""
+        from local_ai_infra.webadmin import theme as themes  # noqa: PLC0415
+
+        if theme and themes.check(theme) is None:
+            raise UsageError(f"unknown theme: {theme[:20]!r}")
+        value = themes.stored(theme)
+        with self._locked(tx) as state:
+            user = self._require(state, username)
+            if user.theme != value:
+                user.theme = value
                 user.updated = now_iso()
         return user
 

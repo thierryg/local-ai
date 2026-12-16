@@ -272,5 +272,17 @@
   "Server time: %(zone)s (UTC%(offset)s)": "サーバー時刻：%(zone)s（UTC%(offset)s）",
   "Copied": "コピーしました",
   "The connection to the server failed.": "サーバーへの接続に失敗しました。",
-  "The server answered with HTTP status %(status)s.": "サーバーが HTTP ステータス %(status)s を返しました。"
+  "The server answered with HTTP status %(status)s.": "サーバーが HTTP ステータス %(status)s を返しました。",
+  "Local AI, made simple.": "ローカルAIを、もっとシンプルに。",
+  "Notifications": "通知",
+  "All notifications": "すべての通知",
+  "No notifications.": "通知はありません。",
+  "Quick settings": "クイック設定",
+  "Status bar": "ステータスバー",
+  "Online": "オンライン",
+  "Offline": "オフライン",
+  "Full screen": "全画面表示",
+  "Close": "閉じる",
+  "Conversations": "会話",
+  "No model": "モデルなし"
 }

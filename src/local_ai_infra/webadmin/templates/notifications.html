@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Notifications") }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ _("Notifications") }}</h1></div>
+<section class="card">
+  <ul class="lai-notices lai-notices-page">{{ m.notice_items(notices) }}</ul>
+</section>
+<section class="card">
+  {{ m.quick_settings(csrf, request, user, grafana, "lang-select-page") }}
+</section>
+{% endblock %}

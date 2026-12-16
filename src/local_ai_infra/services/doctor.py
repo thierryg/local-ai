@@ -371,6 +371,11 @@ class _Doctor:
                 or "unknown"
             )
             detail = f"{active}, {enabled}"
+            if active == "inactive" and self._idle_oneshot(unit):
+                # Timer- or console-triggered oneshot (updates, scans, cert checks): idle
+                # between runs is its normal state; a failed last run shows "failed".
+                checks.append(Check("units", unit, OK, f"{detail} (oneshot, last run ok)"))
+                continue
             if active != "active" and enabled in ("enabled", "static", "alias"):
                 checks.append(
                     Check(
@@ -390,6 +395,17 @@ class _Doctor:
             else:
                 checks.append(Check("units", unit, OK, detail))
         return checks
+
+    def _idle_oneshot(self, unit: str) -> bool:
+        """``Type=oneshot`` whose last run succeeded (or that never ran)."""
+        res = self.ctx.cmd.run(
+            ["systemctl", "show", "-p", "Type", "-p", "Result", unit],
+            mutating=False,
+            check=False,
+            timeout=10,
+        )
+        props = dict(line.split("=", 1) for line in res.stdout.splitlines() if "=" in line)
+        return props.get("Type") == "oneshot" and props.get("Result", "success") == "success"
 
     # 4 -----------------------------------------------------------------------------
     def runtimes(self) -> list[Check]:
@@ -512,6 +528,7 @@ class _Doctor:
         from local_ai_infra.settings.web import web_settings_file
         from local_ai_infra.webadmin import caddy, units
         from local_ai_infra.webadmin.server import web_settings_for
+        from local_ai_infra.webadmin.setup import probe_address
 
         if not web_settings_file(self.ctx.paths.etc).exists():
             return [Check("web", "web console", SKIP, "not installed")]
@@ -543,7 +560,7 @@ class _Doctor:
             cafile, verify = (root, True) if root.exists() else (None, False)
         name = settings.server_names()[0]
         result = self.probes.https(
-            "127.0.0.1", settings.public_port, name, "/admin/login", cafile, verify
+            probe_address(name), settings.public_port, name, "/admin/login", cafile, verify
         )
         if result.status == 200:
             checks.append(Check("web", "HTTPS GET /admin/login", OK, "HTTP 200"))

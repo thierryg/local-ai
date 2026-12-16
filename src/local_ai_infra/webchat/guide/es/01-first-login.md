@@ -17,7 +17,7 @@ Si su cuenta requiere un segundo factor, tras la contraseña se le pedirá un c�
 <!-- endif -->
 
 Su sesión termina tras un periodo de inactividad y, en cualquier caso, al cabo de unas horas: vuelva a
-iniciar sesión. Use **Cerrar sesión** (arriba a la derecha) en un ordenador compartido.
+iniciar sesión. Use **Cerrar sesión** (arriba a la derecha, o en el panel de notificaciones en pantallas pequeñas) en un ordenador compartido.
 <!-- if sso -->
 
 ## Iniciar sesión con SSO {#sign-in-with-sso}

@@ -280,5 +280,17 @@
   "Server time: %(zone)s (UTC%(offset)s)": "Время сервера: %(zone)s (UTC%(offset)s)",
   "Copied": "Скопировано",
   "The connection to the server failed.": "Не удалось подключиться к серверу.",
-  "The server answered with HTTP status %(status)s.": "Сервер ответил с HTTP-статусом %(status)s."
+  "The server answered with HTTP status %(status)s.": "Сервер ответил с HTTP-статусом %(status)s.",
+  "Local AI, made simple.": "Локальный ИИ — это просто.",
+  "Notifications": "Уведомления",
+  "All notifications": "Все уведомления",
+  "No notifications.": "Уведомлений нет.",
+  "Quick settings": "Быстрые настройки",
+  "Status bar": "Строка состояния",
+  "Online": "В сети",
+  "Offline": "Не в сети",
+  "Full screen": "Во весь экран",
+  "Close": "Закрыть",
+  "Conversations": "Беседы",
+  "No model": "Нет модели"
 }

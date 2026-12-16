@@ -276,5 +276,17 @@
   "Server time: %(zone)s (UTC%(offset)s)": "Hora del servidor: %(zone)s (UTC%(offset)s)",
   "Copied": "Copiado",
   "The connection to the server failed.": "Se ha producido un error en la conexión con el servidor.",
-  "The server answered with HTTP status %(status)s.": "El servidor respondió con el estado HTTP %(status)s."
+  "The server answered with HTTP status %(status)s.": "El servidor respondió con el estado HTTP %(status)s.",
+  "Local AI, made simple.": "IA local, simplemente.",
+  "Notifications": "Notificaciones",
+  "All notifications": "Todas las notificaciones",
+  "No notifications.": "No hay notificaciones.",
+  "Quick settings": "Ajustes rápidos",
+  "Status bar": "Barra de estado",
+  "Online": "En línea",
+  "Offline": "Sin conexión",
+  "Full screen": "Pantalla completa",
+  "Close": "Cerrar",
+  "Conversations": "Conversaciones",
+  "No model": "Ningún modelo"
 }

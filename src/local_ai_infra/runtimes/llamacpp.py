@@ -462,11 +462,18 @@ class LlamaCpp(Runtime):
     ) -> None:
         systemd.require_systemd(ctx, "llama.cpp service")
         tx.mkdir(self.cache_dir(ctx), mode=0o750)
-        tx.mkdir(self.preset_file(ctx).parent, mode=0o750)
+        preset = self.preset_file(ctx)
+        tx.mkdir(preset.parent, mode=0o750)
         lora = adapter_mounts(ctx.settings, self.name)
         presets_changed = tx.write_file(
-            self.preset_file(ctx), self.render_presets(models, lora).encode(), mode=0o640
+            preset, self.render_presets(models, lora).encode(), mode=0o640
         )
+        # The unit runs as the service account: the router reads models.ini at start
+        # ("Permission denied" and a restart loop when both stay root:root). Rewrites (model
+        # switch, adapters) keep the owner, so fixing it here is enough.
+        group = ctx.settings.server.service_group
+        for path in (preset.parent, preset):
+            _ensure_group(ctx, tx, path, group)
         unit_changed = tx.write_file(
             systemd.unit_path(ctx, UNIT), self.render_unit(ctx).encode(), mode=0o644
         )
@@ -490,6 +497,26 @@ class LlamaCpp(Runtime):
         ctx.console.info(
             f"release binaries kept in {self.base_dir(ctx)} (remove manually when no longer needed)"
         )
+
+
+def _ensure_group(ctx: AppContext, tx: Transaction, path: Path, group: str) -> None:
+    """``root:<group>`` on ``path`` (journaled, undoable); only as root on the real tree."""
+    if ctx.dry_run or ctx.paths.root != Path("/") or not ctx.is_root() or not path.exists():
+        return
+    import grp  # noqa: PLC0415 - POSIX only, like the root check above
+
+    st = path.stat()
+    try:
+        current = grp.getgrgid(st.st_gid).gr_name
+    except KeyError:
+        current = str(st.st_gid)
+    if st.st_uid == 0 and current == group:
+        return
+    tx.run(
+        ["chown", f"root:{group}", str(path)],
+        undo=["chown", f"{st.st_uid}:{st.st_gid}", str(path)],
+        description=f"{path} readable by the service group",
+    )
 
 
 def _main_gguf(paths: Sequence[Path]) -> Path | None:

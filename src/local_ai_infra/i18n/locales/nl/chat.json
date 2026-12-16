@@ -276,5 +276,17 @@
   "Server time: %(zone)s (UTC%(offset)s)": "Servertijd: %(zone)s (UTC%(offset)s)",
   "Copied": "Gekopieerd",
   "The connection to the server failed.": "De verbinding met de server is mislukt.",
-  "The server answered with HTTP status %(status)s.": "De server antwoordde met HTTP-status %(status)s."
+  "The server answered with HTTP status %(status)s.": "De server antwoordde met HTTP-status %(status)s.",
+  "Local AI, made simple.": "Lokale AI, gewoon simpel.",
+  "Notifications": "Meldingen",
+  "All notifications": "Alle meldingen",
+  "No notifications.": "Geen meldingen.",
+  "Quick settings": "Snelle instellingen",
+  "Status bar": "Statusbalk",
+  "Online": "Online",
+  "Offline": "Offline",
+  "Full screen": "Volledig scherm",
+  "Close": "Sluiten",
+  "Conversations": "Gesprekken",
+  "No model": "Geen model"
 }

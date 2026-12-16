@@ -106,9 +106,18 @@ def _safe_relative(name: str) -> bool:
 
 
 def extract_archive(
-    archive: Path, dest: Path, *, strip: int = 0, rename: Mapping[str, str] | None = None
+    archive: Path,
+    dest: Path,
+    *,
+    strip: int = 0,
+    rename: Mapping[str, str] | None = None,
+    executable: str | None = None,
 ) -> None:
-    """Extract ``archive`` (.tar.gz or .zip) into the NEW directory ``dest``."""
+    """Extract ``archive`` (.tar.gz or .zip) into the NEW directory ``dest``.
+
+    ``executable``: relative path of the component's binary, made 0755 whatever the archive
+    records (Alloy's release zip carries no Unix modes: the binary came out 0644 and the
+    unit failed with 203/EXEC)."""
     staging = dest.parent / f".{dest.name}.partial-{uuid.uuid4().hex[:8]}"
     staging.mkdir(parents=True, mode=0o755)
     try:
@@ -117,10 +126,23 @@ def extract_archive(
         else:
             _extract_tar(archive, staging, strip)
         _apply_renames(archive, staging, rename or {})
+        if executable:
+            make_executable(staging / executable)
         os.replace(staging, dest)
     except BaseException:
         shutil.rmtree(staging, ignore_errors=True)
         raise
+
+
+def make_executable(path: Path) -> bool:
+    """0755 on a regular file (no setuid/setgid, no group/other write). True if changed."""
+    if not path.is_file() or path.is_symlink():
+        return False
+    mode = path.stat().st_mode & 0o7777
+    if mode == 0o755:
+        return False
+    os.chmod(path, 0o755)  # noqa: S103 - binaries must be executable by the service accounts
+    return True
 
 
 def _extract_tar(archive: Path, staging: Path, strip: int) -> None:

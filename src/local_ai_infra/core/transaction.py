@@ -80,10 +80,19 @@ class ManagedFiles:
     def __init__(self, paths: Paths) -> None:
         self._file = paths.state / "managed-files.json"
 
+    def readable(self) -> bool:
+        """False for a process that may not read the registry (the console's service
+        account: the registry is root's safety net against overwriting foreign files)."""
+        return not self._file.exists() or os.access(self._file, os.R_OK)
+
     def load(self) -> dict[str, str]:
         if not self._file.exists():
             return {}
-        data: dict[str, str] = json.loads(self._file.read_text(encoding="utf-8"))
+        try:
+            text = self._file.read_text(encoding="utf-8")
+        except PermissionError:
+            return {}
+        data: dict[str, str] = json.loads(text)
         return data
 
     def digest(self, path: Path) -> str | None:
@@ -95,7 +104,12 @@ class ManagedFiles:
             data.pop(str(path), None)
         else:
             data[str(path)] = digest
-        atomic_write(self._file, json.dumps(data, indent=2, sort_keys=True).encode(), 0o640)
+        if not self.readable():
+            return  # not ours to update (see readable)
+        try:
+            atomic_write(self._file, json.dumps(data, indent=2, sort_keys=True).encode(), 0o640)
+        except PermissionError:
+            return
 
 
 @dataclass
@@ -244,7 +258,7 @@ class Transaction:
                     self.managed.record(path, new_digest)
                 return False
             recorded = self.managed.digest(path)
-            if recorded != current and not self.overwrite:
+            if recorded != current and not self.overwrite and self.managed.readable():
                 origin = "not created by local-ai" if recorded is None else "modified since"
                 raise ConflictError(
                     f"refusing to overwrite {path} ({origin})",

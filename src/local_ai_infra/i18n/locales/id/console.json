@@ -183,9 +183,6 @@
   "Sign out": "Logout",
   "Signed in as": "Login sebagai",
   "Skip to content": "Lewati ke konten",
-  "Switch between light, dark and system theme": "Beralih antara tema terang, gelap, dan sistem",
-  "Theme: %(theme)s": "Tema: %(theme)s",
-  "system": "sistem",
   "TLS certificate %(level)s: %(site)s (%(server)s:%(port)s): %(reason)s": "Sertifikat TLS %(level)s: %(site)s (%(server)s:%(port)s): %(reason)s",
   "Caution": "Perhatian",
   "Change preview": "Pratinjau perubahan",
@@ -480,8 +477,6 @@
   "Web console": "Konsol web",
   "the code does not match; check the device clock and retry": "kode tidak cocok; periksa jam perangkat lalu coba lagi",
   "(local time)": "(waktu lokal)",
-  "dark": "gelap",
-  "light": "terang",
   "%(label)s: collecting data": "%(label)s: mengumpulkan data",
   "%(label)s: last %(last)s, min %(min)s, max %(max)s": "%(label)s: terakhir %(last)s, min %(min)s, maks %(max)s",
   "trend": "tren",
@@ -531,5 +526,20 @@
   "Use %(servers)s as NTP servers?": "Gunakan %(servers)s sebagai server NTP?",
   "the distribution's defaults": "default distribusi",
   "Restart": "Mulai ulang",
-  "Admin guide": "Panduan admin"
+  "Admin guide": "Panduan admin",
+  "Theme": "Tema",
+  "Light": "Terang",
+  "Dark": "Gelap",
+  "Unknown theme.": "Tema tidak dikenal.",
+  "Job finished: %(title)s": "Tugas selesai: %(title)s",
+  "Job failed: %(title)s": "Tugas gagal: %(title)s",
+  "%(num)d alert": [
+    "%(num)d peringatan"
+  ],
+  "%(num)d package update is pending.": [
+    "%(num)d pembaruan paket tertunda."
+  ],
+  "%(num)d of them is a security update.": [
+    "%(num)d di antaranya pembaruan keamanan."
+  ]
 }

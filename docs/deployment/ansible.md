@@ -363,7 +363,7 @@ The verdict is `FAILED` when any check fails (or warns, with `localai_warning_is
 | `config.schema` | `localai_config_check.py validate` with the venv interpreter (the installed schema) |
 | `readiness.system-check` | `local-ai --json system check` (0/14/4; waived ids reported) |
 | `journal.operations` | `local-ai --json rollback --list` |
-| `perm <path>` | owner, group, mode of `/etc/local-ai` (0750 root:local-ai), `config.yaml` (0640), tokens (0700/0600), Ansible secrets (0700/0600), state and log dirs, venv, checker |
+| `perm <path>` | owner, group, mode of `/etc/local-ai` (0751 root:local-ai), `config.yaml` (0640), tokens (0700/0600), Ansible secrets (0700/0600), state and log dirs, venv, checker |
 | `journal.present`, `logs.present`, `backups.present`, `backups.age` | journal files, operation logs, tool backups, Ansible archives (max age optional) |
 | `secrets.absent-from-logs <file>` | `grep -rlF -f <secret file>` over logs, journal and Ansible state |
 | `network.loopback-only` | `ss -H -ltn` parsed; runtime ports, stack ports, agent, console app and API front (unless `allow_lan`) must be bound on loopback only |

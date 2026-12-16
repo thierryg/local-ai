@@ -17,7 +17,7 @@ Jika akun Anda memerlukan faktor kedua, setelah kata sandi Anda akan diminta mem
 <!-- endif -->
 
 Sesi Anda berakhir setelah periode tidak aktif, dan bagaimanapun juga setelah beberapa jam: login
-kembali. Pilih **Logout** (kanan atas) di komputer bersama.
+kembali. Pilih **Logout** (kanan atas, atau di panel notifikasi pada layar kecil) di komputer bersama.
 <!-- if sso -->
 
 ## Masuk dengan SSO {#sign-in-with-sso}

@@ -81,6 +81,7 @@ def build_state(
         client=upstream_client(cfg, transport),
         access=AccessLog(log_path),
         allowed_hosts=allowed_hosts(ctx, cfg),
+        hosts_loader=lambda: allowed_hosts(ctx, cfg),
         chat_users=ChatGatewayUsers(ctx.paths),
         policy=AiPolicy.for_etc(ctx.paths.etc),
         adapters=_adapter_routes(ctx),

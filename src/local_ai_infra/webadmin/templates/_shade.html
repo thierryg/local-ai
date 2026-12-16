@@ -1,0 +1,16 @@
+{#- Notification shade of the web-OS shell: slides down from the top (lai-shell.js); quick
+    settings (theme, language, full screen, session) then the notifications. Without script
+    the bell is a link to /admin/notifications, which shows the same content. -#}
+<div id="lai-shade" class="lai-shade" role="dialog" aria-modal="false" aria-labelledby="lai-shade-title" hidden>
+  <div class="lai-shade-inner">
+    {{ m.quick_settings(csrf, request, user, grafana, "lang-select-shade") }}
+    <div class="lai-shade-head">
+      <h2 id="lai-shade-title">{{ _("Notifications") }}</h2>
+      <a class="small" href="/admin/notifications">{{ _("All notifications") }}</a>
+    </div>
+    <ul id="lai-live-notices" class="lai-notices" aria-busy="true"></ul>
+    <button type="button" class="lai-shade-close" data-shade-close>{{ _("Close") }}</button>
+  </div>
+</div>
+<div id="lai-toasts" class="lai-toasts" role="status" aria-live="polite"></div>
+<template id="lai-toast-tpl"><div class="lai-toast"><span class="lai-toast-text"></span> <a class="lai-toast-link" href="/admin/notifications">{{ _("Details") }}</a> <button type="button" class="lai-toast-close" data-toast-close aria-label="{{ _("Close") }}">&#10005;</button></div></template>

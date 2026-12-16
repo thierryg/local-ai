@@ -183,9 +183,6 @@
   "Sign out": "登出",
   "Signed in as": "登入身分",
   "Skip to content": "跳至主要內容",
-  "Switch between light, dark and system theme": "切換淺色、深色與系統主題",
-  "Theme: %(theme)s": "主題：%(theme)s",
-  "system": "系統",
   "TLS certificate %(level)s: %(site)s (%(server)s:%(port)s): %(reason)s": "TLS 憑證 %(level)s：%(site)s（%(server)s:%(port)s）：%(reason)s",
   "Caution": "注意",
   "Change preview": "變更預覽",
@@ -480,8 +477,6 @@
   "Web console": "網頁管理控制台",
   "the code does not match; check the device clock and retry": "驗證碼不符；請檢查裝置時鐘後重試",
   "(local time)": "（當地時間）",
-  "dark": "深色",
-  "light": "淺色",
   "%(label)s: collecting data": "%(label)s：正在收集資料",
   "%(label)s: last %(last)s, min %(min)s, max %(max)s": "%(label)s：最新 %(last)s，最小 %(min)s，最大 %(max)s",
   "trend": "趨勢",
@@ -531,5 +526,20 @@
   "Use %(servers)s as NTP servers?": "要使用 %(servers)s 作為 NTP 伺服器嗎？",
   "the distribution's defaults": "發行版的預設值",
   "Restart": "重新啟動",
-  "Admin guide": "管理員指南"
+  "Admin guide": "管理員指南",
+  "Theme": "主題",
+  "Light": "淺色",
+  "Dark": "深色",
+  "Unknown theme.": "未知的主題。",
+  "Job finished: %(title)s": "工作已完成：%(title)s",
+  "Job failed: %(title)s": "工作失敗：%(title)s",
+  "%(num)d alert": [
+    "%(num)d 個警報"
+  ],
+  "%(num)d package update is pending.": [
+    "有 %(num)d 個套件更新待安裝。"
+  ],
+  "%(num)d of them is a security update.": [
+    "其中 %(num)d 個是安全性更新。"
+  ]
 }

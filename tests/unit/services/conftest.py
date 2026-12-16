@@ -115,7 +115,10 @@ class FakeModules:
         self.calls.append("install_monitoring_stack:" + ",".join(c.name for c in components))
         tx.write_file(ctx.paths.etc / "monitoring.marker", b"x\n", mode=0o640)
 
-    def _verify_monitoring_stack(self, ctx: AppContext, components: list[Any]) -> list[Any]:
+    def _verify_monitoring_stack(
+        self, ctx: AppContext, components: list[Any], *, settle: float = 0.0
+    ) -> list[Any]:
+        self.monitoring_settle = settle
         return [SimpleNamespace(name="prometheus", ok=self.monitoring_ok, detail="scrape")]
 
     # web console
@@ -241,6 +244,7 @@ class Harness:
     def run(self, ctx: AppContext | None = None, **options: Any) -> InstallReport:
         ctx = ctx or self.make_ctx()
         options.setdefault("health_timeout", 0.0)
+        options.setdefault("catalog_refresh", False)  # no model hub queries in unit tests
         return Installer(ctx, InstallOptions(**options), sleep=lambda _s: None).run()
 
     def first_run_script(self) -> None:

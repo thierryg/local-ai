@@ -72,6 +72,13 @@ def _dump(data: dict[str, Any]) -> bytes:
     return (json.dumps(data, indent=2, sort_keys=True) + "\n").encode()
 
 
+def _theme_of(value: Any) -> str | None:
+    """A stored color theme (``light``/``dark``), ``None`` when unset, ``system`` or unknown."""
+    from local_ai_infra.webadmin.theme import stored  # noqa: PLC0415
+
+    return stored(value)
+
+
 def _language_of(value: Any) -> str | None:
     """A stored language code, ``None`` when unset or no longer available."""
     from local_ai_infra.i18n.languages import BY_CODE  # noqa: PLC0415
@@ -90,6 +97,8 @@ class Admin:
     """Optional; receives security alerts (CVE e-mails) when SMTP is configured."""
     language: str | None = None
     """UI and e-mail language (``None``: automatic, see ``docs/administration/i18n.md``)."""
+    theme: str | None = None
+    """Color theme, ``light`` or ``dark`` (``None``: follow the system, ``webadmin/theme.py``)."""
 
 
 class AdminStore:
@@ -106,6 +115,7 @@ class AdminStore:
                 **{k: item[k] for k in ("username", "password_hash", "created", "updated")},
                 email=str(item.get("email") or ""),
                 language=_language_of(item.get("language")),
+                theme=_theme_of(item.get("theme")),
             )
             result[admin.username] = admin
         return result
@@ -139,6 +149,7 @@ class AdminStore:
             updated=stamp,
             email=previous.email if previous else "",
             language=previous.language if previous else None,
+            theme=previous.theme if previous else None,
         )
         self._save(tx, admins)
         return created
@@ -172,6 +183,19 @@ class AdminStore:
         if admin is None:
             raise UsageError(f"no administrator named {username!r}")
         admin.language = code
+        admin.updated = now_iso()
+        self._save(tx, admins)
+        return admin
+
+    def set_theme(self, tx: Transaction, username: str, theme: str | None) -> Admin:
+        """Set (or, with ``None``/``""``/``system``, clear) the color theme of an admin."""
+        if theme and _theme_of(theme) is None and theme != "system":
+            raise UsageError(f"unknown theme: {theme[:20]!r}")
+        admins = self.load()
+        admin = admins.get(username)
+        if admin is None:
+            raise UsageError(f"no administrator named {username!r}")
+        admin.theme = _theme_of(theme)
         admin.updated = now_iso()
         self._save(tx, admins)
         return admin

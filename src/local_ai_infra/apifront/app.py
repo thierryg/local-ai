@@ -22,7 +22,7 @@ import json
 import logging
 import secrets
 import time
-from collections.abc import AsyncIterator, Iterable
+from collections.abc import AsyncIterator, Callable, Iterable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from ipaddress import ip_address
@@ -73,6 +73,7 @@ IDENTITY_PREFIX = "x-local-ai-"
 """Identity headers of the web chat: consumed by the front, never sent to a runtime."""
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 MAX_MODEL_NAME = 256
+HOSTS_RELOAD_INTERVAL = 10.0
 
 
 @dataclass
@@ -93,6 +94,27 @@ class FrontState:
     """Presets, routing switches and limits (ai-policy.yaml, apifront.ai_policy)."""
     adapters: dict[str, AdapterRoute] = field(default_factory=dict)
     """Attached LoRA adapters by public name (``models.adapters``, models.adapters.routes)."""
+    hosts_loader: Callable[[], frozenset[str]] | None = None
+    """Re-reads the allowed names (web.yaml may be written or changed after the start)."""
+    hosts_checked: float = 0.0
+
+    def host_allowed(self, host: str, *, now: float | None = None) -> bool:
+        """``host`` is allowed; an unknown name re-reads the list at most every 10 s.
+
+        The API front starts before the console exists (installer order) and the console
+        can change its domain later: a name learned once at start answered 400 "invalid
+        Host header" to every LAN client of https://<domain>:8443."""
+        if "*" in self.allowed_hosts or host in self.allowed_hosts:
+            return True
+        clock = time.monotonic() if now is None else now
+        if self.hosts_loader is None or clock - self.hosts_checked < HOSTS_RELOAD_INTERVAL:
+            return False
+        self.hosts_checked = clock
+        try:
+            self.allowed_hosts = self.hosts_loader()
+        except Exception:  # noqa: BLE001 - keep the known names on any read error
+            return False
+        return "*" in self.allowed_hosts or host in self.allowed_hosts
 
     def __post_init__(self) -> None:
         if self.rate is None:
@@ -307,7 +329,7 @@ class Front:
         state = self.state
         path = request.url.path
         host = _host_name(request.headers.get("host", ""))
-        if "*" not in state.allowed_hosts and host not in state.allowed_hosts:
+        if not state.host_allowed(host):
             return _error("openai", 400, "invalid Host header")
         if path == "/healthz":
             return JSONResponse({"status": "ok", "version": __version__})

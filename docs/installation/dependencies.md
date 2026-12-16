@@ -93,6 +93,7 @@ unmapped name is an error, never a guess.
 |---|---|---|
 | Caddy (TLS front: Let's Encrypt, internal CA, or provided certificate) | 2.11.9 | release tarball + SHA-256/SHA-512 |
 | htmx (vendored, no CDN at runtime) | 2.0.11 | vendored file with SRI hash |
+| Pico.css (vendored in both web UIs, no CDN at runtime; MIT) | 2.1.1 | vendored file, SHA-256 pinned and checked by a unit test |
 
 ### 3.6 Web chat (`config/chat-frontends.toml`)
 

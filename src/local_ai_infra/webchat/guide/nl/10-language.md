@@ -3,6 +3,10 @@
 Elke pagina heeft een keuzelijst **Taal** in de kop, ook voordat u zich aanmeldt (aanmeldpagina,
 uitnodigingslink, deze handleiding).
 
+Na het aanmelden staan de taal, het thema (Systeem, Licht, Donker) en volledig scherm in de snelle
+instellingen bovenaan het meldingenpaneel: klik op de bel rechtsboven, of op de taalcode in de statusbalk
+onderaan het scherm.
+
 - Wanneer u bent aangemeld, wordt uw keuze in uw account opgeslagen: die geldt op al uw apparaten en bepaalt
   ook de taal van de e-mails die u ontvangt (uitnodiging, wachtwoordherstel, meldingen).
 - Op **Mijn account** zet **Automatisch** de standaardinstelling terug: de taal van uw browser als die

@@ -26,9 +26,11 @@ Every listener is bound to 127.0.0.1. Every change goes through the transaction
 
 from __future__ import annotations
 
+import os
 import secrets
 import shutil
-from collections.abc import Iterable, Mapping, Sequence
+import time
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
@@ -42,6 +44,7 @@ from local_ai_infra.monitoring.agent import check_bind_address
 from local_ai_infra.monitoring.stack.artifacts import (
     download_verified,
     extract_archive,
+    make_executable,
     point_symlink,
     read_marker,
     write_marker,
@@ -58,6 +61,7 @@ from local_ai_infra.monitoring.stack.render import (
     OPT,
     UNIT_FILES,
     component_files,
+    prometheus_credentials,
     render_unit,
 )
 
@@ -420,6 +424,7 @@ def _unit_values(ctx: AppContext, comp: PlannedComponent) -> dict[str, str]:
         "ENGINE": comp.engine or "/usr/bin/podman",
         "IMAGE": (spec.pinned_image if spec and spec.pinned_image else ""),
         "GPU_FLAGS": " ".join(comp.gpu_flags),
+        "CREDENTIALS": prometheus_credentials(ctx.settings) if comp.name == "prometheus" else "",
     }
 
 
@@ -452,7 +457,9 @@ def _install_archive(
             hint="remove the directory to reinstall this version",
         )
     if marker is None:
-        extract_archive(path, dest, strip=spec.strip, rename=spec.renames(arch))
+        extract_archive(
+            path, dest, strip=spec.strip, rename=spec.renames(arch), executable=spec.binary
+        )
         write_marker(
             dest,
             {
@@ -467,6 +474,14 @@ def _install_archive(
         changed = True
     if spec.binary and not (dest / spec.binary).is_file():
         raise IntegrityError(f"{comp.name}: {spec.binary} missing from {dest}")
+    if spec.binary:
+        binary = dest / spec.binary
+        before = binary.stat().st_mode & 0o7777
+        if not ctx.dry_run and make_executable(binary):
+            # Repairs a tree extracted by an earlier release without the execute bit.
+            tx.on_rollback(f"restore mode of {binary}", lambda: os.chmod(binary, before))
+            ctx.console.ok(f"{binary}: made executable (0755)")
+            changed = True
     link = base / "current"
     previous = point_symlink(link, version)
     if previous != version:
@@ -561,10 +576,54 @@ def _install_files(
         dirty |= tx.write_file(target, rendered.content.encode(), mode=rendered.mode)
     if comp.name == "grafana":
         dirty |= _ensure_grafana_password(ctx, tx)
+    if comp.name == "alloy":
+        dirty |= _grant_log_read(ctx, tx)
     unit = render_unit(comp.name, _unit_values(ctx, comp))
     tx.mkdir(ctx.paths.systemd_units, mode=0o755)
     dirty |= tx.write_file(ctx.paths.systemd_units / comp.unit, unit.encode(), mode=0o644)
     return dirty
+
+
+def _grant_log_read(ctx: AppContext, tx: Transaction) -> bool:
+    """POSIX ACL: Alloy (``local-ai-mon``) reads ``/var/log/local-ai/*.log``.
+
+    The directory is ``1770 root:local-ai`` (services append their audit trails) and the
+    files ``0640 root``: the monitoring account is in neither, so the CLI's operation logs
+    never reached Loki. Adding it to the ``local-ai`` group would expose the tokens
+    (``/etc/local-ai/tokens``, group-readable); an ACL grants read on this directory only.
+    The default ACL covers files created later. Skipped (with a warning) without setfacl."""
+    logs = ctx.paths.logs
+    if ctx.paths.root != Path("/") or not logs.is_dir():
+        return False
+    setfacl, getfacl = ctx.cmd.which("setfacl"), ctx.cmd.which("getfacl")
+    if not setfacl or not getfacl:
+        ctx.console.warn(
+            f"setfacl not found: Alloy cannot read {logs}/*.log (install the 'acl' package, "
+            "then re-run the install)"
+        )
+        return False
+    user = MONITORING_USER
+    wanted = {
+        logs: (f"user:{user}:r-x", f"default:user:{user}:r--"),
+        **{f: (f"user:{user}:r--",) for f in sorted(logs.glob("*.log")) if f.is_file()},
+    }
+    changed = False
+    for path, entries in wanted.items():
+        res = ctx.cmd.run([getfacl, "-p", "-c", str(path)], mutating=False, check=False)
+        have = {line.strip() for line in res.stdout.splitlines()}
+        for entry in entries:
+            if entry in have:
+                continue
+            default = entry.startswith("default:")
+            spec = entry.removeprefix("default:").removeprefix("user:")
+            flag = ["-d"] if default else []
+            tx.run(
+                [setfacl, *flag, "-m", f"u:{spec}", str(path)],
+                undo=[setfacl, *flag, "-x", f"u:{user}", str(path)],
+                description=f"ACL: {user} may read {path}",
+            )
+            changed = True
+    return changed
 
 
 def _enable_units(
@@ -633,15 +692,28 @@ def verify_monitoring_stack(
     *,
     transport: httpx.BaseTransport | None = None,
     timeout: float = 3.0,
+    settle: float = 0.0,
+    interval: float = 5.0,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> list[CheckResult]:
-    """HTTP readiness of each selected component, then Prometheus target health."""
+    """HTTP readiness of each selected component, then Prometheus target health.
+
+    ``settle``: seconds during which failed checks are retried. Right after a start Loki
+    answers 503 until its ring is ready and Prometheus reports a target "down" until its
+    next scrape: without a settle window the installer warned about services that were
+    fine a few seconds later."""
     ports = {c.name: c.port for c in components if c.selected and c.port is not None}
-    results: list[CheckResult] = []
-    with httpx.Client(transport=transport, timeout=timeout) as client:
-        for endpoint in stack_endpoints(ports):
-            results.append(check_endpoint(client, endpoint))
-        if "prometheus" in ports:
-            results.extend(
-                check_prometheus_targets(client, f"http://127.0.0.1:{ports['prometheus']}")
-            )
-    return results
+    deadline = clock() + max(0.0, settle)
+    while True:
+        results: list[CheckResult] = []
+        with httpx.Client(transport=transport, timeout=timeout) as client:
+            for endpoint in stack_endpoints(ports):
+                results.append(check_endpoint(client, endpoint))
+            if "prometheus" in ports:
+                results.extend(
+                    check_prometheus_targets(client, f"http://127.0.0.1:{ports['prometheus']}")
+                )
+        if all(r.ok for r in results) or clock() + interval > deadline:
+            return results
+        sleep(interval)

@@ -16,6 +16,7 @@ import yaml
 from local_ai_infra.core.context import AppContext
 from local_ai_infra.core.errors import CommandError, ConflictError, PrecheckError, RollbackError
 from local_ai_infra.core.transaction import ManagedFiles
+from local_ai_infra.distributions.packages import APT_LOCK_WAIT
 from local_ai_infra.settings.time import NtpSettings, TimeSettings
 from local_ai_infra.timesync import PlannedTimeStep, apply_time, plan_time, verify_time
 from local_ai_infra.timesync.detect import probe_host
@@ -164,11 +165,12 @@ def test_explicit_chrony_replaces_timesyncd(host: Host, ctx: AppContext) -> None
     with ctx.transaction("time") as tx:
         apply_time(ctx, tx, plan, **NO_WAIT)
     assert host.mutating() == [
-        ("env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "update"),
+        ("env", "DEBIAN_FRONTEND=noninteractive", "apt-get", *APT_LOCK_WAIT, "update"),
         (
             "env",
             "DEBIAN_FRONTEND=noninteractive",
             "apt-get",
+            *APT_LOCK_WAIT,
             "install",
             "-y",
             "--no-install-recommends",

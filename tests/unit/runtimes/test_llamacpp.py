@@ -321,6 +321,32 @@ def test_configure_writes_and_starts(ctx: AppContext, fake_runner: FakeRunner) -
     assert oct((ctx.paths.etc / "llama.cpp" / "models.ini").stat().st_mode & 0o777) == "0o640"
 
 
+def test_presets_readable_by_the_service_group(tmp_path: Path) -> None:
+    """Real host: models.ini and its directory are created root:root by the root installer,
+    while the unit runs as the service account -> 'Permission denied' and a restart loop.
+    _ensure_group gives them root:<service group> (journaled, undoable)."""
+    from local_ai_infra.runtimes import llamacpp  # noqa: PLC0415
+
+    path = tmp_path / "models.ini"
+    path.write_text("[x]\n")
+    runs: list[tuple[list[str], list[str] | None]] = []
+    tx = SimpleNamespace(run=lambda argv, undo=None, **_: runs.append((argv, undo)))
+    host = SimpleNamespace(
+        dry_run=False, paths=SimpleNamespace(root=Path("/")), is_root=lambda: True
+    )
+    llamacpp._ensure_group(host, tx, path, "local-ai")  # type: ignore[arg-type]
+    st = path.stat()
+    assert runs == [
+        (["chown", "root:local-ai", str(path)], ["chown", f"{st.st_uid}:{st.st_gid}", str(path)])
+    ]
+    runs.clear()
+    relocated = SimpleNamespace(
+        dry_run=False, paths=SimpleNamespace(root=tmp_path), is_root=lambda: True
+    )
+    llamacpp._ensure_group(relocated, tx, path, "local-ai")  # type: ignore[arg-type]
+    assert runs == []  # relocated test trees and dry runs never chown
+
+
 def test_configure_restarts_on_change_only(ctx: AppContext, fake_runner: FakeRunner) -> None:
     runtime = LlamaCpp()
     with ctx.transaction("t") as tx:

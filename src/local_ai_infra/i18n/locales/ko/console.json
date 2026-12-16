@@ -183,9 +183,6 @@
   "Sign out": "로그아웃",
   "Signed in as": "로그인 사용자",
   "Skip to content": "본문으로 건너뛰기",
-  "Switch between light, dark and system theme": "밝은 테마, 어두운 테마, 시스템 테마 간 전환",
-  "Theme: %(theme)s": "테마: %(theme)s",
-  "system": "시스템",
   "TLS certificate %(level)s: %(site)s (%(server)s:%(port)s): %(reason)s": "TLS 인증서 %(level)s: %(site)s(%(server)s:%(port)s): %(reason)s",
   "Caution": "주의",
   "Change preview": "변경 미리 보기",
@@ -480,8 +477,6 @@
   "Web console": "웹 콘솔",
   "the code does not match; check the device clock and retry": "코드가 일치하지 않습니다. 기기의 시계를 확인하고 다시 시도하십시오",
   "(local time)": "(현지 시각)",
-  "dark": "어두운 테마",
-  "light": "밝은 테마",
   "%(label)s: collecting data": "%(label)s: 데이터 수집 중",
   "%(label)s: last %(last)s, min %(min)s, max %(max)s": "%(label)s: 최근 %(last)s, 최소 %(min)s, 최대 %(max)s",
   "trend": "추세",
@@ -531,5 +526,20 @@
   "Use %(servers)s as NTP servers?": "%(servers)s을(를) NTP 서버로 사용하시겠습니까?",
   "the distribution's defaults": "배포판 기본값",
   "Restart": "재시작",
-  "Admin guide": "관리 가이드"
+  "Admin guide": "관리 가이드",
+  "Theme": "테마",
+  "Light": "라이트",
+  "Dark": "다크",
+  "Unknown theme.": "알 수 없는 테마입니다.",
+  "Job finished: %(title)s": "작업 완료: %(title)s",
+  "Job failed: %(title)s": "작업 실패: %(title)s",
+  "%(num)d alert": [
+    "경고 %(num)d개"
+  ],
+  "%(num)d package update is pending.": [
+    "대기 중인 패키지 업데이트가 %(num)d개 있습니다."
+  ],
+  "%(num)d of them is a security update.": [
+    "그중 %(num)d개는 보안 업데이트입니다."
+  ]
 }

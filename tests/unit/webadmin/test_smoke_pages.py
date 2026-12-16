@@ -19,6 +19,8 @@ PAGES = [
     "/admin/partials/dashboard",
     "/admin/inventory",
     "/admin/partials/live",
+    "/admin/partials/shell",
+    "/admin/notifications",
     "/admin/models",
     "/admin/partials/catalog?q=qwen",
     "/admin/runtimes",

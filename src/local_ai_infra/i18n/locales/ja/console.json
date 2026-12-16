@@ -183,9 +183,6 @@
   "Sign out": "ログアウト",
   "Signed in as": "ログイン中のユーザー",
   "Skip to content": "コンテンツへスキップ",
-  "Switch between light, dark and system theme": "ライト、ダーク、システムのテーマを切り替え",
-  "Theme: %(theme)s": "テーマ：%(theme)s",
-  "system": "システム",
   "TLS certificate %(level)s: %(site)s (%(server)s:%(port)s): %(reason)s": "TLS 証明書 %(level)s：%(site)s（%(server)s:%(port)s）：%(reason)s",
   "Caution": "注意",
   "Change preview": "変更のプレビュー",
@@ -480,8 +477,6 @@
   "Web console": "Web コンソール",
   "the code does not match; check the device clock and retry": "コードが一致しません。デバイスの時計を確認して再試行してください",
   "(local time)": "（ローカル時刻）",
-  "dark": "ダーク",
-  "light": "ライト",
   "%(label)s: collecting data": "%(label)s：データ収集中",
   "%(label)s: last %(last)s, min %(min)s, max %(max)s": "%(label)s：最新 %(last)s、最小 %(min)s、最大 %(max)s",
   "trend": "傾向",
@@ -531,5 +526,20 @@
   "Use %(servers)s as NTP servers?": "%(servers)s を NTP サーバーとして使用しますか？",
   "the distribution's defaults": "ディストリビューションの既定値",
   "Restart": "再起動",
-  "Admin guide": "管理者ガイド"
+  "Admin guide": "管理者ガイド",
+  "Theme": "テーマ",
+  "Light": "ライト",
+  "Dark": "ダーク",
+  "Unknown theme.": "不明なテーマです。",
+  "Job finished: %(title)s": "ジョブ完了: %(title)s",
+  "Job failed: %(title)s": "ジョブ失敗: %(title)s",
+  "%(num)d alert": [
+    "アラート %(num)d 件"
+  ],
+  "%(num)d package update is pending.": [
+    "保留中のパッケージ更新が %(num)d 件あります。"
+  ],
+  "%(num)d of them is a security update.": [
+    "そのうち %(num)d 件はセキュリティ更新です。"
+  ]
 }

@@ -17,7 +17,7 @@ Si votre compte exige un second facteur, la connexion demande un code à 6 chiff
 <!-- endif -->
 
 Votre session prend fin après une période d'inactivité, et dans tous les cas au bout de quelques heures : reconnectez-vous
-alors. Sur un ordinateur partagé, choisissez **Se déconnecter** (en haut à droite).
+alors. Sur un ordinateur partagé, choisissez **Se déconnecter** (en haut à droite, ou dans le panneau des notifications sur un petit écran).
 <!-- if sso -->
 
 ## Se connecter avec le SSO {#sign-in-with-sso}

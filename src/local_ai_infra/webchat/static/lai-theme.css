@@ -1,0 +1,403 @@
+/* local-ai visual identity, shared by the web chat and the admin console.
+ * Identical copies: webchat/static/lai-theme.css and webadmin/static/css/lai-theme.css
+ * (tests/unit/webadmin/test_assets.py checks). Loaded AFTER Pico.css v2 (vendored, MIT):
+ * brand tokens (--lai-*) and the Pico variables (--pico-*) mapped onto them, then the shared
+ * pieces (header, brand, theme switcher, backdrop). Flat, dark-first, system fonts only.
+ * Theme: <html data-theme="light|dark"> (rendered server-side), no attribute = follow the
+ * system (prefers-color-scheme). Text/background pairs meet WCAG 2.2 AA (>= 4.5:1).
+ */
+:root {
+  --lai-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "DejaVu Sans", sans-serif;
+  --lai-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  --lai-brand: #0ea5e9; /* logo tile */
+  --lai-radius: 10px; --lai-radius-sm: 6px;
+  --lai-space-1: .25rem; --lai-space-2: .5rem; --lai-space-3: .75rem; --lai-space-4: 1rem;
+  --lai-space-5: 1.5rem; --lai-space-6: 2rem; --lai-space-7: 3rem;
+  --lai-header-height: 3.5rem;
+  --lai-statusbar-height: 2.25rem;
+  --lai-touch: 2.5rem; /* 40px: minimum touch target of the shell controls */
+
+  --pico-font-family: var(--lai-sans);
+  --pico-font-family-sans-serif: var(--lai-sans);
+  --pico-font-family-monospace: var(--lai-mono);
+  --pico-font-size: 100%;
+  --pico-line-height: 1.5;
+  --pico-font-weight: 400;
+  --pico-border-radius: var(--lai-radius-sm);
+  --pico-spacing: 1rem;
+  --pico-typography-spacing-vertical: 1rem;
+  --pico-block-spacing-vertical: var(--lai-space-5);
+  --pico-block-spacing-horizontal: var(--lai-space-5);
+  --pico-form-element-spacing-vertical: .5rem;
+  --pico-form-element-spacing-horizontal: .75rem;
+  --pico-outline-width: 2px;
+  --pico-transition: .15s ease-in-out;
+  --pico-box-shadow: none;
+  --pico-card-box-shadow: none;
+}
+
+/* light */
+:root:not([data-theme="dark"]) {
+  --lai-bg: #f5f7fa; --lai-surface: #ffffff; --lai-surface-2: #eef2f6; --lai-border: #d9e0e8;
+  --lai-text: #0b1220; --lai-muted: #4a5668; --lai-accent: #0369a1; --lai-accent-hover: #075985;
+  --lai-accent-fg: #ffffff; --lai-accent-soft: rgba(3, 105, 161, .1); --lai-danger: #b42318;
+  --lai-grid: rgba(11, 18, 32, .04); --lai-glow: rgba(3, 105, 161, .08);
+}
+/* dark: the system asks for it (and no explicit light choice), or chosen explicitly */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --lai-bg: #07090d; --lai-surface: #0e131a; --lai-surface-2: #151b24; --lai-border: #222b37;
+    --lai-text: #e6edf5; --lai-muted: #8d9aab; --lai-accent: #38bdf8; --lai-accent-hover: #7dd3fc;
+    --lai-accent-fg: #04121c; --lai-accent-soft: rgba(56, 189, 248, .14); --lai-danger: #ff7b72;
+    --lai-grid: rgba(56, 189, 248, .06); --lai-glow: rgba(56, 189, 248, .10);
+  }
+}
+:root[data-theme="dark"] {
+  --lai-bg: #07090d; --lai-surface: #0e131a; --lai-surface-2: #151b24; --lai-border: #222b37;
+  --lai-text: #e6edf5; --lai-muted: #8d9aab; --lai-accent: #38bdf8; --lai-accent-hover: #7dd3fc;
+  --lai-accent-fg: #04121c; --lai-accent-soft: rgba(56, 189, 248, .14); --lai-danger: #ff7b72;
+  --lai-grid: rgba(56, 189, 248, .06); --lai-glow: rgba(56, 189, 248, .10);
+}
+
+/* Pico variables, whatever the theme (they follow the --lai-* values above). The selectors
+ * match Pico's own theme selectors so these win (same specificity, loaded later). */
+:root:not([data-theme]), :root[data-theme="light"], :root[data-theme="dark"] {
+  --pico-background-color: var(--lai-bg);
+  --pico-color: var(--lai-text);
+  --pico-muted-color: var(--lai-muted);
+  --pico-muted-border-color: var(--lai-border);
+  --pico-h1-color: var(--lai-text); --pico-h2-color: var(--lai-text); --pico-h3-color: var(--lai-text);
+  --pico-h4-color: var(--lai-text); --pico-h5-color: var(--lai-text); --pico-h6-color: var(--lai-text);
+  --pico-primary: var(--lai-accent);
+  --pico-primary-background: var(--lai-accent);
+  --pico-primary-border: var(--lai-accent);
+  --pico-primary-underline: var(--lai-accent-soft);
+  --pico-primary-hover: var(--lai-accent-hover);
+  --pico-primary-hover-background: var(--lai-accent-hover);
+  --pico-primary-hover-border: var(--lai-accent-hover);
+  --pico-primary-hover-underline: var(--lai-accent-hover);
+  --pico-primary-focus: var(--lai-accent-soft);
+  --pico-primary-inverse: var(--lai-accent-fg);
+  --pico-secondary: var(--lai-muted);
+  --pico-secondary-background: var(--lai-surface-2);
+  --pico-secondary-border: var(--lai-border);
+  --pico-secondary-hover: var(--lai-text);
+  --pico-secondary-hover-background: var(--lai-surface-2);
+  --pico-secondary-hover-border: var(--lai-muted);
+  --pico-secondary-focus: var(--lai-accent-soft);
+  --pico-secondary-inverse: var(--lai-text);
+  --pico-contrast: var(--lai-text);
+  --pico-contrast-inverse: var(--lai-bg);
+  --pico-card-background-color: var(--lai-surface);
+  --pico-card-border-color: var(--lai-border);
+  --pico-card-sectioning-background-color: var(--lai-surface-2);
+  --pico-form-element-background-color: var(--lai-surface);
+  --pico-form-element-selected-background-color: var(--lai-surface-2);
+  --pico-form-element-border-color: var(--lai-border);
+  --pico-form-element-color: var(--lai-text);
+  --pico-form-element-placeholder-color: var(--lai-muted);
+  --pico-form-element-active-background-color: var(--lai-surface);
+  --pico-form-element-active-border-color: var(--lai-accent);
+  --pico-form-element-focus-color: var(--lai-accent-soft);
+  --pico-form-element-disabled-opacity: .55;
+  --pico-code-background-color: var(--lai-surface-2);
+  --pico-code-color: var(--lai-text);
+  --pico-table-border-color: var(--lai-border);
+  --pico-table-row-stripped-background-color: var(--lai-surface-2);
+  --pico-dropdown-background-color: var(--lai-surface);
+  --pico-dropdown-border-color: var(--lai-border);
+  --pico-dropdown-color: var(--lai-text);
+  --pico-dropdown-hover-background-color: var(--lai-surface-2);
+  --pico-modal-overlay-background-color: rgba(4, 8, 14, .6);
+  --pico-accordion-border-color: var(--lai-border);
+  --pico-accordion-active-summary-color: var(--lai-accent);
+  --pico-accordion-close-summary-color: var(--lai-text);
+  --pico-accordion-open-summary-color: var(--lai-muted);
+  --pico-progress-background-color: var(--lai-surface-2);
+  --pico-progress-color: var(--lai-accent);
+  --pico-switch-background-color: var(--lai-border);
+  --pico-switch-checked-background-color: var(--lai-accent);
+  --pico-switch-color: #ffffff;
+  /* Pico's icons are data: URIs, refused by the CSP (img-src 'self'): same drawings served
+     as files next to this stylesheet (icons/pico-*.svg). */
+  --pico-icon-checkbox: url("icons/pico-checkbox.svg");
+  --pico-icon-minus: url("icons/pico-minus.svg");
+  --pico-icon-chevron: url("icons/pico-chevron.svg");
+  --pico-icon-date: url("icons/pico-date.svg");
+  --pico-icon-time: url("icons/pico-time.svg");
+  --pico-icon-search: url("icons/pico-search.svg");
+  --pico-icon-close: url("icons/pico-close.svg");
+  --pico-icon-valid: url("icons/pico-valid.svg");
+  --pico-icon-invalid: url("icons/pico-invalid.svg");
+  --pico-icon-loading: url("icons/pico-loading.svg");
+}
+/* Pico grows the root font size with the viewport; the UIs are dense tools: fixed size. */
+:root { --pico-font-size: 100%; }
+
+/* -- base -------------------------------------------------------------------------------- */
+body {
+  background-color: var(--lai-bg);
+  /* faint blueprint grid: two 1px line gradients, a backdrop more felt than seen */
+  background-image:
+    linear-gradient(var(--lai-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--lai-grid) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-attachment: fixed;
+}
+/* Pico makes every submit button full width with a bottom margin, and inline code an
+ * inline-block chip; the UIs size and space them themselves. */
+button[type=submit] { width: auto; margin-bottom: 0; font-weight: 600; }
+[type=submit], [type=reset], [type=button] { margin-bottom: 0; }
+code { display: inline; line-height: inherit; }
+:focus-visible { outline: 2px solid var(--lai-accent); outline-offset: 2px; }
+code, kbd, pre, samp, .lai-mono { font-family: var(--lai-mono); }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* -- header: logo + name top left, tools (language, theme) top right ------------------ */
+.lai-header {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--lai-space-3);
+  flex-wrap: nowrap; min-height: var(--lai-header-height); padding: var(--lai-space-1) var(--lai-space-4);
+  background: var(--lai-surface); border-bottom: 1px solid var(--lai-border);
+}
+.lai-brand {
+  display: inline-flex; align-items: center; gap: .6rem; color: var(--lai-text);
+  text-decoration: none; font-weight: 700; font-size: 1.05rem; letter-spacing: -.01em;
+  white-space: nowrap;
+}
+.lai-brand:hover { color: var(--lai-text); }
+.lai-brand img { width: 28px; height: 28px; display: block; }
+.lai-suffix {
+  font-family: var(--lai-mono); font-weight: 500; font-size: .78rem; color: var(--lai-accent);
+  border: 1px solid var(--lai-border); border-radius: 999px; padding: .05rem .5rem;
+  letter-spacing: .02em;
+}
+.lai-tools { display: flex; align-items: center; gap: var(--lai-space-3); flex-wrap: wrap; }
+
+/* language selector: compact, aligned with the theme switcher */
+form.langform, form.inline.langform { display: inline-flex; align-items: center; gap: .35rem; margin: 0; }
+form.langform label { margin: 0; font-size: .8rem; color: var(--lai-muted); }
+.lai-header form.langform label {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+form.langform select {
+  width: auto; max-width: 11rem; margin: 0; height: 2rem; font-size: .85rem;
+  padding: 0 1.9rem 0 .6rem; background-position: center right .5rem;
+}
+form.langform button {
+  width: auto; margin: 0; height: 2rem; padding: 0 .7rem; font-size: .85rem;
+  background: transparent; color: var(--lai-text); border: 1px solid var(--lai-border);
+}
+form.langform button:hover { border-color: var(--lai-accent); color: var(--lai-accent); }
+
+/* theme switcher: segmented control of three icon buttons (no script) */
+form.themeform, form.inline.themeform {
+  display: inline-flex; align-items: center; gap: 2px; margin: 0; padding: 2px;
+  border: 1px solid var(--lai-border); border-radius: 999px; background: var(--lai-bg);
+}
+form.themeform button {
+  display: inline-grid; place-items: center; width: 1.9rem; height: 1.7rem; margin: 0;
+  padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--lai-muted);
+  box-shadow: none;
+}
+form.themeform button:hover { color: var(--lai-text); }
+form.themeform button[aria-pressed="true"] { background: var(--lai-accent-soft); color: var(--lai-accent); }
+form.themeform svg {
+  width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+
+/* -- display text ------------------------------------------------------------------------- */
+.lai-name { margin: 0; font-weight: 700; font-size: 1.35rem; letter-spacing: -.02em; color: var(--lai-text); }
+.lai-tagline {
+  margin: 0; font-weight: 300; font-size: clamp(1.5rem, 2.6vw, 2.1rem); line-height: 1.2;
+  letter-spacing: -.02em; color: var(--lai-text);
+}
+
+/* hero of the login cards: logo, name, tagline */
+.auth-hero {
+  text-align: center; margin: 0 0 var(--lai-space-6); padding-bottom: var(--lai-space-5);
+  border-bottom: 1px solid var(--lai-border);
+}
+.auth-hero img { display: block; margin: 0 auto var(--lai-space-3); width: 56px; height: 56px; }
+.auth-hero .lai-tagline { margin-top: var(--lai-space-2); font-size: clamp(1.35rem, 4vw, 1.7rem); }
+
+/* -- web-OS shell: top bar, scrolling content, bottom status bar (fullscreen, 100dvh) ------ */
+html:has(body.lai-shell), body.lai-shell { height: 100%; }
+body.lai-shell {
+  height: 100vh; height: 100dvh; margin: 0; display: grid; overflow: hidden;
+  grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr);
+}
+body.lai-shell > .lai-header { position: relative; z-index: 30; }
+.lai-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.lai-scroll.lai-backdrop { display: flex; flex-direction: column; }
+.lai-header .lai-tools { margin-left: auto; flex-wrap: nowrap; }
+.lai-ico {
+  width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; flex: none;
+}
+.lai-iconbtn, button.lai-iconbtn {
+  position: relative; display: inline-grid; place-items: center; width: var(--lai-touch);
+  height: var(--lai-touch); margin: 0; padding: 0; border: 1px solid transparent;
+  border-radius: 10px; background: transparent; color: var(--lai-text); text-decoration: none;
+}
+.lai-iconbtn:hover, button.lai-iconbtn:hover { background: var(--lai-surface-2); color: var(--lai-text); border-color: var(--lai-border); }
+.lai-iconbtn .lai-ico { width: 20px; height: 20px; }
+.lai-bell[aria-expanded="true"] { background: var(--lai-accent-soft); color: var(--lai-accent); }
+.lai-bell-count {
+  position: absolute; top: 3px; right: 2px; min-width: 1.1rem; height: 1.1rem; padding: 0 .25rem;
+  border-radius: 999px; background: var(--lai-accent); color: var(--lai-accent-fg);
+  font: 600 .68rem/1.1rem var(--lai-mono); text-align: center;
+}
+.lai-bell-count[hidden] { display: none; }
+
+/* notification shade: slides down from the top, over the top bar (like a phone) */
+.lai-shade {
+  position: fixed; z-index: 60; top: 0; right: 0; left: auto; width: min(30rem, 100vw);
+  max-height: min(85dvh, 100vh); overflow: auto; background: var(--lai-surface);
+  border: 1px solid var(--lai-border); border-top: 0; border-radius: 0 0 16px 16px;
+  box-shadow: 0 0 0 100vmax rgba(4, 8, 14, .45);
+}
+.lai-shade[hidden] { display: none; }
+.lai-shade.open { animation: lai-slide-down .22s ease-out; }
+.lai-shade-inner { padding: var(--lai-space-4); display: flex; flex-direction: column; gap: var(--lai-space-3); }
+.lai-shade-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--lai-space-3); }
+.lai-shade-head h2 { margin: 0; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--lai-muted); font-family: var(--lai-mono); }
+button.lai-shade-close {
+  align-self: center; width: 3rem; height: 1.5rem; margin: var(--lai-space-1) 0 0; padding: 0;
+  border: 0; border-radius: 999px; background: var(--lai-border); color: transparent;
+  overflow: hidden; font-size: 0; /* a grab handle: the label stays for screen readers */
+}
+button.lai-shade-close:hover { background: var(--lai-muted); }
+@keyframes lai-slide-down { from { transform: translateY(-100%); opacity: .4; } to { transform: none; opacity: 1; } }
+
+/* quick settings (theme, language, full screen, session) */
+.lai-qs { display: flex; flex-direction: column; gap: var(--lai-space-2); }
+.lai-qs-row { display: flex; align-items: center; gap: var(--lai-space-2); flex-wrap: wrap; }
+.lai-qs-session { justify-content: space-between; padding-top: var(--lai-space-2); border-top: 1px solid var(--lai-border); font-size: .9rem; }
+.lai-qs form.themeform button { width: var(--lai-touch); height: 2.2rem; }
+.lai-qs form.langform select { height: var(--lai-touch); max-width: 14rem; }
+.lai-qs form.langform button { height: var(--lai-touch); }
+button.lai-qs-tile {
+  display: inline-flex; align-items: center; gap: .4rem; height: var(--lai-touch); margin: 0;
+  padding: 0 .8rem; border: 1px solid var(--lai-border); border-radius: 999px;
+  background: var(--lai-bg); color: var(--lai-text); font-size: .85rem; font-weight: 500;
+}
+button.lai-qs-tile[aria-pressed="true"] { background: var(--lai-accent-soft); color: var(--lai-accent); }
+
+/* notification list */
+.lai-notices { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.lai-notices li { list-style: none; margin: 0; }
+.lai-notice {
+  display: flex; align-items: baseline; gap: .5rem; padding: .6rem .75rem;
+  background: var(--lai-bg); border: 1px solid var(--lai-border); border-left-width: 3px;
+  border-radius: 8px; font-size: .9rem;
+}
+.lai-notice-text { flex: 1; overflow-wrap: anywhere; }
+.lai-notice-link { white-space: nowrap; font-size: .85rem; }
+.lai-notice-crit { border-left-color: var(--lai-danger); }
+.lai-notice-crit .lai-notice-icon { color: var(--lai-danger); }
+.lai-notice-warn { border-left-color: #d29922; }
+.lai-notice-warn .lai-notice-icon { color: #d29922; }
+.lai-notice-info { border-left-color: var(--lai-accent); }
+.lai-notice-info .lai-notice-icon { color: var(--lai-accent); }
+.lai-notice-ok { border-left-color: #2f9e7d; }
+.lai-notice-ok .lai-notice-icon { color: #2f9e7d; }
+.lai-notice-empty { padding: .6rem .75rem; font-size: .9rem; }
+.lai-notices[aria-busy="true"]:empty::before { content: "\2026"; color: var(--lai-muted); padding: .6rem .75rem; }
+
+/* toasts: slide in at the top, below the top bar */
+.lai-toasts {
+  position: fixed; z-index: 70; top: calc(var(--lai-header-height) + .5rem); left: 50%;
+  transform: translateX(-50%); width: min(28rem, calc(100vw - 1.5rem));
+  display: flex; flex-direction: column; gap: .5rem; pointer-events: none;
+}
+.lai-toast {
+  pointer-events: auto; display: flex; align-items: center; gap: .6rem; padding: .65rem .8rem;
+  background: var(--lai-surface); color: var(--lai-text); border: 1px solid var(--lai-border);
+  border-left: 3px solid var(--lai-accent); border-radius: 10px; font-size: .9rem;
+  box-shadow: 0 12px 32px -16px rgba(0, 0, 0, .5); animation: lai-toast-in .25s ease-out;
+}
+.lai-toast-crit { border-left-color: var(--lai-danger); }
+.lai-toast-warn { border-left-color: #d29922; }
+.lai-toast-ok { border-left-color: #2f9e7d; }
+.lai-toast-text { flex: 1; overflow-wrap: anywhere; }
+.lai-toast.leaving { opacity: 0; transform: translateY(-.5rem); transition: opacity .3s, transform .3s; }
+button.lai-toast-close {
+  width: 2rem; height: 2rem; margin: 0; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; color: var(--lai-muted); font-size: .9rem;
+}
+button.lai-toast-close:hover { background: var(--lai-surface-2); color: var(--lai-text); }
+@keyframes lai-toast-in { from { transform: translateY(-1rem); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* status bar (bottom): compact, monospace values */
+.lai-statusbar {
+  position: relative; z-index: 30; display: flex; align-items: center; gap: 0 .25rem;
+  min-height: var(--lai-statusbar-height); padding: 0 var(--lai-space-2);
+  background: var(--lai-surface); border-top: 1px solid var(--lai-border);
+  font: 500 .74rem/1 var(--lai-mono); color: var(--lai-muted); white-space: nowrap;
+  overflow-x: auto; scrollbar-width: none;
+}
+.lai-statusbar::-webkit-scrollbar { display: none; }
+.sb-live { display: contents; }
+.sb-spacer { flex: 1; }
+.sb-item, a.sb-item, button.sb-item {
+  display: inline-flex; align-items: center; gap: .35rem; height: calc(var(--lai-statusbar-height) - 6px);
+  margin: 0; padding: 0 .5rem; border: 0; border-radius: 6px; background: transparent;
+  color: var(--lai-muted); font: inherit; text-decoration: none; white-space: nowrap;
+}
+a.sb-item:hover, button.sb-item:hover { background: var(--lai-surface-2); color: var(--lai-text); }
+button.sb-item[hidden] { display: none; }
+.sb-item .lai-ico, .sb-item > svg { width: 14px; height: 14px; vertical-align: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sb-item .badge { font-size: .68rem; padding: 0 .35rem; }
+.sb-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--lai-muted); flex: none; }
+.sb-ok, .sb-dot.sb-ok { color: #2f9e7d; }
+.sb-dot.sb-ok { background: #2f9e7d; box-shadow: 0 0 0 3px rgba(47, 158, 125, .18); }
+.sb-dot.sb-warn { background: #d29922; }
+.sb-dot.sb-crit { background: var(--lai-danger); }
+.sb-dot.sb-run { background: var(--lai-accent); }
+.sb-dot.sb-off, .sb-dot.sb-unknown { background: transparent; border: 1px solid var(--lai-muted); }
+.sb-crit, a.sb-item.sb-crit { color: var(--lai-danger); }
+.sb-warn, a.sb-item.sb-warn { color: #d29922; }
+.sb-conn[data-connection="unknown"] { display: none; }
+.sb-conn[data-connection="online"] .sb-offline, .sb-conn[data-connection="offline"] .sb-online { display: none; }
+.sb-conn[data-connection="online"] .sb-dot { background: #2f9e7d; }
+.sb-conn[data-connection="offline"] .sb-dot { background: var(--lai-danger); }
+.sb-conn[data-connection="offline"] { color: var(--lai-danger); }
+.sb-user { color: var(--lai-text); }
+
+/* login pages: the backdrop fills the screen, the card is centered */
+.lai-backdrop {
+  background-image: radial-gradient(60rem 30rem at 50% 0%, var(--lai-glow), transparent 70%);
+}
+
+/* drawer (sidebars on narrow screens; without script they stay stacked) */
+@media (max-width: 768px) {
+  html.lai-js [data-drawer] {
+    position: fixed; z-index: 50; top: 0; bottom: 0; left: 0; width: min(20rem, 86vw);
+    max-height: none; overflow-y: auto; transform: translateX(-105%);
+    transition: transform .22s ease-out; display: block; visibility: hidden;
+    border-right: 1px solid var(--lai-border); background: var(--lai-surface);
+  }
+  html.lai-js [data-drawer].open { transform: none; visibility: visible; box-shadow: 0 0 0 100vmax rgba(4, 8, 14, .45); }
+  .lai-shade { width: 100vw; border-radius: 0 0 18px 18px; border-left: 0; border-right: 0; }
+  .lai-header { padding: var(--lai-space-1) var(--lai-space-2); }
+  .sb-optional { display: none; }
+}
+@media (min-width: 769px) { .lai-header .lai-iconbtn.lai-drawer-btn, .lai-header .lai-iconbtn.navtoggle { display: none; } }
+html:not(.lai-js) .lai-header .lai-iconbtn.lai-drawer-btn { display: none; }
+@media (pointer: coarse) { :root { --lai-statusbar-height: 2.75rem; } }
+/* narrow phones: the top bar of the sign-in pages (language + theme) wraps under the brand */
+@media (max-width: 560px) {
+  .lai-header { flex-wrap: wrap; }
+  .lai-header .lai-tools { flex-wrap: wrap; justify-content: flex-end; }
+  .lai-header form.langform select { max-width: 9.5rem; }
+  .lai-header form.langform button { white-space: nowrap; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}

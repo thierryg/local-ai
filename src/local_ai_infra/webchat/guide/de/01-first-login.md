@@ -17,7 +17,7 @@ Wenn Ihr Konto einen zweiten Faktor erfordert, fragt die Anmeldung nach dem Pass
 <!-- endif -->
 
 Ihre Sitzung endet nach einer Zeit der Inaktivität und in jedem Fall nach einigen Stunden: Melden Sie sich dann
-erneut an. Verwenden Sie **Abmelden** (oben rechts) an einem gemeinsam genutzten Computer.
+erneut an. Verwenden Sie **Abmelden** (oben rechts, auf kleinen Bildschirmen im Benachrichtigungsbereich) an einem gemeinsam genutzten Computer.
 <!-- if sso -->
 
 ## Mit SSO anmelden {#sign-in-with-sso}

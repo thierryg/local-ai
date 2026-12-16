@@ -28,7 +28,7 @@ from local_ai_infra.monitoring.stack import (
     select_components,
     verify_monitoring_stack,
 )
-from local_ai_infra.monitoring.stack.artifacts import extract_archive
+from local_ai_infra.monitoring.stack.artifacts import extract_archive, make_executable
 from local_ai_infra.monitoring.stack.catalog import ComponentSpec, load_catalog
 
 
@@ -425,6 +425,32 @@ def test_extraction_rejects_traversal(tmp_path: Path) -> None:
     assert not (tmp_path / "out").exists()
 
 
+def test_zip_without_unix_modes_yields_an_executable_binary(tmp_path: Path) -> None:
+    """Alloy's release zip records no Unix modes: the binary came out 0644 (203/EXEC)."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        info = zipfile.ZipInfo("alloy-linux-amd64")
+        info.external_attr = 0  # no Unix mode, as in the real archive
+        zf.writestr(info, b"\x7fELF")
+    archive = tmp_path / "alloy.zip"
+    archive.write_bytes(buf.getvalue())
+    out = tmp_path / "out"
+    extract_archive(archive, out, rename={"alloy-linux-amd64": "alloy"}, executable="alloy")
+    assert stat.S_IMODE((out / "alloy").stat().st_mode) == 0o755
+
+
+def test_make_executable_repairs_an_installed_binary(tmp_path: Path) -> None:
+    binary = tmp_path / "alloy"
+    binary.write_bytes(b"x")
+    binary.chmod(0o644)
+    assert make_executable(binary) is True
+    assert stat.S_IMODE(binary.stat().st_mode) == 0o755
+    assert make_executable(binary) is False  # idempotent
+    binary.chmod(0o4755)
+    assert make_executable(binary) is True  # setuid dropped
+    assert stat.S_IMODE(binary.stat().st_mode) == 0o755
+
+
 # -- verify ------------------------------------------------------------------------------------
 def test_verify_checks_readiness_and_targets(app_ctx: AppContext) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
@@ -470,3 +496,136 @@ def test_verify_checks_readiness_and_targets(app_ctx: AppContext) -> None:
     assert "refused" in results["loki"].detail
     assert results["target node 127.0.0.1:9100"].ok
     assert not results["target vllm 127.0.0.1:8000"].ok
+
+
+def test_verify_retries_within_the_settle_window(app_ctx: AppContext) -> None:
+    """Loki answers 503 for a few seconds after its start: retried, then reported ready."""
+    calls = {"loki": 0}
+    now = [0.0]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.port == 3100:
+            calls["loki"] += 1
+            return httpx.Response(503 if calls["loki"] < 3 else 200, text="")
+        return httpx.Response(200, text="ok")
+
+    def sleep(seconds: float) -> None:
+        now[0] += seconds
+
+    plan = select_components(plan_monitoring_stack(app_ctx, {"gpus": []}), ["loki"])
+    results = verify_monitoring_stack(
+        app_ctx,
+        plan,
+        transport=httpx.MockTransport(handler),
+        settle=60.0,
+        clock=lambda: now[0],
+        sleep=sleep,
+    )
+    assert all(r.ok for r in results)
+    assert calls["loki"] == 3
+    assert now[0] == 10.0
+
+    calls["loki"] = -100  # never ready: gives up at the deadline, still reported
+    now[0] = 0.0
+    results = verify_monitoring_stack(
+        app_ctx,
+        plan,
+        transport=httpx.MockTransport(handler),
+        settle=12.0,
+        clock=lambda: now[0],
+        sleep=sleep,
+    )
+    assert not all(r.ok for r in results)
+    assert now[0] <= 12.0
+
+
+# -- llama.cpp /metrics behind the API key ---------------------------------------------------
+def test_llama_scrape_uses_the_runtime_key_through_a_credential() -> None:
+    """llama.cpp --api-key-file protects /metrics too: without the key Prometheus got 401."""
+    from local_ai_infra.monitoring.stack import render  # noqa: PLC0415
+    from local_ai_infra.settings import Settings  # noqa: PLC0415
+
+    settings = Settings()
+    data = yaml.safe_load(render.render_prometheus(settings, ["prometheus"]))
+    job = next(j for j in data["scrape_configs"] if j["job_name"] == "llama-cpp")
+    assert job["authorization"] == {
+        "type": "Bearer",
+        "credentials_file": "/run/credentials/local-ai-prometheus.service/runtime-api-key",
+    }
+    line = "LoadCredential=runtime-api-key:/etc/local-ai/tokens/api.token"
+    assert render.prometheus_credentials(settings) == line
+    unit = render.render_unit(
+        "prometheus",
+        {"VERSION": "x", "PROMETHEUS_RETENTION": "15d", "CREDENTIALS": line},
+    )
+    assert f"\n{line}\n" in unit
+    assert "SupplementaryGroups" not in unit  # never the local-ai group (all tokens)
+
+    open_settings = settings.model_copy(
+        update={"security": settings.security.model_copy(update={"require_token": False})}
+    )
+    data = yaml.safe_load(render.render_prometheus(open_settings, ["prometheus"]))
+    job = next(j for j in data["scrape_configs"] if j["job_name"] == "llama-cpp")
+    assert "authorization" not in job
+    assert render.prometheus_credentials(open_settings) == ""
+
+
+def test_llama_router_scrape_names_the_served_model() -> None:
+    """Router mode: /metrics without ?model= answers 400 "model name is missing"."""
+    from local_ai_infra.monitoring.stack import render  # noqa: PLC0415
+    from local_ai_infra.settings import Settings  # noqa: PLC0415
+
+    def job(settings: Settings) -> dict:  # type: ignore[type-arg]
+        data = yaml.safe_load(render.render_prometheus(settings, ["prometheus"]))
+        return next(j for j in data["scrape_configs"] if j["job_name"] == "llama-cpp")
+
+    assert "params" not in job(Settings())  # nothing selected yet
+    settings = Settings.model_validate(
+        {
+            "models": {
+                "selected": [
+                    {"id": "big-vllm", "runtime": "vllm"},
+                    {"id": "qwen3-8b-gguf"},
+                    {"id": "other-gguf", "runtime": "llama.cpp", "alias": "other"},
+                ]
+            }
+        }
+    )
+    assert job(settings)["params"] == {"model": ["qwen3-8b-gguf"]}  # only the first one
+
+
+def test_alloy_gets_read_acl_on_the_log_dir(tmp_path: Path) -> None:
+    """local-ai-mon could not read /var/log/local-ai (1770 root:local-ai, files 0640 root)."""
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    logs = tmp_path / "log"
+    logs.mkdir()
+    (logs / "install-1.log").write_text("x")
+    acl: dict[str, set[str]] = {}
+    runs: list[tuple[list[str], list[str] | None]] = []
+
+    def run(argv, mutating=True, check=True, **_):  # type: ignore[no-untyped-def]
+        return SimpleNamespace(stdout="\n".join(sorted(acl.get(argv[-1], set()))))
+
+    def tx_run(argv, undo=None, **_):  # type: ignore[no-untyped-def]
+        runs.append((argv, undo))
+        prefix = "default:" if "-d" in argv else ""
+        acl.setdefault(argv[-1], set()).add(f"{prefix}user:{argv[-2].removeprefix('u:')}")
+
+    ctx = SimpleNamespace(
+        paths=SimpleNamespace(root=Path("/"), logs=logs),
+        cmd=SimpleNamespace(which=lambda name: f"/usr/bin/{name}", run=run),
+        console=SimpleNamespace(warn=lambda *_: None),
+    )
+    tx = SimpleNamespace(run=tx_run)
+    assert stack._grant_log_read(ctx, tx) is True  # type: ignore[arg-type]
+    argvs = [r[0] for r in runs]
+    assert ["/usr/bin/setfacl", "-m", "u:local-ai-mon:r-x", str(logs)] in argvs
+    assert ["/usr/bin/setfacl", "-d", "-m", "u:local-ai-mon:r--", str(logs)] in argvs
+    assert ["/usr/bin/setfacl", "-m", "u:local-ai-mon:r--", str(logs / "install-1.log")] in argvs
+    assert all(undo and "-x" in undo and "u:local-ai-mon" in undo for _, undo in runs)
+    assert not any(a.split(":")[-1] == "local-ai" for a, _ in runs for a in a)  # no group grant
+
+    runs.clear()
+    assert stack._grant_log_read(ctx, tx) is False  # idempotent: ACL already present
+    assert runs == []

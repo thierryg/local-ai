@@ -1,6 +1,6 @@
 {%- import "macros.html" as m -%}
 <!DOCTYPE html>
-<html lang="{{ current_language() }}">
+<html lang="{{ current_language() }}"{% if theme_attribute() %} data-theme="{{ theme_attribute() }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,34 +8,34 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "allowScriptTags": false, "selfRequestsOnly": true, "historyCacheSize": 0}'>
   <title>{% block title %}{{ _("Admin") }}{% endblock %} · local-ai</title>
+  <link rel="icon" type="image/svg+xml" href="/admin/static/img/logo-icon.svg">
+  <link rel="stylesheet" href="/admin/static/css/pico.min.css">
+  <link rel="stylesheet" href="/admin/static/css/lai-theme.css">
   <link rel="stylesheet" href="/admin/static/css/admin.css">
   <script src="/admin/static/js/htmx.min.js" integrity="sha384-2OatzQy1H+Zd/IIrjr1TcuDGqLXeHhbooAyJY1KdQMKnr4LZ22k31GBLdYKHmVjg" defer></script>
   <script src="/admin/static/js/admin.js" defer></script>
+  <script src="/admin/static/js/lai-shell.js" defer></script>
   <script type="application/json" id="lai-i18n">{{ js_catalog()|tojson }}</script>
 </head>
-<body data-time-display="{{ time_display() }}"{% if csrf %} hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'{% endif %}>
+<body class="lai-shell" data-time-display="{{ time_display() }}"{% if user %} data-shell-url="/admin/partials/shell" data-shell-poll="15"{% endif %}{% if csrf %} hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'{% endif %}>
 <a class="skip" href="#main">{{ _("Skip to content") }}</a>
-<header class="topbar">
-  <a class="brand" href="/admin/"><span aria-hidden="true">&#9670;</span> local-ai <span class="muted">admin</span></a>
-  {% if nav %}<button class="btn ghost small navtoggle" type="button" data-nav-toggle aria-controls="sidenav" aria-expanded="true">{{ _("Menu") }}</button>{% endif %}
+<header class="topbar lai-header">
+  {% if nav %}<button class="lai-iconbtn navtoggle" type="button" data-drawer-toggle aria-controls="sidenav" aria-expanded="false">{{ m.shell_icon("menu") }}<span class="sr-only">{{ _("Menu") }}</span></button>{% endif %}
+  <a class="brand lai-brand" href="/admin/"><img src="/admin/static/img/logo-icon.svg" alt="" width="28" height="28"> local-ai <span class="lai-suffix">admin</span></a>
   {% if dev %}<span class="badge warn" title="{{ _("Development mode") }}">{{ _("DEV MODE · demo data") }}</span>{% endif %}
-  <button class="btn ghost small" type="button" data-theme-toggle title="{{ _("Switch between light, dark and system theme") }}"><span aria-hidden="true">&#9680;</span> <span data-theme-label>{{ _("Theme: %(theme)s", theme=_("system")) }}</span></button>
-  {% include "_time_status.html" ignore missing %}
-  {{ m.language_form(csrf, request) }}
-  {% if user %}
-  <div class="who">
-    {% if grafana %}<a class="btn ghost" href="{{ grafana }}" target="_blank" rel="noopener noreferrer">Grafana &#8599;</a>{% endif %}
-    <span class="muted">{{ _("Signed in as") }}</span> <strong>{{ user }}</strong>
-    <form method="post" action="/admin/logout" class="inline">
-      <input type="hidden" name="csrf_token" value="{{ csrf }}">
-      <button class="btn ghost" type="submit">{{ _("Sign out") }}</button>
-    </form>
+  <div class="lai-tools">
+    {% if user %}
+    <a class="lai-iconbtn lai-bell" href="/admin/notifications" data-shade-toggle aria-controls="lai-shade" aria-expanded="false">{{ m.shell_icon("bell") }}<span class="sr-only">{{ _("Notifications") }}</span><span id="lai-live-count" class="lai-bell-count" hidden></span></a>
+    {% else %}
+    {{ m.language_form(csrf, request) }}
+    {{ m.theme_form(csrf, request) }}
+    {% endif %}
   </div>
-  {% endif %}
 </header>
-<div class="layout">
+{% if user %}{% include "_shade.html" %}{% endif %}
+<div class="layout lai-scroll">
   {% if nav %}
-  <nav class="sidenav" aria-label="{{ _("Main") }}" id="sidenav">
+  <nav class="sidenav" aria-label="{{ _("Main") }}" id="sidenav" data-drawer>
     {% for group in nav %}
     <details class="navgroup" data-nav-group="{{ group.key }}" open>
       <summary{% if group.contains(page) %} class="current"{% endif %}>{{ _(group.title) }}</summary>
@@ -51,12 +51,13 @@
   <main id="main">
     {% if cert_banner %}<div class="notice notice-{{ cert_banner.kind }}" role="{{ 'alert' if cert_banner.kind == 'error' else 'status' }}"><span aria-hidden="true">{{ "&#10006;" if cert_banner.kind == "error" else "&#9888;" }}</span> <strong>{{ cert_banner.level }}:</strong> {{ cert_banner.message }} · <a href="/admin/certificates">{{ _("Certificates") }}</a></div>{% endif %}
     {% if updates_banner %}<div class="notice notice-{{ updates_banner.kind }}" role="alert"><span aria-hidden="true">&#10006;</span> <strong>{{ updates_banner.level }}:</strong> {{ updates_banner.message }} · <a href="{{ updates_banner.href }}">{{ _("Details") }}</a></div>{% endif %}
-    {% for kind, message in flashes or [] %}
+    {% if flashes %}<div class="lai-flashes" data-flashes>{% for kind, message in flashes %}
       {{ m.notice(kind, message) }}
-    {% endfor %}
+    {% endfor %}</div>{% endif %}
     {% block content %}{% endblock %}
   </main>
 </div>
+{% include "_statusbar.html" %}
 <dialog id="confirm-dialog" aria-labelledby="confirm-title">
   <form method="dialog">
     <h2 id="confirm-title">{{ _("Please confirm") }}</h2>

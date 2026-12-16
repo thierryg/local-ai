@@ -3,6 +3,10 @@
 Cada página tem um seletor de **Idioma** no cabeçalho, também antes de iniciar sessão (página de início de sessão,
 ligação de convite, este guia).
 
+Com a sessão iniciada, o idioma, o tema (Sistema, Claro, Escuro) e a tela cheia ficam nas configurações
+rápidas, no topo do painel de notificações: clique no sino no canto superior direito, ou no código do
+idioma na barra de status, na parte inferior da tela.
+
 - Com a sessão iniciada, a sua escolha é guardada na sua conta: acompanha-o em todos os dispositivos e define
   também o idioma dos e-mails que recebe (convite, reposição da palavra-passe, avisos).
 - Em **A minha conta**, **Automático** repõe a predefinição: o idioma do seu navegador quando está

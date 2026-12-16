@@ -272,5 +272,17 @@
   "Server time: %(zone)s (UTC%(offset)s)": "Waktu server: %(zone)s (UTC%(offset)s)",
   "Copied": "Disalin",
   "The connection to the server failed.": "Koneksi ke server gagal.",
-  "The server answered with HTTP status %(status)s.": "Server menjawab dengan status HTTP %(status)s."
+  "The server answered with HTTP status %(status)s.": "Server menjawab dengan status HTTP %(status)s.",
+  "Local AI, made simple.": "AI lokal, jadi sederhana.",
+  "Notifications": "Notifikasi",
+  "All notifications": "Semua notifikasi",
+  "No notifications.": "Tidak ada notifikasi.",
+  "Quick settings": "Pengaturan cepat",
+  "Status bar": "Bilah status",
+  "Online": "Daring",
+  "Offline": "Luring",
+  "Full screen": "Layar penuh",
+  "Close": "Tutup",
+  "Conversations": "Percakapan",
+  "No model": "Tidak ada model"
 }

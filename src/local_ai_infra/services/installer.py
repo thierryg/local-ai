@@ -31,6 +31,7 @@ imported lazily inside the stages, so this module imports (and its tests run) on
 from __future__ import annotations
 
 import importlib
+import json
 import os
 import re
 import secrets
@@ -104,6 +105,45 @@ CHAT_CHOICES: tuple[tuple[str, str], ...] = (
 # --------------------------------------------------------------------------------------------
 
 
+TOOL_UNITS = (
+    "local-ai-api.service",
+    "local-ai-web.service",
+    "local-ai-chat.service",
+    "local-ai-agent.service",
+)
+"""Long-running services executing the local-ai package itself (restarted on a new build)."""
+
+
+def tool_build() -> dict[str, str]:
+    """Version and fingerprint of the installed local-ai package (RECORD digest)."""
+    import hashlib  # noqa: PLC0415
+    from importlib import metadata  # noqa: PLC0415
+
+    from local_ai_infra import __version__  # noqa: PLC0415
+
+    try:
+        record = metadata.distribution("local-ai-infra").read_text("RECORD") or ""
+    except metadata.PackageNotFoundError:
+        record = ""
+    digest = hashlib.sha256(record.encode()).hexdigest() if record else f"version:{__version__}"
+    return {"version": __version__, "build": digest}
+
+
+LOGS_MODE = 0o1770
+"""``/var/log/local-ai``: root:<service group>, group-writable so the console and the chat
+write their audit trails (web-audit.log, chat-audit.log), sticky so the service account
+cannot delete or replace root's files (install logs, 0640 root). The operation log creates
+the directory before the transaction (root:root 0750): the directory step upgrades it."""
+
+JOURNAL_MODE = 0o1770
+"""``/var/lib/local-ai/journal``: root:<service group>, like the backups directory: the
+console (service account) persists the journal of its own transactions there, the sticky
+bit keeps it from removing or replacing root's records."""
+
+ETC_MODE = 0o751
+"""Mode of ``/etc/local-ai`` (see :meth:`Installer._directories`)."""
+
+
 @dataclass(frozen=True)
 class InstallOptions:
     runtimes: tuple[str, ...] = ()
@@ -115,6 +155,8 @@ class InstallOptions:
     allow_unsupported: bool = False
     allow_unverified_download: bool = False
     expose_lan: bool = False
+    # model catalog: refresh the packaged seed from the model hubs after the install
+    catalog_refresh: bool = True
     # monitoring stack
     no_monitoring: bool = False
     monitoring_components: tuple[str, ...] = ()
@@ -367,8 +409,37 @@ class Installer:
             self._stage("apply", self.stage_apply)
             self._stage("verify", self.stage_verify)
             self.report.changed = bool(tx.actions)
+        self._refresh_catalog()
         self._stage("summary", self.stage_summary)
         return self.report
+
+    def _refresh_catalog(self) -> None:
+        """Model catalog ready at deployment: the packaged seed (bootstrap values, already in
+        catalog.json) refreshed from the model hubs. Best effort, after the committed
+        install (its own journaled transaction): a network failure is a warning and the seed
+        stays usable; ``--no-catalog-refresh`` skips it (offline hosts)."""
+        ctx = self.ctx
+        if not self.options.catalog_refresh or ctx.dry_run:
+            return
+        try:
+            refresh = _lazy("local_ai_infra.models.service", "refresh_catalog")[0]
+            ctx.console.step("model catalog: refresh from the model hubs")
+            report = refresh(ctx)
+        except Exception as exc:  # noqa: BLE001 - never fails an install that succeeded
+            self._warn(f"model catalog not refreshed ({exc}); the packaged seed stays in use")
+            return
+        if report.all_failed:
+            self._warn(
+                "model catalog not refreshed (model hubs unreachable); the packaged seed "
+                "stays in use: run 'local-ai models refresh' or the console's Refresh catalog"
+            )
+        elif report.failures:
+            self._warn(
+                f"model catalog: {len(report.refreshed)} entries refreshed, "
+                f"{len(report.failures)} failed (kept from the seed)"
+            )
+        else:
+            ctx.console.ok(f"model catalog: {len(report.refreshed)} entries refreshed")
 
     def _stage(self, name: str, func: Callable[[], None]) -> None:
         start = self.clock()
@@ -446,7 +517,9 @@ class Installer:
                 hint="re-run with --skip-check to install without the readiness check",
             ) from exc
         readiness = run_system_check(self.ctx)
-        verdict = str(getattr(readiness, "verdict", "NOT_READY"))
+        # readiness.Verdict is a StrEnum with lower-case values ("ready_with_warnings"):
+        # compare upper-case names, whatever the value's case.
+        verdict = str(getattr(readiness, "verdict", "NOT_READY")).upper()
         self.report.verdict = verdict
         if verdict == "READY":
             self.ctx.console.ok("system check: READY")
@@ -1486,7 +1559,11 @@ class Installer:
     def _directories(self) -> list[tuple[Path, int]]:
         p = self.ctx.paths
         dirs = [
-            (p.etc, 0o750),
+            # 0751 root:<service group>: "others" may traverse (not list) so that the Caddy
+            # account (local-ai-caddy, not in the service group: it must not read the tokens)
+            # reaches /etc/local-ai/caddy/. Every subdirectory keeps its own mode (tokens 0750,
+            # secrets 0750, web 0700) and config.yaml stays 0640.
+            (p.etc, ETC_MODE),
             # 0750 root:<service group>: the API front and the console (service account) read
             # api-tokens.json and api.token (0640); other secrets stay 0600 root-only.
             (p.etc / "tokens", 0o750),
@@ -1494,7 +1571,10 @@ class Installer:
             # secrets here (SMTP password, NVD key...), each file 0600.
             (p.state, 0o750),
             (p.models, 0o750),
-            (p.logs, 0o750),
+            (p.logs, LOGS_MODE),
+            # Console transactions journal their actions next to root's (sticky: no
+            # tampering with root's records).
+            (p.journal, JOURNAL_MODE),
             (p.cache, 0o750),
             *((d, 0o750) for d in self._service_dirs()),
             (p.opt, 0o755),
@@ -1544,9 +1624,44 @@ class Installer:
         self._apply_scan_timer(tx)
         self._apply_component_units(tx)
         self._apply_updates(tx)
+        self._restart_on_new_code(tx)
         self._reload_caddy_for_api(tx)
         hooks.discard_if_alone()
         self._apply_firewall()
+
+    def _restart_on_new_code(self, tx: Transaction) -> None:
+        """Restart local-ai's own Python services when the installed wheel changed.
+
+        The documented upgrade is ``pip install`` of the new wheel, then ``local-ai install``.
+        A unit whose file is unchanged is not restarted by its step, so the chat service
+        (or the API front, the console, the metrics agent) kept serving the previous code
+        until a reboot. The build fingerprint is the wheel's RECORD (file hashes): it also
+        changes between two builds of the same development version."""
+        ctx = self.ctx
+        marker = ctx.paths.state / "tool-build.json"
+        build = tool_build()
+        previous: dict[str, Any] = {}
+        if marker.exists():
+            try:
+                previous = json.loads(marker.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                previous = {}
+        if previous.get("build") == build["build"]:
+            return
+        # No marker: an installation made by an earlier release (or a first install, whose
+        # services were just started by their own steps): running ones are restarted too.
+        if systemd.systemd_available(ctx):
+            for unit in TOOL_UNITS:
+                if not (ctx.paths.systemd_units / unit).exists():
+                    continue  # not installed (--no-api-front, no chat, ...)
+                res = ctx.cmd.run(["systemctl", "is-active", unit], mutating=False, check=False)
+                if res.stdout.strip() == "active":
+                    tx.run(
+                        ["systemctl", "restart", unit],
+                        description=f"restart {unit} (local-ai {build['version']} installed)",
+                        hint=f"journalctl -u {unit} -e",
+                    )
+        tx.write_file(marker, (json.dumps(build, indent=2) + "\n").encode(), mode=0o644)
 
     def _apply_firewall(self) -> None:
         """Last step of stage 3: own operation + timed rollback (never undoes the install)."""
@@ -1591,7 +1706,9 @@ class Installer:
         vulnerability scan's reports/alert state and feed cache (console scan and timer)."""
         p = self.ctx.paths
         return (p.etc / "secrets", p.etc / "security", p.state / "security",
-                p.cache / "security")  # fmt: skip
+                p.cache / "security", p.state / "web",
+                # The console's "Refresh catalog" job rewrites catalog.json (temp + rename).
+                p.state / "catalog")  # fmt: skip
 
     def _apply_directories(self, tx: Transaction) -> None:
         server = self.ctx.settings.server
@@ -1604,9 +1721,38 @@ class Installer:
             group = server.service_group if mode & 0o070 else "root"
             if created and not self.ctx.dry_run:
                 self._chown(path, owner, group)
-            elif (path == tokens or path in service_dirs) and path.is_dir():
+            elif (
+                path in (tokens, self.ctx.paths.etc, self.ctx.paths.logs, self.ctx.paths.journal)
+                or path in service_dirs
+            ) and path.is_dir():
                 self._fix_mode(tx, path, mode, group, owner=owner)
         self._own_scan_dirs(tx)
+        self._catalog_readable(tx)
+
+    def _catalog_readable(self, tx: Transaction) -> None:
+        """``catalog.json`` readable by the console (Models page answered 500 when root:root).
+
+        New writes inherit the directory's group (``models.catalog``); a file written by an
+        earlier release is regrouped here (journaled)."""
+        catalog = self.ctx.paths.state / "catalog" / "catalog.json"
+        group = self.ctx.settings.server.service_group
+        if self.ctx.dry_run or not catalog.is_file():
+            return
+        if self.ctx.paths.root != Path("/") or not self.ctx.is_root():
+            return
+        import grp  # noqa: PLC0415 - POSIX only
+
+        st = catalog.stat()
+        try:
+            current = grp.getgrgid(st.st_gid).gr_name
+        except KeyError:
+            current = str(st.st_gid)
+        if current != group:
+            tx.run(
+                ["chgrp", group, str(catalog)],
+                undo=["chgrp", str(st.st_gid), str(catalog)],
+                description=f"{catalog} readable by the console",
+            )
 
     def _own_scan_dirs(self, tx: Transaction) -> None:
         """Upgrade path: scan reports, alert state and feed cache written by a root CLI scan
@@ -1628,9 +1774,21 @@ class Installer:
     def _fix_mode(
         self, tx: Transaction, path: Path, mode: int, group: str, *, owner: str = "root"
     ) -> None:
-        """Upgrade path: an existing directory gets ``mode`` (journaled, undoable)."""
-        current = path.stat().st_mode & 0o7777
+        """Upgrade path: an existing directory gets ``mode`` and ``owner:group`` (journaled,
+        undoable). The owner is checked even when the mode is right: a directory created
+        root:root by an earlier release kept its group (catalog: the console could not read
+        it)."""
+        st = path.stat()
+        current = st.st_mode & 0o7777
         if current == mode:
+            if not self._owned_by(st, owner, group):
+                if self.ctx.dry_run:
+                    self.ctx.console.dry(f"would chown {owner}:{group} {path}")
+                    return
+                before = (st.st_uid, st.st_gid)
+                self._chown(path, owner, group)
+                tx.on_rollback(f"chown {path}", lambda: os.chown(path, *before))
+                self.ctx.console.ok(f"{path}: owner -> {owner}:{group}")
             return
         if self.ctx.dry_run:
             self.ctx.console.dry(f"would chmod {mode:o} {path} (was {current:o})")
@@ -1639,6 +1797,20 @@ class Installer:
         tx.on_rollback(f"chmod {current:o} {path}", lambda: os.chmod(path, current))
         self._chown(path, owner, group)
         self.ctx.console.ok(f"{path}: mode {current:o} -> {mode:o}")
+
+    def _owned_by(self, st: os.stat_result, owner: str, group: str) -> bool:
+        if self.ctx.paths.root != Path("/") or not self.ctx.is_root():
+            return True  # relocated test trees: ownership is not managed
+        import grp  # noqa: PLC0415 - POSIX only
+        import pwd  # noqa: PLC0415
+
+        try:
+            return (
+                pwd.getpwuid(st.st_uid).pw_name == owner
+                and grp.getgrgid(st.st_gid).gr_name == group
+            )
+        except KeyError:
+            return False
 
     def _chown(self, path: Path, user: str, group: str) -> None:
         if self.ctx.paths.root != Path("/") or not self.ctx.is_root():
@@ -1849,7 +2021,10 @@ class Installer:
         self._verify_updates()
         checks: list[Any] = []
         if self.state.monitoring_api is not None and self.state.monitoring:
-            checks += list(self.state.monitoring_api[2](self.ctx, self.state.monitoring))
+            # settle: services started seconds ago (Loki 503, targets not scraped yet).
+            checks += list(
+                self.state.monitoring_api[2](self.ctx, self.state.monitoring, settle=90.0)
+            )
         if self.state.web_api is not None:
             checks += list(self.state.web_api[3](self.ctx, self.state.web_answers))
         if self.state.tuning_api is not None and self.state.tuning_selected:

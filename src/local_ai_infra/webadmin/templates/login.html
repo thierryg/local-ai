@@ -1,18 +1,34 @@
 {%- import "macros.html" as m -%}
 <!DOCTYPE html>
-<html lang="{{ current_language() }}">
+<html lang="{{ current_language() }}"{% if theme_attribute() %} data-theme="{{ theme_attribute() }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta name="robots" content="noindex, nofollow">
   <title>{{ _("Sign in") }} · local-ai admin</title>
+  <link rel="icon" type="image/svg+xml" href="/admin/static/img/logo-icon.svg">
+  <link rel="stylesheet" href="/admin/static/css/pico.min.css">
+  <link rel="stylesheet" href="/admin/static/css/lai-theme.css">
   <link rel="stylesheet" href="/admin/static/css/admin.css">
+  <script src="/admin/static/js/lai-shell.js" defer></script>
 </head>
-<body class="login-page">
+<body class="login-page lai-shell">
+<header class="lai-header">
+  <span class="lai-brand"><img src="/admin/static/img/logo-icon.svg" alt="" width="28" height="28"> local-ai <span class="lai-suffix">admin</span></span>
+  <div class="lai-tools">
+    {{ m.language_form(csrf, request) }}
+    {{ m.theme_form(csrf, request) }}
+  </div>
+</header>
+<div class="lai-scroll lai-backdrop">
 <main id="main" class="login-card">
-  <h1><span aria-hidden="true">&#9670;</span> local-ai <span class="muted">{{ _("admin console") }}</span></h1>
-  {{ m.language_form(csrf, request) }}
+  <div class="auth-hero">
+    <img src="/admin/static/img/logo-icon.svg" alt="" width="56" height="56">
+    <p class="lai-name">local-ai</p>
+    <p class="lai-tagline">{{ _("Local AI, made simple.") }}</p>
+  </div>
+  <h1>{{ _("Sign in") }} <span class="muted">{{ _("admin console") }}</span></h1>
   {% if dev %}<p class="badge warn">{{ _("Development mode: demo data") }}</p>{% endif %}
   {% if error %}<div class="notice notice-error" role="alert"><span aria-hidden="true">&#10006;</span> <strong>{{ _("Error:") }}</strong> {{ error }}</div>{% endif %}
   {% if setup_needed %}<div class="notice notice-warn" role="status"><span aria-hidden="true">&#9888;</span> {{ _("No administrator account exists. Run %(command)s on the server.", command=m.code("sudo local-ai web set-password --user admin")) }}</div>{% endif %}
@@ -27,5 +43,7 @@
   </form>
   <p class="muted small">{{ _("Sessions expire after %(minutes)s minutes of inactivity. All actions are audited.", minutes=web.session_idle_minutes if web else 30) }}</p>
 </main>
+</div>
+{% include "_statusbar.html" %}
 </body>
 </html>

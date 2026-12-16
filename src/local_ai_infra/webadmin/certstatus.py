@@ -8,7 +8,8 @@ status file written by ``local-ai-cert-check.service``).
 For each site three views are combined:
 
 * **served** - what clients actually get: a TLS handshake to ``127.0.0.1:<port>`` with
-  SNI = the configured name. The chain is read with verification disabled, then a second
+  SNI = the configured name (the address itself when the name is an IP: no SNI then).
+  The chain is read with verification disabled, then a second
   handshake verifies it against the system trust store (or the Caddy local CA root for
   ``tls internal``); hostname matching is computed separately so both verdicts are shown.
 * **stored** - Caddy's storage (``$XDG_DATA_HOME/caddy/certificates/<issuer>/<name>/``):
@@ -905,10 +906,12 @@ def check_certificates(
         ],
         "internal": ["local"],
     }.get(settings.tls_mode, [])
+    from local_ai_infra.webadmin.setup import probe_address
+
     stamp = now()
     results = []
     for site in sites_for(ctx, settings):
-        served = probe("127.0.0.1", site.port, site.server_name, cafile)
+        served = probe(probe_address(site.server_name), site.port, site.server_name, cafile)
         stored: Stored | None = None
         if settings.tls_mode != "provided":
             stored = read_stored(data, site.server_name, preferred)

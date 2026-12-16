@@ -3,6 +3,10 @@
 Ogni pagina ha un selettore **Lingua** nell'intestazione, anche prima dell'accesso (pagina di accesso,
 link di invito, questa guida).
 
+Dopo l'accesso, la lingua, il tema (Sistema, Chiaro, Scuro) e lo schermo intero si trovano nelle
+impostazioni rapide in cima al pannello delle notifiche: fai clic sulla campanella in alto a destra, o sul
+codice della lingua nella barra di stato in fondo allo schermo.
+
 - Dopo l'accesso, la Sua scelta viene salvata nel Suo account: La segue su ogni dispositivo e imposta anche
   la lingua delle e-mail che riceve (invito, reimpostazione della password, avvisi).
 - In **Il mio account**, **Automatica** ripristina l'impostazione predefinita: la lingua del Suo browser quando è

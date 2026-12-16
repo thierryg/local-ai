@@ -19,7 +19,7 @@ The application listens on the loopback interface only; it is never exposed dire
 | Concern | Choice | Why |
 |---|---|---|
 | Backend | FastAPI + Uvicorn (1 worker), Jinja2 | Typed, small, same language as the CLI; server-side rendering keeps the UI fast and auditable |
-| Front-end | htmx 2.0.11, vendored with SRI and its license; one handcrafted CSS file | No npm build chain, no CDN at runtime, works under a strict CSP |
+| Front-end | htmx 2.0.11, vendored with SRI and its license; Pico.css 2.1.1 (MIT, vendored, SHA-256 pinned) under the shared `lai-theme.css` identity and the console stylesheet | No npm build chain, no CDN at runtime, works under a strict CSP |
 | TLS front | Caddy 2.11.9 (pinned SHA-256) or the distribution package | Automatic ACME with renewal, internal CA, small configuration |
 | Passwords | argon2id (argon2-cffi defaults, RFC 9106 profile) | Memory-hard; preferred over scrypt/bcrypt for new systems |
 | Charts | Inline SVG sparklines; Grafana for history | Grafana is linked, never rebuilt |
@@ -135,8 +135,9 @@ storage and to restore file ownership after a rollback.
 ## Pages
 
 The sidebar is grouped (Overview, Inference, Hardware, Access, Operations, Observability,
-Security, Settings); groups collapse and remember their state, and the sidebar becomes a
-menu on narrow screens. A theme switch (system / light / dark) sits in the top bar.
+Security, Settings); groups collapse and remember their state, and on screens up to 768 px
+wide the sidebar becomes a drawer opened by the menu button at the top left. The screen
+layout is described in [Screen layout](#screen-layout-web-os-shell).
 
 Dashboard (live numbers, hardware changes, security card, TLS certificates card),
 Inventory, Models, Runtimes (actions, logs, whitelisted configuration with diff and
@@ -153,6 +154,75 @@ Console modules add their sidebar entries with
 
 Live values refresh every 2/5/15 s or never (selector stored in the browser); polling
 pauses when the tab is hidden.
+
+### Screen layout (web-OS shell)
+
+Both web UIs (this console and the web chat) fill the whole browser window (`100dvh`, no
+centered column) like a small desktop OS, from top to bottom:
+
+- **Top bar**: logo, then on the right the **notification bell** with the number of current
+  notices. Before sign-in the top bar holds the language and theme forms instead.
+- **Content area**: the only part that scrolls. In the console the sidebar stays on the left
+  (a drawer on narrow screens, closed with `Esc` or a click outside).
+- **Status bar** (bottom, compact, monospace values): connection state (online / offline),
+  one dot per runtime (llama.cpp, vLLM, Ollama: green up, amber unhealthy, red failed,
+  hollow stopped), the served model, CPU %, RAM %, GPU utilization and VRAM % (when the host
+  has a GPU), the number of active alerts, the security status, the clock in the display
+  time zone, the signed-in user and a **full screen** button (Fullscreen API, shown only when
+  the browser supports it). On phones the host numbers are hidden; the bar scrolls sideways.
+  On the login pages it shows only the connection state and the clock.
+
+The bell (or the user name in the status bar) opens the **notification panel**, which slides
+down from the top: quick settings first (theme System / Light / Dark, full screen, language,
+signed-in user, Grafana, Sign out), then the notifications, most urgent first:
+
+| Source | Example | Link |
+| --- | --- | --- |
+| Active alerts of the metrics snapshot | Disk / above 90 % | Dashboard |
+| Security scan warnings | No vulnerability scan has run yet | Security |
+| TLS certificate and OS-update banners | Certificate expires in 5 days | Certificates, Updates |
+| Pending OS package updates | 12 package updates are pending (3 security) | Updates |
+| Background jobs finished or failed in the last 24 h (5 most recent) | Job failed: Upgrade | Job page |
+
+A notice not seen yet in the browser tab also appears as a **toast** at the top (announced to
+screen readers through an `aria-live` region; it disappears after a few seconds or with its
+close button). Flash messages (the result of a form) are shown in the page and turned into a
+toast when script runs.
+
+The live parts come from `GET /admin/partials/shell` (session required, read-only, HTML
+fragment rendered and translated by the server). `lai-shell.js` fetches it every 15 seconds
+(the dashboard's **Auto-refresh** selector set to **off** stops it), not while the tab is
+hidden, and once more when the tab comes back. Without script the
+bell is a plain link to **`/admin/notifications`**, a page with the same list and quick
+settings, and every form still works. `Esc` closes the panel and the drawer, focus moves into
+the panel and back to the button, and animations are off when the system asks for reduced
+motion. `lai-shell.js` is the same file in both UIs (`webadmin/static/js/`,
+`webchat/static/`) and contains no text of its own: everything it shows comes from the page.
+
+### Look and theme
+
+Both web UIs (this console and the web chat) share one visual identity: the local-ai logo
+top left, a flat dark-first palette (graphite surfaces, cyan accent, light mode too),
+system fonts only, monospace for technical values. The CSS is
+[Pico.css](https://picocss.com) 2.1.1, vendored and pinned (`config/web-versions.toml`,
+`[pico]`), with `lai-theme.css` on top (brand tokens `--lai-*` mapped onto Pico's
+`--pico-*` variables) and `admin.css` for the console layouts. Pico's built-in icons are
+`data:` URIs, which the CSP refuses (`img-src 'self'`): the same drawings are served as files
+(`static/css/icons/pico-*.svg`).
+
+The theme switch has three buttons: **System** (default, follows the browser's
+`prefers-color-scheme`), **Light** and **Dark**. It is a plain form (`POST /admin/theme`), no
+script needed. Signed in, the choice is saved in the administrator's account
+(`admins.json`, field `theme`); it is also kept in a `theme` cookie (one year, `SameSite=Lax`,
+`Secure`) so that the login page uses it. The page is rendered with
+`<html data-theme="light|dark">` (no attribute for System), so there is no flash of the wrong
+colors.
+
+Logo files (original artwork: a flat penguin whose belly is a server rack, wired to circuit
+traces, on a cyan tile), identical in `webadmin/static/img/` and `webchat/static/`:
+`logo-icon.svg` (square icon, also the favicon), `logo.svg` (icon + "local-ai" wordmark, for
+light backgrounds), `logo-dark.svg` (wordmark for dark backgrounds), `logo-mono.svg`
+(single color, `currentColor`).
 
 ### Language
 
@@ -330,5 +400,5 @@ Certificates page) and a temporary root; the generated admin password is written
 ## Versions (checked 2026-12-15)
 
 fastapi 0.168.1, uvicorn 0.57.0, Jinja2 3.1.6, python-multipart 0.0.34, argon2-cffi
-25.1.0, cryptography 51.0.1 (extra `web`); htmx 2.0.11 (0BSD); Caddy 2.11.9
-(Apache-2.0).
+25.1.0, cryptography 51.0.1 (extra `web`); htmx 2.0.11 (0BSD); Pico.css 2.1.1 (MIT,
+checked 2026-12-16); Caddy 2.11.9 (Apache-2.0).

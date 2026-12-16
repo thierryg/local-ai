@@ -305,6 +305,42 @@ def test_install_writes_secure_files(
     calls = app_ctx.runner.calls  # type: ignore[union-attr]
     assert ("systemctl", "enable", units.CADDY_UNIT) in calls
     assert all(isinstance(arg, str) for call in calls for arg in call)
+    # The units list /var/backups/local-ai in ReadWritePaths=: it must exist (226/NAMESPACE
+    # otherwise), root-owned, group-writable and sticky for the console's transactions.
+    backups = paths.backups
+    assert backups.is_dir()
+    assert oct(backups.stat().st_mode & 0o7777) == "0o1770"
+    assert ("chown", "root:local-ai", str(backups)) in calls
+
+
+def test_existing_backups_dir_is_prepared_with_undo(app_ctx: AppContext) -> None:
+    backups = app_ctx.paths.backups
+    backups.mkdir(parents=True)
+    backups.chmod(0o700)
+    with app_ctx.transaction("web-setup") as tx:
+        setup._ensure_backups_dir(app_ctx, tx, "local-ai")
+        runs = {a.description: a.details for a in tx.actions if a.kind == "run"}
+    calls = app_ctx.runner.calls  # type: ignore[union-attr]
+    assert ("chmod", "1770", str(backups)) in calls
+    assert runs["backups directory mode (sticky, group-writable)"]["undo"] == [
+        "chmod",
+        "700",
+        str(backups),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "address"),
+    [
+        ("ai.example.org", "127.0.0.1"),
+        ("172.16.0.6", "172.16.0.6"),  # no SNI for an IP: probe the address itself
+        ("[fd00::6]", "fd00::6"),
+    ],
+)
+def test_probe_address(name: str, address: str) -> None:
+    from local_ai_infra.webadmin.setup import probe_address  # noqa: PLC0415
+
+    assert probe_address(name) == address
 
 
 def test_verify_with_fake_probes(app_ctx: AppContext, tmp_path: Path) -> None:
@@ -337,3 +373,42 @@ def test_verify_with_fake_probes(app_ctx: AppContext, tmp_path: Path) -> None:
 
     failed = verify_web_console(app_ctx, answers, probe=down, plain_probe=down, attempts=1, delay=0)
     assert not all(c.ok for c in failed)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        ("internal", 11 * 3600.0, True),  # 12 h leaf of Caddy's local CA: normal
+        ("internal", -60.0, False),  # expired: renewal is broken
+        ("letsencrypt", 3 * 86400.0, False),  # public CA: < 7 days is a renewal problem
+        ("letsencrypt", 60 * 86400.0, True),
+    ],
+)
+def test_certificate_validity_by_tls_mode(
+    app_ctx: AppContext,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    case: tuple[str, float, bool],
+) -> None:
+    import time  # noqa: PLC0415
+
+    mode, left, ok = case
+
+    from local_ai_infra.webadmin import caddy  # noqa: PLC0415
+
+    app_ctx.runner.script[("systemctl", "is-active")] = (0, "active\n", "")  # type: ignore[union-attr]
+    extra = {}
+    if mode != "internal":
+        extra = {"domain": "ai.example.org", "acme_email": "o@example.org"}
+    answers = collect(app_ctx, tls_mode=mode, admin_password_file=password_file(tmp_path), **extra)
+    monkeypatch.setattr(caddy.CaddyLayout, "local_ca_root", lambda self: Path(__file__))
+
+    def probe(*args, **kwargs) -> ProbeResult:  # type: ignore[no-untyped-def]
+        return ProbeResult(200, {}, cert_not_after=time.time() + left)
+
+    def plain(*args, **kwargs) -> ProbeResult:  # type: ignore[no-untyped-def]
+        return ProbeResult(308, {})
+
+    checks = verify_web_console(app_ctx, answers, probe=probe, plain_probe=plain, attempts=1)
+    cert = next(c for c in checks if c.name == "certificate validity")
+    assert cert.ok is ok, cert.detail

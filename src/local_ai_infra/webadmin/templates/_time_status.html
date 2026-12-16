@@ -3,8 +3,8 @@
 {%- if user and time_badge is defined -%}
 {%- set tb = time_badge() -%}
 {%- if tb -%}
-<a class="timebadge muted small" href="/admin/time" title="{{ _('Server time: %(zone)s (UTC%(offset)s)', zone=tb.zone, offset=tb.utc_offset) }}">
-  <time datetime="{{ tb.iso }}">{{ tb.time }}</time> {{ tb.abbreviation }}
+<a class="timebadge sb-item" href="/admin/time" title="{{ _('Server time: %(zone)s (UTC%(offset)s)', zone=tb.zone, offset=tb.utc_offset) }}">
+  <time datetime="{{ tb.iso }}" data-clock data-zone="{{ tb.zone }}">{{ tb.time }}</time> {{ tb.abbreviation }}
   {%- if tb.sync == "ok" %} <span class="badge ok">{{ _("NTP OK") }}</span>
   {%- elif tb.sync == "warn" %} <span class="badge warn">{{ _("NTP not synchronized") }}</span>{%- endif -%}
 </a>

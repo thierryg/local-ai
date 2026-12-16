@@ -349,3 +349,17 @@ def test_cli_json_and_exit_code(app_ctx: AppContext, monkeypatch: pytest.MonkeyP
     assert {c["section"] for c in payload["checks"]} == {"config"}
     result = CliRunner().invoke(_cli(app_ctx), ["doctor", "--section", "bogus"])
     assert result.exit_code == int(ExitCode.USAGE)
+
+
+@pytest.mark.parametrize(("result", "status"), [("success", OK), ("exit-code", FAIL)])
+def test_idle_oneshot_unit_is_ok_unless_its_last_run_failed(
+    app_ctx: AppContext, fake_root: Path, runner: FakeRunner, result: str, status: str
+) -> None:
+    """Timer-run oneshots (updates, scans, cert checks) are 'inactive, static' between runs."""
+    install_llama(fake_root)
+    runner.available.add("systemctl")
+    runner.script[("systemctl", "is-active")] = (3, "inactive\n", "")
+    runner.script[("systemctl", "is-enabled")] = (0, "static\n", "")
+    runner.script[("systemctl", "show")] = (0, f"Type=oneshot\nResult={result}\n", "")
+    report = run_doctor(app_ctx, sections=["units"], probes=probes())
+    assert by(report, "units")[0].status == status

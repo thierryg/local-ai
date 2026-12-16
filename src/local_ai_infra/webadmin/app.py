@@ -44,6 +44,7 @@ from local_ai_infra.i18n import web as i18n_web
 from local_ai_infra.i18n.languages import BY_CODE as LANGUAGES_BY_CODE
 from local_ai_infra.i18n.languages import SOURCE_LANGUAGE
 from local_ai_infra.settings.web import WebSettings
+from local_ai_infra.updates import store as updates_store
 from local_ai_infra.webadmin import (
     ai,
     cert_view,
@@ -53,8 +54,10 @@ from local_ai_infra.webadmin import (
     navigation,
     operations,
     security_view,
+    shell,
     ui,
 )
+from local_ai_infra.webadmin import theme as themes
 from local_ai_infra.webadmin.inventory import (
     InventoryCache,
     InventoryRefresher,
@@ -273,6 +276,8 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
     templates.env.globals["sparkline"] = lambda *a, **k: Markup(ui.sparkline(*a, **k))  # noqa: S704 - built from numbers, escaped label
     templates.env.globals["ratio"] = ui.ratio
     i18n_web.install(templates.env, [STATIC_DIR / "js" / "admin.js", STATIC_DIR / "js" / "ai.js"])
+    themes.install(templates.env)
+    templates.env.globals["runtime_dot"] = shell.runtime_dot
     app.mount("/admin/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
     # -- middleware ---------------------------------------------------------------------
@@ -293,15 +298,17 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
 
     time_display = i18n_web.TimeDisplay(state.ctx)
 
-    def request_language(request: Request) -> tuple[str, Any]:
-        """Language (admin preference, cookie, Accept-Language, default) and display time."""
+    def request_language(request: Request) -> tuple[str, str, Any]:
+        """Language (admin preference, cookie, Accept-Language, default), color theme (admin
+        preference, cookie, system) and display time."""
         session = _session_of(request)
         name = (session.user or session.mfa_user) if session is not None else None
         admin = state.admins.load().get(name) if name else None
         preference = admin.language if admin is not None else None
         lang = i18n_web.resolve(preference, request.cookies, request.headers.get("accept-language"),
                                 state.settings.default_language)  # fmt: skip
-        return lang, time_display.get()
+        theme = themes.resolve(admin.theme if admin is not None else None, request.cookies)
+        return lang, theme, time_display.get()
 
     @app.middleware("http")
     async def language(
@@ -310,17 +317,19 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
         if request.url.path.startswith("/admin/static/") or request.url.path == "/admin/healthz":
             return await call_next(request)
         try:
-            lang, (tz, display) = await run_in_threadpool(request_language, request)
+            lang, theme, (tz, display) = await run_in_threadpool(request_language, request)
         except (LocalAIError, OSError, ValueError):
-            lang, tz, display = state.settings.default_language, dt.UTC, "server"
+            lang, theme, tz, display = state.settings.default_language, "system", dt.UTC, "server"
         if request.url.path.startswith("/admin/api/"):
             lang = SOURCE_LANGUAGE  # the JSON API (machine clients) stays English
         token = i18n.set_language(lang)
+        theme_token = themes.set_theme(theme)
         time_tokens = i18n.set_time(tz, display)
         try:
             response = await call_next(request)
         finally:
             i18n.reset_time(time_tokens)
+            themes.reset(theme_token)
             i18n.reset_language(token)
         response.headers.setdefault("Content-Language", lang)
         return response
@@ -521,6 +530,34 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
                                    samesite="lax")  # fmt: skip
         return response
 
+    @app.post("/admin/theme")
+    async def choose_theme(request: Request) -> Response:
+        """Theme switcher of the header (no JavaScript needed): ``system``, ``light`` or
+        ``dark``. Signed in: CSRF-checked and saved in the admin's account; always kept in the
+        ``theme`` cookie too, for the login page."""
+        form = await form_of(request)
+        theme = form.get("theme", "").strip().lower() or themes.SYSTEM
+        if themes.check(theme) is None:
+            raise HTTPException(400, gettext("Unknown theme."))
+        session = _session_of(request)
+        user = session.user if session is not None else None
+        if session is not None and user is not None and user in state.admins.load():
+            if not constant_time_equal(form.get("csrf_token", ""), session.csrf):
+                raise HTTPException(403, gettext("Invalid or missing CSRF token."))
+
+            def save() -> None:
+                with state.ctx.transaction("web-set-theme") as tx:
+                    state.admins.set_theme(tx, user, theme)
+
+            _, err = await run_in_threadpool(attempt, save)
+            if err:
+                session.flash.append(("error", err))
+        elif not i18n_web.same_origin(request.headers):
+            raise HTTPException(403, gettext("Cross-site request refused."))
+        response = RedirectResponse(_safe_next(form.get("next")), status_code=303)
+        themes.set_cookie(response, theme, secure=state.cookie_secure)
+        return response
+
     @app.get("/admin/login", response_class=HTMLResponse)
     def login_form(request: Request, next: str | None = None) -> Response:
         session = session_of(request)
@@ -650,6 +687,38 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
             "security": security_summary(),
             "certs": cert_summary(),
         }
+
+    # -- web-OS shell: notification shade and status bar (webadmin/shell.py) -------------
+    def shell_data() -> dict[str, Any]:
+        snap, _ = attempt(state.latest_snapshot)
+        runtimes, _ = attempt(state.services.runtimes.list)
+        security = security_summary()
+        pending, _ = attempt(lambda: updates_store.read_json(updates_store.pending_file(
+            state.ctx.paths)))  # fmt: skip
+        banners = [
+            cert_view.banner(state.certs.peek()) if state.certs is not None else None,
+            updates_banner(state.ctx),
+        ]
+        jobs = [j.to_dict(with_lines=False) for j in state.jobs.list()]
+        notices = shell.admin_notices(snapshot=snap, security=security, banners=banners,
+                                      pending=pending, jobs=jobs)  # fmt: skip
+        return {
+            "notices": notices,
+            "snap": snap or {},
+            "runtimes": runtimes or [],
+            "served": shell.served_model(runtimes or []),
+            "gpu": shell.gpu_summary(snap),
+            "alerts": len((snap or {}).get("alerts") or []),
+            "security": security,
+        }
+
+    @app.get("/admin/partials/shell", response_class=HTMLResponse)
+    def shell_partial(request: Request, p: AdminDep) -> Response:
+        return render(request, "_shell.html", p, **shell_data())
+
+    @app.get("/admin/notifications", response_class=HTMLResponse)
+    def notifications_page(request: Request, p: AdminDep) -> Response:
+        return render(request, "notifications.html", p, page="notifications", **shell_data())
 
     @app.get("/admin/", response_class=HTMLResponse)
     def dashboard(request: Request, p: AdminDep) -> Response:

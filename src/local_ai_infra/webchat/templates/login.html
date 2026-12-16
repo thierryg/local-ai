@@ -2,7 +2,12 @@
 {% block title %}{{ _("Log in") }}{% endblock %}
 {% set body_class = "narrow" %}
 {% block body %}
-<main class="card">
+<main class="card auth-card">
+  <div class="auth-hero">
+    <img src="/_auth/static/logo-icon.svg" alt="" width="56" height="56">
+    <p class="lai-name">local-ai</p>
+    <p class="lai-tagline">{{ _("Local AI, made simple.") }}</p>
+  </div>
   <h1>{{ _("Log in") }}</h1>
   {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}

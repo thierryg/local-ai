@@ -1,17 +1,6 @@
-{#- Language selector: POST without JavaScript, back to the current page ("next"). -#}
-{% macro language_form() -%}
-<form method="post" action="/_auth/language" class="inline langform">
-  {% if csrf %}<input type="hidden" name="csrf_token" value="{{ csrf }}">{% endif %}
-  <input type="hidden" name="next" value="{{ return_path(request) }}">
-  <label for="lang-select" class="small">{{ _("Language") }}</label>
-  <select id="lang-select" name="language">
-    {% for code, name in language_choices() %}<option value="{{ code }}" lang="{{ code }}"{% if code == current_language() %} selected{% endif %}>{{ name }}</option>{% endfor %}
-  </select>
-  <button type="submit" class="small">{{ _("Apply") }}</button>
-</form>
-{%- endmacro %}
+{%- import "_macros.html" as ui with context -%}
 <!DOCTYPE html>
-<html lang="{{ current_language() }}">
+<html lang="{{ current_language() }}"{% if theme_attribute() %} data-theme="{{ theme_attribute() }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,31 +8,70 @@
   <meta name="referrer" content="no-referrer">
   {% if csrf %}<meta name="csrf-token" content="{{ csrf }}">{% endif %}
   <title>{% block title %}{{ _("Chat") }}{% endblock %} - local-ai</title>
+  <link rel="icon" type="image/svg+xml" href="/_auth/static/logo-icon.svg">
+  <link rel="stylesheet" href="/_auth/static/pico.min.css">
+  <link rel="stylesheet" href="/_auth/static/lai-theme.css">
   <link rel="stylesheet" href="/_auth/static/chat.css">
   <script src="/_auth/static/chat.js" defer></script>
+  <script src="/_auth/static/lai-shell.js" defer></script>
   <script type="application/json" id="lai-i18n">{{ js_catalog()|tojson }}</script>
   {% block head %}{% endblock %}
 </head>
-<body class="{{ body_class|default("") }}" data-history="{{ '1' if history_enabled else '0' }}" data-time-display="{{ time_display() }}">
-{% if user %}
-<header class="banner">
-  <span class="brand">{% if builtin %}<a href="/">local-ai {{ _("chat") }}</a>{% else %}local-ai{% endif %}</span>
-  <nav class="who">
-    <span class="name" title="{{ user.username }}">{{ user.display_name or user.username }}</span>
-    {% if not who.restricted %}<a href="/_auth/account">{{ _("My account") }}</a>
-    {% if not user.is_sso %}<a href="/_auth/password">{{ _("Change password") }}</a>{% endif %}{% endif %}
-    <a href="/_auth/guide">{{ _("Help") }}</a>
-    {% include "_time_status.html" ignore missing %}
-    {{ language_form() }}
-    <form method="post" action="/_auth/logout" class="inline">
-      <input type="hidden" name="csrf_token" value="{{ csrf }}">
-      <button type="submit" class="link">{{ _("Log out") }}</button>
-    </form>
-  </nav>
+{% set shell = user and not who.restricted %}
+<body class="lai-shell {{ body_class|default("") }}" data-history="{{ '1' if history_enabled else '0' }}" data-time-display="{{ time_display() }}"{% if shell %} data-shell-url="/_auth/shell" data-shell-poll="20"{% endif %}>
+<header class="lai-header banner">
+  {% if body_class == "chat" %}<button class="lai-iconbtn lai-drawer-btn" type="button" data-drawer-toggle aria-controls="sidebar" aria-expanded="false">{{ ui.shell_icon("menu") }}<span class="sr-only">{{ _("Conversations") }}</span></button>{% endif %}
+  {% if builtin and user %}<a class="lai-brand brand" href="/">{% else %}<span class="lai-brand brand">{% endif %}<img src="/_auth/static/logo-icon.svg" alt="" width="28" height="28"> local-ai{% if builtin %} <span class="lai-suffix">{{ _("chat") }}</span>{% endif %}{% if builtin and user %}</a>{% else %}</span>{% endif %}
+  <div class="lai-tools">
+    {% if user %}
+    <nav class="who{% if shell %} who-wide{% endif %}">
+      <span class="name" title="{{ user.username }}">{{ user.display_name or user.username }}</span>
+      {% if not who.restricted %}<a href="/_auth/account">{{ _("My account") }}</a>
+      {% if not user.is_sso %}<a href="/_auth/password">{{ _("Change password") }}</a>{% endif %}{% endif %}
+      <a href="/_auth/guide">{{ _("Help") }}</a>
+      <form method="post" action="/_auth/logout" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        <button type="submit" class="link">{{ _("Log out") }}</button>
+      </form>
+    </nav>
+    {% endif %}
+    {% if shell %}
+    <a class="lai-iconbtn lai-bell" href="/_auth/notifications" data-shade-toggle aria-controls="lai-shade" aria-expanded="false">{{ ui.shell_icon("bell") }}<span class="sr-only">{{ _("Notifications") }}</span><span id="lai-live-count" class="lai-bell-count" hidden></span></a>
+    {% else %}
+    {{ ui.language_form() }}
+    {{ ui.theme_form() }}
+    {% endif %}
+  </div>
 </header>
-{% else %}
-<div class="langbar">{{ language_form() }}</div>
+{% if shell %}
+<div id="lai-shade" class="lai-shade" role="dialog" aria-modal="false" aria-labelledby="lai-shade-title" hidden>
+  <div class="lai-shade-inner">
+    {{ ui.quick_settings("lang-select-shade") }}
+    <div class="lai-shade-head">
+      <h2 id="lai-shade-title">{{ _("Notifications") }}</h2>
+      <a class="small" href="/_auth/notifications">{{ _("All notifications") }}</a>
+    </div>
+    <ul id="lai-live-notices" class="lai-notices" aria-busy="true"></ul>
+    <button type="button" class="lai-shade-close" data-shade-close>{{ _("Close") }}</button>
+  </div>
+</div>
+<div id="lai-toasts" class="lai-toasts" role="status" aria-live="polite"></div>
+<template id="lai-toast-tpl"><div class="lai-toast"><span class="lai-toast-text"></span> <a class="lai-toast-link" href="/_auth/notifications">{{ _("Details") }}</a> <button type="button" class="lai-toast-close" data-toast-close aria-label="{{ _("Close") }}">&#10005;</button></div></template>
 {% endif %}
+<div class="lai-scroll{% if not user %} lai-backdrop{% endif %}">
 {% block body %}{% endblock %}
+</div>
+<footer class="lai-statusbar" aria-label="{{ _("Status bar") }}">
+  <span class="sb-item sb-conn" data-connection="unknown"><span class="sb-dot" aria-hidden="true"></span><span class="sb-online">{{ _("Online") }}</span><span class="sb-offline">{{ _("Offline") }}</span></span>
+  {% if shell %}<div id="lai-live-status" class="sb-live"></div>{% endif %}
+  <span class="sb-spacer"></span>
+  {% if shell %}
+  <button type="button" class="sb-item sb-optional" data-shade-open aria-controls="lai-shade" aria-expanded="false"><span class="sr-only">{{ _("Language") }}</span>{{ current_language()|upper }}</button>
+  <button type="button" class="sb-item sb-optional" data-shade-open aria-controls="lai-shade" aria-expanded="false">{{ ui.theme_icon(current_theme()) }}<span class="sr-only">{{ _("Theme") }}</span></button>
+  {% endif %}
+  {% if user %}{% include "_time_status.html" ignore missing %}{% else %}<time class="sb-item" data-clock></time>{% endif %}
+  {% if shell %}<button type="button" class="sb-item sb-user" data-shade-open aria-controls="lai-shade" aria-expanded="false">{{ ui.shell_icon("user") }} {{ user.username }}</button>{% endif %}
+  <button type="button" class="sb-item" data-fullscreen hidden aria-pressed="false" title="{{ _("Full screen") }}">{{ ui.shell_icon("fullscreen") }}<span class="sr-only">{{ _("Full screen") }}</span></button>
+</footer>
 </body>
 </html>

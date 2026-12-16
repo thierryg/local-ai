@@ -63,6 +63,19 @@ def _reload_sentinel(ctx: AppContext, tx: Transaction, restart: str | None = Non
     tx.on_rollback("reload systemd units" + (f" and restart {restart}" if restart else ""), undo)
 
 
+def _try_restart_if_loaded(ctx: AppContext, tx: Transaction, unit: str) -> None:
+    """``systemctl try-restart`` restarts a running unit, but fails (exit 5) when the unit does
+    not exist yet: on a first install the optimizations are applied before the runtime unit
+    is written, and the new drop-in is read when that unit first starts."""
+    shown = ctx.cmd.run(
+        ["systemctl", "show", "-p", "LoadState", "--value", unit], mutating=False, check=False
+    )
+    if shown.dry_run or shown.stdout.strip() == "loaded":
+        tx.run(["systemctl", "try-restart", unit])
+    else:
+        ctx.console.info(f"{unit} not installed yet: the drop-in applies when it first starts")
+
+
 def _sysfs_write_sentinel(ctx: AppContext, tx: Transaction, path: str, value: str) -> None:
     def undo() -> None:
         ctx.cmd.run(["tee", path], stdin=value + "\n")
@@ -204,14 +217,14 @@ class LlamaDropInOptimization(Optimization):
         _reload_sentinel(ctx, tx, LLAMA_UNIT)
         if self._file(ctx).upsert(tx, self.id, self.directives()):
             tx.run(["systemctl", "daemon-reload"])
-            tx.run(["systemctl", "try-restart", LLAMA_UNIT])
+            _try_restart_if_loaded(ctx, tx, LLAMA_UNIT)
         return {}
 
     def revert(self, ctx: AppContext, tx: Transaction, previous: Mapping[str, str]) -> None:
         _reload_sentinel(ctx, tx, LLAMA_UNIT)
         if self._file(ctx).drop(tx, self.id):
             tx.run(["systemctl", "daemon-reload"])
-            tx.run(["systemctl", "try-restart", LLAMA_UNIT])
+            _try_restart_if_loaded(ctx, tx, LLAMA_UNIT)
 
 
 @register
@@ -546,6 +559,10 @@ class NvidiaPersistenced(Optimization):
     def applies_when(self, facts: HostFacts) -> Applicability:
         if not facts.nvidia_gpus:
             return Applicability(False, "no NVIDIA GPU")
+        if not any(g.driver or g.usable for g in facts.nvidia_gpus):
+            # The daemon fails to start without a loaded driver (seen on a Kepler card the
+            # current drivers no longer support): enabling it would fail the transaction.
+            return Applicability(False, "NVIDIA driver not loaded (no driver version reported)")
         blocked = _systemd_ready(facts)
         if blocked:
             return blocked

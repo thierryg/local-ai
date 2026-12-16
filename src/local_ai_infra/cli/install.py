@@ -74,6 +74,13 @@ def install(  # noqa: PLR0917 - one parameter per CLI option (Typer)
     no_monitoring: Annotated[
         bool, typer.Option("--no-monitoring", help="Do not install the monitoring/logging stack.")
     ] = False,
+    no_catalog_refresh: Annotated[
+        bool,
+        typer.Option(
+            "--no-catalog-refresh",
+            help="Keep the packaged seed catalog (no model hub queries; offline installs).",
+        ),
+    ] = False,
     monitoring_components: Annotated[
         list[str] | None,
         typer.Option("--monitoring-components", help="Subset of monitoring components (a,b,c)."),
@@ -246,6 +253,7 @@ def install(  # noqa: PLR0917 - one parameter per CLI option (Typer)
             allow_unverified_download=allow_unverified_download,
             expose_lan=expose_lan,
             no_monitoring=no_monitoring,
+            catalog_refresh=not no_catalog_refresh,
             monitoring_components=_csv(monitoring_components),
             no_web=no_web,
             no_api_front=no_api_front,

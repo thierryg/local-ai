@@ -17,6 +17,7 @@ from local_ai_infra.core.errors import (
     UsageError,
     VerificationError,
 )
+from local_ai_infra.hardware.readiness import Verdict
 from local_ai_infra.runtimes.llamacpp import LlamaCpp
 from local_ai_infra.services import installer as installer_mod
 from tests.unit.services.conftest import Harness
@@ -57,6 +58,8 @@ def test_first_install(harness: Harness) -> None:
     token = harness.root / "etc/local-ai/tokens/api.token"
     assert oct(token.stat().st_mode & 0o777) == "0o640"
     assert oct(token.parent.stat().st_mode & 0o777) == "0o750"
+    # Traversable (not listable) by the Caddy account, which must reach etc/local-ai/caddy/.
+    assert oct((harness.root / "etc/local-ai").stat().st_mode & 0o777) == "0o751"
     assert token.read_text().startswith("lai_")
     config = yaml.safe_load((harness.root / "etc/local-ai/config.yaml").read_text())
     assert config["models"]["selected"] == [{"id": "org/tiny-model"}]
@@ -261,6 +264,25 @@ def test_check_only_exit_codes(harness: Harness, verdict: str, code: ExitCode) -
     assert [s.name for s in report.stages] == ["start", "preflight"]
     assert not (harness.root / "etc/local-ai").exists()
     assert _mutating_calls(harness.runner.calls) == []
+
+
+@pytest.mark.parametrize(
+    ("verdict", "code"),
+    [
+        (Verdict.READY, ExitCode.OK),
+        (Verdict.READY_WITH_WARNINGS, ExitCode.DEGRADED),
+        (Verdict.NOT_READY, ExitCode.PRECHECK),
+    ],
+)
+def test_check_only_accepts_the_real_verdict_enum(
+    harness: Harness, verdict: Verdict, code: ExitCode
+) -> None:
+    """hardware.readiness returns a StrEnum with lower-case values, not upper-case strings:
+    a READY_WITH_WARNINGS host must not be reported (and refused) as NOT_READY."""
+    harness.fakes.verdict = verdict
+    report = harness.run(check_only=True)
+    assert report.exit_code is code
+    assert report.verdict == verdict.name
 
 
 def test_not_ready_stops_unless_forced(harness: Harness) -> None:
@@ -487,6 +509,31 @@ def test_existing_tokens_dir_upgraded_to_0750(harness: Harness) -> None:
     assert oct(secret.stat().st_mode & 0o777) == "0o600"  # other secrets stay root-only
 
 
+def test_existing_etc_dir_made_traversable(harness: Harness) -> None:
+    """A host installed with /etc/local-ai 0750: Caddy (local-ai-caddy) got 'permission
+    denied' on its Caddyfile. The next install fixes the mode; the tokens stay closed."""
+    etc = harness.root / "etc/local-ai"
+    etc.mkdir(parents=True)
+    etc.chmod(0o750)
+    harness.first_run_script()
+    harness.run(models=("org/tiny-model",))
+    assert oct(etc.stat().st_mode & 0o777) == "0o751"
+    assert oct((etc / "tokens").stat().st_mode & 0o777) == "0o750"
+
+
+@pytest.mark.parametrize("existing", [None, 0o750])
+def test_log_dir_writable_by_the_services(harness: Harness, existing: int | None) -> None:
+    """The operation log creates /var/log/local-ai root:root 0750 before the transaction:
+    the console and the chat could not write web-audit.log / chat-audit.log."""
+    logs = harness.root / "var/log/local-ai"
+    if existing is not None:
+        logs.mkdir(parents=True)
+        logs.chmod(existing)
+    harness.first_run_script()
+    harness.run(models=("org/tiny-model",))
+    assert oct(logs.stat().st_mode & 0o7777) == "0o1770"
+
+
 def test_tokens_dir_mode_restored_on_failed_install(harness: Harness) -> None:
     tokens = harness.root / "etc/local-ai/tokens"
     tokens.mkdir(parents=True)
@@ -496,3 +543,46 @@ def test_tokens_dir_mode_restored_on_failed_install(harness: Harness) -> None:
     with pytest.raises(VerificationError):
         harness.run(models=("org/tiny-model",))
     assert oct(tokens.stat().st_mode & 0o777) == "0o700"
+
+
+def test_new_wheel_restarts_the_tool_services(
+    harness: Harness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """pip install of a new wheel + local-ai install: the chat service kept the old code."""
+    build = {"version": "1.0", "build": "aaa"}
+    monkeypatch.setattr(installer_mod, "tool_build", lambda: dict(build))
+    monkeypatch.setattr(installer_mod.systemd, "systemd_available", lambda _ctx: True)
+    harness.first_run_script()
+    harness.run(models=("org/tiny-model",))
+    restarts = [c for c in harness.runner.calls if c[:2] == ("systemctl", "restart")]
+    assert not [c for c in restarts if c[2] in installer_mod.TOOL_UNITS]  # first install
+    marker = harness.root / "var/lib/local-ai/tool-build.json"
+    assert json.loads(marker.read_text())["build"] == "aaa"
+
+    harness.installed_script()
+    harness.runner.script[("systemctl", "is-active")] = (0, "active\n", "")
+    harness.runner.calls.clear()
+    harness.run(models=("org/tiny-model",))  # same build: nothing restarted for it
+    assert ("systemctl", "restart", "local-ai-chat.service") not in harness.runner.calls
+
+    build["build"] = "bbb"
+    harness.runner.calls.clear()
+    harness.run(models=("org/tiny-model",))
+    units = harness.root / "etc/systemd/system"
+    installed = [u for u in installer_mod.TOOL_UNITS if (units / u).exists()]
+    assert installed  # at least the API front in this harness
+    for unit in installer_mod.TOOL_UNITS:
+        restarted = ("systemctl", "restart", unit) in harness.runner.calls
+        assert restarted is (unit in installed), unit
+    assert json.loads(marker.read_text())["build"] == "bbb"
+
+
+def test_console_state_dirs(harness: Harness) -> None:
+    """The console (service account) journals its own transactions, keeps its job state and
+    reads the model catalog: /admin/models, playground and benchmarks answered 500."""
+    harness.first_run_script()
+    harness.run(models=("org/tiny-model",))
+    state = harness.root / "var/lib/local-ai"
+    assert oct((state / "journal").stat().st_mode & 0o7777) == "0o1770"
+    assert oct((state / "catalog").stat().st_mode & 0o7777) == "0o750"
+    assert (state / "web").is_dir()

@@ -1026,6 +1026,10 @@ def probes_from_metrics(text: str) -> list[dict[str, Any]]:
         total = row.pop("_ttft_sum", 0.0)
         row["ttft_ms"] = 1000.0 * total / count if count else None
         row.setdefault("ok", False)
+        # A failed probe exports no throughput (and maybe no timestamp): the templates are
+        # strict, so a missing key made the whole dashboard answer 500 right after login.
+        row.setdefault("tokens_per_s", None)
+        row.setdefault("time", None)
         result.append(row)
     return result
 

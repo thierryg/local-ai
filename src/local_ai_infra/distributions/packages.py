@@ -108,6 +108,12 @@ class PackageManager(ABC):
         return todo
 
 
+APT_LOCK_WAIT = ("-o", "DPkg::Lock::Timeout=600")
+"""Wait up to 10 min for the dpkg lock instead of failing at once (exit 100, "Could not get
+lock"): unattended-upgrades on a fresh host, or an admin's ``apt upgrade``, routinely hold
+it. Supported since apt 1.9.11 (Ubuntu 20.04, Debian 11)."""
+
+
 class Apt(PackageManager):
     name = "apt"
 
@@ -120,8 +126,16 @@ class Apt(PackageManager):
     def install_argv(self, packages: Sequence[str]) -> list[list[str]]:
         env_args = ["env", "DEBIAN_FRONTEND=noninteractive"]
         return [
-            [*env_args, "apt-get", "update"],
-            [*env_args, "apt-get", "install", "-y", "--no-install-recommends", *packages],
+            [*env_args, "apt-get", *APT_LOCK_WAIT, "update"],
+            [
+                *env_args,
+                "apt-get",
+                *APT_LOCK_WAIT,
+                "install",
+                "-y",
+                "--no-install-recommends",
+                *packages,
+            ],
         ]
 
 

@@ -38,3 +38,18 @@ license = "0BSD"
 verified = "2026-12-15"
 sri = "sha384-2OatzQy1H+Zd/IIrjr1TcuDGqLXeHhbooAyJY1KdQMKnr4LZ22k31GBLdYKHmVjg"
 npm_integrity = "sha512-Thx/WtpeOQqSrqBCw/A1cwGJGg4UrVa3+sW0GmrM3p4gJgO89ecH4qtbnyzDDWFvBTqjnIMCgELTNt636dtamA=="
+
+[pico]
+# Pico.css v2 (picocss/pico), vendored twice, byte-identical, no CDN at runtime:
+#   src/local_ai_infra/webchat/static/pico.min.css and webadmin/static/css/pico.min.css
+#   (license next to each copy: pico.LICENSE.md). Class-based build (not the classless one):
+#   the templates keep their own classes and the class-based build does not force a centered
+#   container on <body> children. Pico's data: URI icons are refused by the CSP (img-src
+#   'self'): lai-theme.css points the --pico-icon-* variables at files (icons/pico-*.svg).
+# Verified 2026-12-16: npm registry @picocss/pico@2.1.1 (latest, published 2025-03-15),
+# license MIT, tarball matched dist.integrity; file = package/css/pico.min.css.
+version = "2.1.1"
+license = "MIT"
+verified = "2026-12-16"
+sha256 = "fbc9a63fc9fc9f72d12fd7fc9806e11fa9f77ae4f9cad146b27003a1119ba3db"
+npm_integrity = "sha512-kIDugA7Ps4U+2BHxiNHmvgPIQDWPDU4IeU6TNRdvXQM1uZX+FibqDQT2xUOnnO2yq/LUHcwnGlu1hvf4KfXnMg=="

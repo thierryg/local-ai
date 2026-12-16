@@ -41,6 +41,7 @@ from typing import TYPE_CHECKING
 
 from local_ai_infra.core.errors import UnsupportedError
 from local_ai_infra.distributions.detect import Distribution, Family, Tier, detect_distribution
+from local_ai_infra.distributions.packages import APT_LOCK_WAIT
 
 if TYPE_CHECKING:
     from local_ai_infra.core.context import AppContext
@@ -310,8 +311,16 @@ class AptBackend(Backend):
     def install_argv(self) -> list[list[str]]:
         env = ["env", "DEBIAN_FRONTEND=noninteractive"]
         return [
-            [*env, "apt-get", "update"],
-            [*env, "apt-get", "install", "-y", "--no-install-recommends", "unattended-upgrades"],
+            [*env, "apt-get", *APT_LOCK_WAIT, "update"],
+            [
+                *env,
+                "apt-get",
+                *APT_LOCK_WAIT,
+                "install",
+                "-y",
+                "--no-install-recommends",
+                "unattended-upgrades",
+            ],
         ]
 
     def origins(self, settings: UpdatesSettings) -> list[str]:

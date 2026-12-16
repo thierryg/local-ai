@@ -3,6 +3,6 @@
 {%- if user and time_badge is defined -%}
 {%- set tb = time_badge() -%}
 {%- if tb -%}
-<span class="timebadge" title="{{ _('Server time: %(zone)s (UTC%(offset)s)', zone=tb.zone, offset=tb.utc_offset) }}"><time datetime="{{ tb.iso }}">{{ tb.time }}</time> {{ tb.abbreviation }}</span>
+<span class="timebadge sb-item" title="{{ _('Server time: %(zone)s (UTC%(offset)s)', zone=tb.zone, offset=tb.utc_offset) }}"><time datetime="{{ tb.iso }}" data-clock data-zone="{{ tb.zone }}">{{ tb.time }}</time> {{ tb.abbreviation }}</span>
 {%- endif -%}
 {%- endif -%}

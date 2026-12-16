@@ -14,6 +14,7 @@ the caller's Transaction, ``verify`` checks the running result over real HTTPS.
 from __future__ import annotations
 
 import getpass as _getpass
+import ipaddress
 import os
 import socket
 import ssl
@@ -474,6 +475,40 @@ def _ensure_user(ctx: AppContext, tx: Transaction, name: str, home: str) -> None
     )
 
 
+BACKUPS_DIR_MODE = 0o1770
+"""``/var/backups/local-ai``: root-owned, group of the service account, sticky.
+
+The console's own transactions (configstore, chat users...) copy replaced files to
+``<backups>/<op-id>/``, so its account must be able to create entries there. The sticky bit
+keeps it from renaming or removing the op-id directories root creates during installs, which
+``local-ai rollback`` restores from as root. The units list the directory in
+``ReadWritePaths=``: it must exist before they start (otherwise systemd fails with
+226/NAMESPACE)."""
+
+
+def _ensure_backups_dir(ctx: AppContext, tx: Transaction, group: str) -> None:
+    path = ctx.paths.backups
+    if tx.mkdir(path, mode=BACKUPS_DIR_MODE):
+        tx.run(["chown", f"root:{group}", str(path)], description="backups directory group")
+        return
+    if tx.dry_run:
+        return
+    st = path.stat()
+    if (st.st_mode & 0o7777) == BACKUPS_DIR_MODE and st.st_uid == 0:
+        return  # already prepared (a previous install): nothing to change
+    previous_owner = f"{st.st_uid}:{st.st_gid}"
+    tx.run(
+        ["chown", f"root:{group}", str(path)],
+        undo=["chown", previous_owner, str(path)],
+        description="backups directory group",
+    )
+    tx.run(
+        ["chmod", f"{BACKUPS_DIR_MODE:o}", str(path)],
+        undo=["chmod", f"{st.st_mode & 0o7777:o}", str(path)],
+        description="backups directory mode (sticky, group-writable)",
+    )
+
+
 def _exec_start() -> str:
     return f"{sys.executable} -m local_ai_infra.cli.main web serve"
 
@@ -538,7 +573,7 @@ def install_web_console(ctx: AppContext, tx: Transaction, answers: WebSetupAnswe
     _validate_caddyfile(ctx, binary, layout.caddyfile)
 
     # Console settings, account and secrets.
-    tx.write_file(web_settings_file(ctx.paths.etc), _yaml(settings), mode=0o644)
+    names_changed = tx.write_file(web_settings_file(ctx.paths.etc), _yaml(settings), mode=0o644)
     ensure_session_key(tx, ctx.paths)
     if answers.admin_password:
         created = AdminStore(ctx.paths).set_password(tx, answers.admin_user, answers.admin_password)
@@ -561,6 +596,8 @@ def install_web_console(ctx: AppContext, tx: Transaction, answers: WebSetupAnswe
             ["chown", owner, str(ctx.paths.etc / sub)],
             description=f"{sub} directory owned by the service user",
         )
+
+    _ensure_backups_dir(ctx, tx, server.service_group)
 
     # Privileges and services.
     tx.write_file(
@@ -599,6 +636,8 @@ def install_web_console(ctx: AppContext, tx: Transaction, answers: WebSetupAnswe
             undo=["systemctl", "stop", unit],
             description=f"(re)start {unit}",
         )
+    if names_changed:
+        _restart_api_front(ctx, tx)
     tx.run(
         ["systemctl", "enable", "--now", units.CERT_CHECK_TIMER],
         undo=["systemctl", "disable", "--now", units.CERT_CHECK_TIMER],
@@ -610,6 +649,24 @@ def install_web_console(ctx: AppContext, tx: Transaction, answers: WebSetupAnswe
             f"trust the local CA on admin workstations: {layout.local_ca_root()} "
             "(see docs/administration/web-console.md)"
         )
+
+
+API_FRONT_UNIT = "local-ai-api.service"
+
+
+def _restart_api_front(ctx: AppContext, tx: Transaction) -> None:
+    """Restart the API front so it accepts the console's names as ``Host``.
+
+    It reads ``web.yaml`` once, at start (``apifront.server.allowed_hosts``). The installer
+    starts it before the console exists, so without a restart https://<domain>:8443 answered
+    400 "invalid Host header" until the next reboot. Skipped when the unit is not running."""
+    res = ctx.cmd.run(["systemctl", "is-active", API_FRONT_UNIT], mutating=False, check=False)
+    if res.stdout.strip() != "active":
+        return
+    tx.run(
+        ["systemctl", "restart", API_FRONT_UNIT],
+        description=f"restart {API_FRONT_UNIT} (allowed Host names from web.yaml)",
+    )
 
 
 def _validate_caddyfile(ctx: AppContext, binary: Path, caddyfile: Path) -> None:
@@ -692,6 +749,20 @@ def http_probe(address: str, port: int, server_name: str, path: str) -> ProbeRes
         return ProbeResult(None, {}, error=str(exc))
 
 
+def probe_address(server_name: str) -> str:
+    """Where to connect to check ``server_name`` from the host itself.
+
+    A DNS name: the loopback, with the name sent as SNI. An IP address: that address. TLS
+    sends no SNI for an IP literal (RFC 6066), so Caddy picks the certificate from the address
+    the client connected to; through 127.0.0.1 none matches and the handshake fails
+    ("tlsv1 alert internal error") although https://<ip>/ works for every client."""
+    try:
+        ipaddress.ip_address(server_name.strip("[]"))
+    except ValueError:
+        return "127.0.0.1"
+    return server_name.strip("[]")
+
+
 def verify_web_console(
     ctx: AppContext,
     answers: WebSetupAnswers,
@@ -723,7 +794,12 @@ def verify_web_console(
             result = ProbeResult(None, {}, error=f"local CA root not created yet: {cafile}")
         else:
             result = probe(
-                "127.0.0.1", settings.public_port, name, "/admin/login", cafile, verify=verify
+                probe_address(name),
+                settings.public_port,
+                name,
+                "/admin/login",
+                cafile,
+                verify=verify,
             )
             if result.status == 200:
                 break
@@ -764,14 +840,29 @@ def verify_web_console(
         )
     )
     if result.cert_not_after is not None:
-        days = int((result.cert_not_after - time.time()) // 86400)
-        results.append(CheckResult("certificate validity", days >= 7, f"expires in {days} days"))
+        left = result.cert_not_after - time.time()
+        if settings.tls_mode == "internal":
+            # Caddy's internal CA issues 12 h leaf certificates and renews them itself at
+            # two-thirds of their life: "0 days" is normal; only an expired one is a problem.
+            hours = int(left // 3600)
+            results.append(
+                CheckResult(
+                    "certificate validity",
+                    left > 0,
+                    f"expires in {hours} h (local CA, renewed automatically)",
+                )
+            )
+        else:
+            days = int(left // 86400)
+            results.append(
+                CheckResult("certificate validity", days >= 7, f"expires in {days} days")
+            )
     elif result.status == 200 and verify:
         results.append(CheckResult("certificate validity", True, "chain verified"))
     else:
         results.append(CheckResult("certificate validity", False, result.error or "unknown"))
 
-    redirect = plain_probe("127.0.0.1", settings.http_port, name, "/admin/")
+    redirect = plain_probe(probe_address(name), settings.http_port, name, "/admin/")
     location = (redirect.headers.get("location") or [""])[-1]
     ok = redirect.status in (301, 302, 307, 308) and location.startswith("https://")
     results.append(

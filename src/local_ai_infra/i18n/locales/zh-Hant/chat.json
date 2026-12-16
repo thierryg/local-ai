@@ -272,5 +272,17 @@
   "Server time: %(zone)s (UTC%(offset)s)": "伺服器時間：%(zone)s（UTC%(offset)s）",
   "Copied": "已複製",
   "The connection to the server failed.": "與伺服器的連線失敗。",
-  "The server answered with HTTP status %(status)s.": "伺服器回應了 HTTP 狀態 %(status)s。"
+  "The server answered with HTTP status %(status)s.": "伺服器回應了 HTTP 狀態 %(status)s。",
+  "Local AI, made simple.": "本地 AI，化繁為簡。",
+  "Notifications": "通知",
+  "All notifications": "所有通知",
+  "No notifications.": "沒有通知。",
+  "Quick settings": "快速設定",
+  "Status bar": "狀態列",
+  "Online": "線上",
+  "Offline": "離線",
+  "Full screen": "全螢幕",
+  "Close": "關閉",
+  "Conversations": "對話",
+  "No model": "沒有模型"
 }

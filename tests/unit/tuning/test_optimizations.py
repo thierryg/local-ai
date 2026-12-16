@@ -18,7 +18,7 @@ from local_ai_infra.tuning.base import (
     OptimizationRegistry,
 )
 from local_ai_infra.tuning.facts import HostFacts
-from tests.unit.tuning.fixtures import BUILDERS, facts
+from tests.unit.tuning.fixtures import BUILDERS, STATES, facts
 
 ACTIONABLE = {
     # fixture: set of actionable ids that must apply
@@ -55,6 +55,21 @@ def test_missing_facts_mean_not_proposed(app_ctx: AppContext) -> None:
     assert _actionable(result.proposals) == set()
     reasons = {s.optimization_id: s.reason for s in result.skipped}
     assert "unknown" in reasons["memory.swappiness"]
+
+
+def test_persistenced_needs_a_loaded_nvidia_driver(app_ctx: AppContext) -> None:
+    """An NVIDIA card without a working driver (e.g. a Kepler GPU the current drivers no
+    longer support): nvidia-persistenced cannot start, so it must not be proposed."""
+    inventory = BUILDERS["rtx_24gb"]()
+    for acc in inventory["accelerators"]:
+        if acc.get("kind") == "gpu" and str(acc.get("pci_id", "")).startswith("10de:"):
+            acc["driver"] = None
+            acc["usable_for_inference"] = False
+    host = HostFacts.from_inventory_dict(inventory).with_state(STATES["rtx_24gb"])
+    result = evaluate(app_ctx, None, Settings(), facts=host)
+    assert "gpu.nvidia-persistenced" not in _actionable(result.proposals)
+    reasons = {s.optimization_id: s.reason for s in result.skipped}
+    assert "driver not loaded" in reasons["gpu.nvidia-persistenced"]
 
 
 def test_risk_raised_on_battery(app_ctx: AppContext) -> None:

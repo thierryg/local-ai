@@ -186,9 +186,6 @@
   "Sign out": "Afmelden",
   "Signed in as": "Aangemeld als",
   "Skip to content": "Naar de inhoud",
-  "Switch between light, dark and system theme": "Wisselen tussen licht, donker en systeemthema",
-  "Theme: %(theme)s": "Thema: %(theme)s",
-  "system": "systeem",
   "TLS certificate %(level)s: %(site)s (%(server)s:%(port)s): %(reason)s": "TLS-certificaat %(level)s: %(site)s (%(server)s:%(port)s): %(reason)s",
   "Caution": "Let op",
   "Change preview": "Voorbeeld van de wijziging",
@@ -484,8 +481,6 @@
   "Web console": "Webconsole",
   "the code does not match; check the device clock and retry": "de code klopt niet; controleer de klok van het apparaat en probeer het opnieuw",
   "(local time)": "(lokale tijd)",
-  "dark": "donker",
-  "light": "licht",
   "%(label)s: collecting data": "%(label)s: gegevens worden verzameld",
   "%(label)s: last %(last)s, min %(min)s, max %(max)s": "%(label)s: laatste %(last)s, min. %(min)s, max. %(max)s",
   "trend": "trend",
@@ -535,5 +530,23 @@
   "Use %(servers)s as NTP servers?": "%(servers)s als NTP-servers gebruiken?",
   "the distribution's defaults": "de standaardwaarden van de distributie",
   "Restart": "Herstarten",
-  "Admin guide": "Beheerdershandleiding"
+  "Admin guide": "Beheerdershandleiding",
+  "Theme": "Thema",
+  "Light": "Licht",
+  "Dark": "Donker",
+  "Unknown theme.": "Onbekend thema.",
+  "Job finished: %(title)s": "Taak voltooid: %(title)s",
+  "Job failed: %(title)s": "Taak mislukt: %(title)s",
+  "%(num)d alert": [
+    "%(num)d waarschuwing",
+    "%(num)d waarschuwingen"
+  ],
+  "%(num)d package update is pending.": [
+    "%(num)d pakketupdate staat klaar.",
+    "%(num)d pakketupdates staan klaar."
+  ],
+  "%(num)d of them is a security update.": [
+    "Daarvan is %(num)d een beveiligingsupdate.",
+    "Daarvan zijn %(num)d beveiligingsupdates."
+  ]
 }

@@ -94,7 +94,7 @@ runtime port are free on 127.0.0.1 (`port.N` checks).
 
 ```mermaid
 flowchart LR
-    subgraph ETC["/etc/local-ai (0750)"]
+    subgraph ETC["/etc/local-ai (0751)"]
         E1["config.yaml (0640)"]
         E2["web.yaml"]
         E3["tokens/ (0700): api.token 0600, vllm.env 0600, api-tokens.json, hf_token"]

@@ -38,6 +38,37 @@ JOB_COMPONENT = {
 JOB_RUNTIME = {"vllm": "vllm", "llama-cpp": "llama_cpp"}
 """Runtime jobs kept only when the runtime is enabled (SGLang has no settings yet: dropped)."""
 
+RUNTIME_KEY_CREDENTIAL = "runtime-api-key"
+"""systemd credential of Prometheus holding the runtimes' API key (``api.token``)."""
+PROMETHEUS_CREDENTIALS = "/run/credentials/local-ai-prometheus.service"
+
+
+def scrapes_with_runtime_key(settings: Settings) -> bool:
+    """llama.cpp started with ``--api-key-file`` also protects ``/metrics`` (HTTP 401 without
+    the key). Prometheus then reads the key through ``LoadCredential=``: systemd copies the
+    0600 root file for this service only, so the monitoring account never gets the
+    ``local-ai`` group (which would expose every token)."""
+    return bool(settings.security.require_token and settings.runtimes.llama_cpp.enabled)
+
+
+def llama_metrics_model(settings: Settings) -> str | None:
+    """Served name whose llama.cpp metrics Prometheus scrapes (router mode needs one).
+
+    Only the first model served by llama.cpp: in router mode a request naming a model that
+    is not loaded may load it, so scraping every model would keep them all in memory (and
+    evict each other when ``models_max`` is lower)."""
+    for sel in settings.models.selected:
+        if sel.runtime in (None, "llama.cpp", "llamacpp", "llama-cpp"):
+            return sel.alias or sel.id
+    return None
+
+
+def prometheus_credentials(settings: Settings) -> str:
+    """``LoadCredential=`` line of the Prometheus unit (empty when nothing needs a key)."""
+    if not scrapes_with_runtime_key(settings):
+        return ""
+    return f"LoadCredential={RUNTIME_KEY_CREDENTIAL}:{ETC}/tokens/api.token"
+
 
 @dataclass(frozen=True)
 class RenderedFile:
@@ -68,6 +99,14 @@ def render_prometheus(settings: Settings, components: Sequence[str]) -> str:
             if not runtime.enabled:
                 continue
             job["static_configs"][0]["targets"] = [f"{runtime.host}:{runtime.port}"]
+            if name == "llama-cpp" and (model := llama_metrics_model(settings)):
+                # Router mode: /metrics answers 400 "model name is missing" without ?model=.
+                job["params"] = {"model": [model]}
+            if name == "llama-cpp" and scrapes_with_runtime_key(settings):
+                job["authorization"] = {
+                    "type": "Bearer",
+                    "credentials_file": f"{PROMETHEUS_CREDENTIALS}/{RUNTIME_KEY_CREDENTIAL}",
+                }
         else:
             continue
         kept.append(job)

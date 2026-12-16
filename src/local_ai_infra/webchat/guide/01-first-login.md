@@ -17,7 +17,8 @@ If your account needs a second factor, the login asks for a 6-digit code after t
 <!-- endif -->
 
 Your session ends after a period of inactivity, and in any case after a few hours: log in
-again. **Log out** (top right) on a shared computer.
+again. **Log out** (top right, or in the notification panel on a small screen) on a shared
+computer.
 <!-- if sso -->
 
 ## Sign in with SSO

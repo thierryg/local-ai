@@ -272,5 +272,17 @@
   "Server time: %(zone)s (UTC%(offset)s)": "서버 시각: %(zone)s(UTC%(offset)s)",
   "Copied": "복사됨",
   "The connection to the server failed.": "서버 연결에 실패했습니다.",
-  "The server answered with HTTP status %(status)s.": "서버가 HTTP 상태 %(status)s(으)로 응답했습니다."
+  "The server answered with HTTP status %(status)s.": "서버가 HTTP 상태 %(status)s(으)로 응답했습니다.",
+  "Local AI, made simple.": "로컬 AI, 쉽고 간단하게.",
+  "Notifications": "알림",
+  "All notifications": "모든 알림",
+  "No notifications.": "알림이 없습니다.",
+  "Quick settings": "빠른 설정",
+  "Status bar": "상태 표시줄",
+  "Online": "온라인",
+  "Offline": "오프라인",
+  "Full screen": "전체 화면",
+  "Close": "닫기",
+  "Conversations": "대화",
+  "No model": "모델 없음"
 }

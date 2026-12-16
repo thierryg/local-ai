@@ -53,6 +53,8 @@ from local_ai_infra.i18n.languages import BY_CODE as LANGUAGES_BY_CODE
 from local_ai_infra.settings.chat import ChatSettings
 from local_ai_infra.settings.web import WebSettings
 from local_ai_infra.timesync import display as timesync_display
+from local_ai_infra.webadmin import shell
+from local_ai_infra.webadmin import theme as themes
 from local_ai_infra.webadmin.app import HSTS, SECURITY_HEADERS, client_ip
 from local_ai_infra.webadmin.security import (
     LoginThrottle,
@@ -321,6 +323,7 @@ def create_app(state: ChatState) -> FastAPI:  # noqa: PLR0915 - route table
     # A day of group_by_day (already in the display time zone): no time zone conversion.
     templates.env.filters["day"] = lambda day: i18n.format_datetime(day, date_only=True, tz=dt.UTC)
     i18n_web.install(templates.env, [STATIC_DIR / "chat.js"])
+    themes.install(templates.env)
     app.mount("/_auth/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
     @app.middleware("http")
@@ -341,13 +344,15 @@ def create_app(state: ChatState) -> FastAPI:  # noqa: PLR0915 - route table
     time_display = i18n_web.TimeDisplay(state.ctx)
     skip = ("/_auth/verify", "/_auth/healthz", "/_auth/static/")
 
-    def request_language(request: Request) -> tuple[str, Any]:
-        """Language (user preference, cookie, Accept-Language, default) and display time."""
+    def request_language(request: Request) -> tuple[str, str, Any]:
+        """Language (user preference, cookie, Accept-Language, default), color theme (user
+        preference, cookie, system) and display time."""
         who = state.identity(request)
         preference = who.user.language if who is not None else None
         lang = i18n_web.resolve(preference, request.cookies, request.headers.get("accept-language"),
                                 state.chat.default_language)  # fmt: skip
-        return lang, time_display.get()
+        theme = themes.resolve(who.user.theme if who is not None else None, request.cookies)
+        return lang, theme, time_display.get()
 
     @app.middleware("http")
     async def language(
@@ -356,15 +361,17 @@ def create_app(state: ChatState) -> FastAPI:  # noqa: PLR0915 - route table
         if request.url.path.startswith(skip):
             return await call_next(request)
         try:
-            lang, (tz, display) = await run_in_threadpool(request_language, request)
+            lang, theme, (tz, display) = await run_in_threadpool(request_language, request)
         except (LocalAIError, OSError, ValueError):
-            lang, tz, display = state.chat.default_language, dt.UTC, "server"
+            lang, theme, tz, display = state.chat.default_language, "system", dt.UTC, "server"
         token = i18n.set_language(lang)
+        theme_token = themes.set_theme(theme)
         time_tokens = i18n.set_time(tz, display)
         try:
             response = await call_next(request)
         finally:
             i18n.reset_time(time_tokens)
+            themes.reset(theme_token)
             i18n.reset_language(token)
         response.headers.setdefault("Content-Language", lang)
         return response
@@ -404,6 +411,31 @@ def create_app(state: ChatState) -> FastAPI:  # noqa: PLR0915 - route table
         else:
             response.delete_cookie(i18n_web.COOKIE, path="/", secure=not state.dev,
                                    samesite="lax")  # fmt: skip
+        return response
+
+    @app.post("/_auth/theme")
+    async def choose_theme(request: Request) -> Response:
+        """Theme switcher of the header: ``system``, ``light`` or ``dark``. Signed in:
+        CSRF-checked and saved in the account; always kept in the ``theme`` cookie too, for
+        the anonymous pages (login, invitation link, guide)."""
+        form = await _form(request)
+        theme = form.get("theme", "").strip().lower() or themes.SYSTEM
+        if themes.check(theme) is None:
+            raise HTTPException(400, gettext("Unknown theme."))
+        who = state.identity(request)
+        if who is not None:
+            _check_csrf(who.session, form.get("csrf_token"))
+            name = who.user.username
+
+            def save() -> None:
+                with state.ctx.transaction("chat-set-theme") as tx:
+                    state.users.set_theme(tx, name, theme)
+
+            await run_in_threadpool(save)
+        elif not i18n_web.same_origin(request.headers):
+            raise HTTPException(403, gettext("Cross-site request refused."))
+        response = RedirectResponse(language_next(form.get("next")), status_code=303)
+        themes.set_cookie(response, theme, secure=not state.dev)
         return response
 
     @app.exception_handler(AuthRequired)
@@ -496,9 +528,62 @@ def create_app(state: ChatState) -> FastAPI:  # noqa: PLR0915 - route table
 
         app.include_router(build_oidc_router(state.oidc, session_user=session_user))
 
+    _register_shell_routes(app, state, render)
     if state.builtin:
         _register_chat_routes(app, state, render, back)
     return app
+
+
+MODEL_STATUS_TTL = 30.0
+"""Seconds a user's model list is reused by the status bar (one API front call per user)."""
+
+
+def _register_shell_routes(app: FastAPI, state: ChatState, render: Render) -> None:
+    """Web-OS shell (webadmin/shell.py): status bar and notification shade of the chat.
+
+    Least privilege: a chat user sees the models allowed to the account and whether the
+    model service answers, never host internals."""
+    cache: dict[str, tuple[float, list[str], str | None]] = {}
+
+    async def model_status(name: str) -> tuple[list[str], str | None]:
+        if state.api is None:
+            return [], None
+        hit = cache.get(name)
+        if hit is not None and hit[0] > time.monotonic():
+            return hit[1], hit[2]
+        models: list[str] = []
+        error = None
+        try:
+            models = await state.api.models(name)
+        except UpstreamError as exc:
+            error = translate_known(exc.message)
+        if len(cache) > 1000:
+            cache.clear()
+        cache[name] = (time.monotonic() + MODEL_STATUS_TTL, models, error)
+        return models, error
+
+    async def shell_context(who: Identity) -> dict[str, Any]:
+        models, error = await model_status(who.user.username)
+        notices = shell.chat_notices(mfa_policy=state.chat.mfa,
+                                     mfa_enabled=who.user.mfa_enabled,
+                                     model_error=error)  # fmt: skip
+        model_state = None
+        if state.api is not None:
+            model_state = "crit" if error else ("ok" if models else "off")
+        return {"notices": notices, "model": models[0] if models else "",
+                "model_state": model_state}  # fmt: skip
+
+    @app.get("/_auth/shell", response_class=HTMLResponse)
+    async def shell_partial(request: Request) -> Response:
+        who = state.identity(request)
+        if who is None or who.restricted:
+            return Response(status_code=401, headers={"Cache-Control": "no-store"})
+        return render(request, "_shell.html", who, **await shell_context(who))
+
+    @app.get("/_auth/notifications", response_class=HTMLResponse)
+    async def notifications_page(request: Request) -> Response:
+        who = require_user(request)
+        return render(request, "notifications.html", who, **await shell_context(who))
 
 
 Render = Callable[..., Response]

@@ -64,7 +64,7 @@
     group: "{{ item.group }}"
     mode: "{{ item.mode }}"
   loop:
-    - {path: "{{ localai_etc_dir }}", group: "{{ localai_service_group if localai_manage_service_account else 'root' }}", mode: "0750"}
+    - {path: "{{ localai_etc_dir }}", group: "{{ localai_service_group if localai_manage_service_account else 'root' }}", mode: "0751"}
     - {path: "{{ localai_ansible_secrets_dir }}", group: root, mode: "0700"}
   loop_control:
     label: "{{ item.path }}"

@@ -1,0 +1,11 @@
+{#- Bottom status bar of the web-OS shell. The live part (#lai-live-status) is filled and
+    refreshed by lai-shell.js from /admin/partials/shell (_shell.html); without script the
+    bar shows the connection-free parts: clock, user. -#}
+<footer class="lai-statusbar" aria-label="{{ _("Status bar") }}">
+  <span class="sb-item sb-conn" data-connection="unknown"><span class="sb-dot" aria-hidden="true"></span><span class="sb-online">{{ _("Online") }}</span><span class="sb-offline">{{ _("Offline") }}</span></span>
+  {% if user %}<div id="lai-live-status" class="sb-live"></div>{% endif %}
+  <span class="sb-spacer"></span>
+  {% if user %}{% include "_time_status.html" ignore missing %}{% else %}<time class="sb-item" data-clock></time>{% endif %}
+  {% if user %}<button type="button" class="sb-item sb-user" data-shade-open aria-controls="lai-shade" aria-expanded="false">{{ m.shell_icon("user") }} {{ user }}</button>{% endif %}
+  <button type="button" class="sb-item" data-fullscreen hidden aria-pressed="false" title="{{ _("Full screen") }}">{{ m.shell_icon("fullscreen") }}<span class="sr-only">{{ _("Full screen") }}</span></button>
+</footer>

@@ -166,7 +166,8 @@ class Catalog:
         """Write the catalog database through the transaction (atomic, backed up)."""
         tx.mkdir(path.parent, mode=0o750)
         data = json.dumps(self.to_json(), indent=2, sort_keys=True).encode() + b"\n"
-        return tx.write_file(path, data, mode=0o640)
+        # inherit_owner: root:<service group> from the directory (the console reads it).
+        return tx.write_file(path, data, mode=0o640, inherit_owner=True)
 
 
 def load_catalog(paths: Paths, *, seed: Path | None = None) -> Catalog:

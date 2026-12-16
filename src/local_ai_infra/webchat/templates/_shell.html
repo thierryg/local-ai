@@ -1,0 +1,8 @@
+{#- Live parts of the web-OS shell (GET /_auth/shell): bell count, status bar, notification
+    list. Least privilege: the chat user sees the model service, never host internals. -#}
+{%- import "_macros.html" as ui with context -%}
+<span id="lai-live-count" class="lai-bell-count"{% if not notices %} hidden{% endif %}>{{ notices|length }}</span>
+<div id="lai-live-status" class="sb-live">
+  {% if model_state %}<span class="sb-item"><span class="sb-dot sb-{{ model_state }}" aria-hidden="true"></span>{{ ui.shell_icon("chip") }} <span data-status-model>{{ model or _("No model") }}</span><span class="sr-only"> {{ {"ok": _("Up"), "crit": _("Not available"), "off": _("No model")}[model_state] }}</span></span>{% endif %}
+</div>
+<ul id="lai-live-notices" class="lai-notices">{{ ui.notice_items(notices) }}</ul>

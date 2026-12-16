@@ -17,7 +17,7 @@ Se a sua conta exigir um segundo fator, após a palavra-passe é pedido um códi
 <!-- endif -->
 
 A sua sessão termina após um período de inatividade e, em qualquer caso, ao fim de algumas horas: inicie sessão
-novamente. Utilize **Terminar sessão** (no canto superior direito) num computador partilhado.
+novamente. Utilize **Terminar sessão** (no canto superior direito, ou no painel de notificações em ecrãs pequenos) num computador partilhado.
 <!-- if sso -->
 
 ## Iniciar sessão com SSO {#sign-in-with-sso}

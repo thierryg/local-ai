@@ -186,9 +186,6 @@
   "Sign out": "Abmelden",
   "Signed in as": "Angemeldet als",
   "Skip to content": "Zum Inhalt springen",
-  "Switch between light, dark and system theme": "Zwischen hellem, dunklem und System-Design wechseln",
-  "Theme: %(theme)s": "Design: %(theme)s",
-  "system": "System",
   "TLS certificate %(level)s: %(site)s (%(server)s:%(port)s): %(reason)s": "TLS-Zertifikat %(level)s: %(site)s (%(server)s:%(port)s): %(reason)s",
   "Caution": "Achtung",
   "Change preview": "Vorschau der Änderung",
@@ -484,8 +481,6 @@
   "Web console": "Web-Konsole",
   "the code does not match; check the device clock and retry": "der Code stimmt nicht; prüfen Sie die Uhrzeit des Geräts und versuchen Sie es erneut",
   "(local time)": "(Ortszeit)",
-  "dark": "dunkel",
-  "light": "hell",
   "%(label)s: collecting data": "%(label)s: Daten werden erfasst",
   "%(label)s: last %(last)s, min %(min)s, max %(max)s": "%(label)s: zuletzt %(last)s, min. %(min)s, max. %(max)s",
   "trend": "Trend",
@@ -535,5 +530,23 @@
   "Use %(servers)s as NTP servers?": "%(servers)s als NTP-Server verwenden?",
   "the distribution's defaults": "die Standardwerte der Distribution",
   "Restart": "Neu starten",
-  "Admin guide": "Administratorhandbuch"
+  "Admin guide": "Administratorhandbuch",
+  "Theme": "Design",
+  "Light": "Hell",
+  "Dark": "Dunkel",
+  "Unknown theme.": "Unbekanntes Design.",
+  "Job finished: %(title)s": "Auftrag abgeschlossen: %(title)s",
+  "Job failed: %(title)s": "Auftrag fehlgeschlagen: %(title)s",
+  "%(num)d alert": [
+    "%(num)d Warnung",
+    "%(num)d Warnungen"
+  ],
+  "%(num)d package update is pending.": [
+    "%(num)d Paketaktualisierung steht aus.",
+    "%(num)d Paketaktualisierungen stehen aus."
+  ],
+  "%(num)d of them is a security update.": [
+    "Davon ist %(num)d ein Sicherheitsupdate.",
+    "Davon sind %(num)d Sicherheitsupdates."
+  ]
 }

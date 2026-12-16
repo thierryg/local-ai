@@ -3,6 +3,10 @@
 Setiap halaman memiliki pemilih **Bahasa** di bagian header-nya, juga sebelum Anda login (halaman login,
 tautan undangan, panduan ini).
 
+Setelah login, bahasa, tema (Sistem, Terang, Gelap), dan layar penuh ada di pengaturan cepat di bagian
+atas panel notifikasi: klik ikon lonceng di kanan atas, atau kode bahasa di bilah status di bagian bawah
+layar.
+
 - Setelah login, pilihan Anda disimpan di akun Anda: pilihan ini berlaku di semua perangkat Anda dan juga
   menentukan bahasa email yang Anda terima (undangan, pengaturan ulang kata sandi, pemberitahuan).
 - Di **Akun saya**, **Otomatis** mengembalikan ke pengaturan default: bahasa browser Anda jika

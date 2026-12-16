@@ -10,8 +10,8 @@
  *   rendered them in the server's display time zone (UTC value in the tooltip).
  * - Strings are translated with t('English text'): the page carries the current language's
  *   translations in <script type="application/json" id="lai-i18n"> (data, not executed).
- * - [data-theme-toggle] cycles system / light / dark (stored in localStorage, applied as
- *   <html data-theme>); [data-nav-toggle] shows/hides the sidebar on narrow screens;
+ * - the sidebar drawer, notification shade and status bar are handled by lai-shell.js (the
+ *   color theme is chosen server-side, <html data-theme>, no script needed);
  *   sidebar groups (<details data-nav-group>) remember their collapsed state.
  * No inline script, no eval: compatible with the CSP (script-src 'self').
  */
@@ -129,36 +129,11 @@
     localizeTimes();
   }
 
-  // -- theme, sidebar ------------------------------------------------------------------
-  var THEMES = ["system", "light", "dark"];
-  function storedTheme() {
-    try { return window.localStorage.getItem("lai-theme") || "system"; } catch (e) { return "system"; }
-  }
-  function applyTheme(theme) {
-    if (theme === "light" || theme === "dark") {
-      document.documentElement.setAttribute("data-theme", theme);
-    } else {
-      document.documentElement.removeAttribute("data-theme");
-    }
-    document.querySelectorAll("[data-theme-label]").forEach(function (el) {
-      var names = { system: t("system"), light: t("light"), dark: t("dark") };
-      el.textContent = t("Theme: %(theme)s", { theme: names[theme] || theme });
-    });
-  }
-  applyTheme(storedTheme());
+  // -- sidebar (the theme is a server-side preference: <html data-theme>, /admin/theme) --
   function collapsedGroups() {
     try { return JSON.parse(window.localStorage.getItem("lai-nav-collapsed") || "[]"); } catch (e) { return []; }
   }
   function initChrome() {
-    applyTheme(storedTheme());
-    var toggle = document.querySelector("[data-theme-toggle]");
-    if (toggle) {
-      toggle.addEventListener("click", function () {
-        var next = THEMES[(THEMES.indexOf(storedTheme()) + 1) % THEMES.length];
-        try { window.localStorage.setItem("lai-theme", next); } catch (e) { /* private mode */ }
-        applyTheme(next);
-      });
-    }
     var collapsed = collapsedGroups();
     document.querySelectorAll("details[data-nav-group]").forEach(function (group) {
       var key = group.getAttribute("data-nav-group");
@@ -170,25 +145,6 @@
         try { window.localStorage.setItem("lai-nav-collapsed", JSON.stringify(list)); } catch (e) { /* private mode */ }
       });
     });
-    var navToggle = document.querySelector("[data-nav-toggle]");
-    var nav = document.getElementById("sidenav");
-    if (navToggle && nav) {
-      var narrow = window.matchMedia("(max-width: 900px)");
-      var sync = function () {
-        if (narrow.matches) {
-          nav.classList.remove("open");
-          navToggle.setAttribute("aria-expanded", "false");
-        } else {
-          navToggle.setAttribute("aria-expanded", "true");
-        }
-      };
-      sync();
-      if (narrow.addEventListener) { narrow.addEventListener("change", sync); }
-      navToggle.addEventListener("click", function () {
-        var open = nav.classList.toggle("open");
-        navToggle.setAttribute("aria-expanded", open ? "true" : "false");
-      });
-    }
   }
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initChrome);

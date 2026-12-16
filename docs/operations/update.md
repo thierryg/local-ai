@@ -71,6 +71,12 @@ sudo local-ai --json install > /root/upgrade-report.json; echo "exit $?"
 jq -r .op_id /root/upgrade-report.json
 ```
 
+`local-ai install` restarts the services that run the tool's own code (`local-ai-api`,
+`local-ai-web`, `local-ai-chat`, `local-ai-agent`) when the installed wheel differs from the
+one recorded in `/var/lib/local-ai/tool-build.json` (version and digest of the wheel's
+`RECORD`). `pip install` alone does not restart them: until `local-ai install` runs, they keep
+serving the previous code.
+
 For production, install wheels with hashes from a lock file (`pip install --require-hashes`),
 as [dependencies.md §3.1](../installation/dependencies.md#31-the-tool) states.
 

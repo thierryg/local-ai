@@ -206,6 +206,7 @@ VALUES = {
     "ENGINE": "/usr/bin/podman",
     "IMAGE": "nvcr.io/x@sha256:" + "0" * 64,
     "GPU_FLAGS": "--device nvidia.com/gpu=all",
+    "CREDENTIALS": "LoadCredential=runtime-api-key:/etc/local-ai/tokens/api.token",
 }
 
 

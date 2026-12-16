@@ -186,9 +186,6 @@
   "Sign out": "Se déconnecter",
   "Signed in as": "Connecté en tant que",
   "Skip to content": "Aller au contenu",
-  "Switch between light, dark and system theme": "Basculer entre thème clair, sombre et système",
-  "Theme: %(theme)s": "Thème : %(theme)s",
-  "system": "système",
   "TLS certificate %(level)s: %(site)s (%(server)s:%(port)s): %(reason)s": "Certificat TLS %(level)s : %(site)s (%(server)s:%(port)s) : %(reason)s",
   "Caution": "Attention",
   "Change preview": "Aperçu de la modification",
@@ -484,8 +481,6 @@
   "Web console": "Console web",
   "the code does not match; check the device clock and retry": "le code ne correspond pas ; vérifiez l'horloge de l'appareil et réessayez",
   "(local time)": "(heure locale)",
-  "dark": "sombre",
-  "light": "clair",
   "%(label)s: collecting data": "%(label)s : collecte des données en cours",
   "%(label)s: last %(last)s, min %(min)s, max %(max)s": "%(label)s : dernière %(last)s, min %(min)s, max %(max)s",
   "trend": "tendance",
@@ -535,5 +530,23 @@
   "Use %(servers)s as NTP servers?": "Utiliser %(servers)s comme serveurs NTP ?",
   "the distribution's defaults": "les valeurs par défaut de la distribution",
   "Restart": "Redémarrer",
-  "Admin guide": "Guide d'administration"
+  "Admin guide": "Guide d'administration",
+  "Theme": "Thème",
+  "Light": "Clair",
+  "Dark": "Sombre",
+  "Unknown theme.": "Thème inconnu.",
+  "Job finished: %(title)s": "Tâche terminée : %(title)s",
+  "Job failed: %(title)s": "Échec de la tâche : %(title)s",
+  "%(num)d alert": [
+    "%(num)d alerte",
+    "%(num)d alertes"
+  ],
+  "%(num)d package update is pending.": [
+    "%(num)d mise à jour de paquet en attente.",
+    "%(num)d mises à jour de paquets en attente."
+  ],
+  "%(num)d of them is a security update.": [
+    "Dont %(num)d de sécurité.",
+    "Dont %(num)d de sécurité."
+  ]
 }

@@ -189,9 +189,6 @@
   "Sign out": "Выйти",
   "Signed in as": "Вы вошли как",
   "Skip to content": "Перейти к содержимому",
-  "Switch between light, dark and system theme": "Переключение между светлой, тёмной и системной темой",
-  "Theme: %(theme)s": "Тема: %(theme)s",
-  "system": "системная",
   "TLS certificate %(level)s: %(site)s (%(server)s:%(port)s): %(reason)s": "Сертификат TLS, %(level)s: %(site)s (%(server)s:%(port)s): %(reason)s",
   "Caution": "Внимание",
   "Change preview": "Предпросмотр изменения",
@@ -488,8 +485,6 @@
   "Web console": "Веб-консоль",
   "the code does not match; check the device clock and retry": "код не совпадает; проверьте часы устройства и повторите попытку",
   "(local time)": "(местное время)",
-  "dark": "тёмная",
-  "light": "светлая",
   "%(label)s: collecting data": "%(label)s: сбор данных",
   "%(label)s: last %(last)s, min %(min)s, max %(max)s": "%(label)s: последнее %(last)s, мин. %(min)s, макс. %(max)s",
   "trend": "тренд",
@@ -539,5 +534,26 @@
   "Use %(servers)s as NTP servers?": "Использовать %(servers)s в качестве серверов NTP?",
   "the distribution's defaults": "значения дистрибутива по умолчанию",
   "Restart": "Перезапустить",
-  "Admin guide": "Руководство администратора"
+  "Admin guide": "Руководство администратора",
+  "Theme": "Тема",
+  "Light": "Светлая",
+  "Dark": "Тёмная",
+  "Unknown theme.": "Неизвестная тема.",
+  "Job finished: %(title)s": "Задача завершена: %(title)s",
+  "Job failed: %(title)s": "Задача не выполнена: %(title)s",
+  "%(num)d alert": [
+    "%(num)d оповещение",
+    "%(num)d оповещения",
+    "%(num)d оповещений"
+  ],
+  "%(num)d package update is pending.": [
+    "Ожидает %(num)d обновление пакета.",
+    "Ожидают %(num)d обновления пакетов.",
+    "Ожидают %(num)d обновлений пакетов."
+  ],
+  "%(num)d of them is a security update.": [
+    "Из них %(num)d — обновление безопасности.",
+    "Из них %(num)d — обновления безопасности.",
+    "Из них %(num)d — обновлений безопасности."
+  ]
 }

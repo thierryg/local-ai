@@ -77,7 +77,30 @@ and your recovery codes? Ask the administrator to reset your 2FA
 * Answers are shown as plain formatted text: code blocks, lists, headings, bold, inline code.
   HTML and links written by the model are shown as text, never executed or made clickable.
   Every code block and answer has a **Copy** button.
-* Light or dark theme follows your system; the layout works on phones.
+* The chat fills the whole window like a small desktop OS: top bar (logo, account links on
+  wide screens, **notification bell**), the conversation area, and a **status bar** at the
+  bottom (connection state, the model chosen with its health dot, language code, theme, clock,
+  user name, full screen button). On screens up to 768 px wide the conversation list becomes
+  a drawer opened by the menu button at the top left, and the account links move into the
+  notification panel.
+* The bell (or the language, theme or user item of the status bar) opens the
+  **notification panel**, which slides down from the top: quick settings (theme **System**,
+  **Light**, **Dark**, full screen, language, account links, **Log out**), then the
+  notifications of your account: a second factor that is not enabled yet, a model service
+  that does not answer. A new notice also shows as a toast at the top. Without script the
+  bell is a link to **`/_auth/notifications`** with the same content.
+* Least privilege: the chat status bar and notifications show only what concerns the
+  account (the models it may use and whether the model service answers), never host
+  numbers (CPU, memory, GPU) or administrator alerts. They come from `GET /_auth/shell`
+  (session required, read-only; the model list is reused for 30 s per user), fetched every
+  20 s while the tab is visible.
+* The theme follows your system by default; the choice is saved in your account (and in a
+  `theme` cookie for the login page). On the login page the language and theme forms stay
+  in the top bar, and the status bar shows only the connection state and the clock.
+* Every page shows the local-ai logo at the top left; the login card and the empty chat show
+  the logo, the name and the tagline "Local AI, made simple." (translated). The chat shares
+  its look (Pico.css with the `lai-theme.css` identity, logo files in `webchat/static/`) with
+  the administration console, see [Web console: look and theme](web-console.md#look-and-theme).
 
 ### Previous conversations (built-in UI)
 

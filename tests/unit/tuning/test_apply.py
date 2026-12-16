@@ -159,6 +159,7 @@ def test_dropins_shared_and_udev(
 ) -> None:
     _write(fake_root, "/proc/sys/vm/swappiness", "60\n")
     fake_runner.available = {"systemctl", "tuned-adm"}
+    fake_runner.script[("systemctl", "show", "-p", "LoadState")] = (0, "loaded\n", "")
     selected = _select(app_ctx, "cpu_avx512_numa2", profile="balanced")
     with app_ctx.transaction("tune") as tx:
         apply_optimizations(app_ctx, tx, selected)
@@ -174,6 +175,24 @@ def test_dropins_shared_and_udev(
         "--sysname-match=nvme0n1",
     ) in fake_runner.calls
     assert ("systemctl", "try-restart", "local-ai-llama.service") in fake_runner.calls
+
+
+def test_dropin_before_the_runtime_unit_exists(
+    app_ctx: AppContext, fake_root: Path, fake_runner: FakeRunner
+) -> None:
+    """First install: tuning runs before local-ai-llama.service is written. try-restart
+    would fail with exit 5 (unit not found) and roll the whole install back."""
+    _write(fake_root, "/proc/sys/vm/swappiness", "60\n")
+    fake_runner.available = {"systemctl", "tuned-adm"}
+    fake_runner.script[("systemctl", "show", "-p", "LoadState")] = (0, "not-found\n", "")
+    fake_runner.script[("systemctl", "try-restart")] = (5, "", "Unit not found.")
+    selected = _select(app_ctx, "cpu_avx512_numa2", profile="balanced")
+    with app_ctx.transaction("tune") as tx:
+        apply_optimizations(app_ctx, tx, selected)
+    dropin = fake_root / "etc/systemd/system/local-ai-llama.service.d/90-tuning.conf"
+    assert dropin.read_text() == DROPIN
+    assert ("systemctl", "daemon-reload") in fake_runner.calls
+    assert not any(c[:2] == ("systemctl", "try-restart") for c in fake_runner.calls)
 
 
 def test_revert_restores(app_ctx: AppContext, fake_root: Path, fake_runner: FakeRunner) -> None:

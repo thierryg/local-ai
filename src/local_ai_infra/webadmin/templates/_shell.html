@@ -1,0 +1,14 @@
+{#- Live parts of the web-OS shell (GET /admin/partials/shell): bell count, status bar,
+    notification list. lai-shell.js swaps each element by id (ids starting with lai-live-). -#}
+{%- import "macros.html" as m -%}
+<span id="lai-live-count" class="lai-bell-count"{% if not notices %} hidden{% endif %}>{{ notices|length }}</span>
+<div id="lai-live-status" class="sb-live">
+  {% for r in runtimes %}<a class="sb-item" href="/admin/runtimes"><span class="sb-dot sb-{{ runtime_dot(r) }}" aria-hidden="true"></span>{{ r.name }}<span class="sr-only"> {{ m.runtime_status(r) }}</span></a>{% endfor %}
+  {% if served %}<span class="sb-item sb-optional">{{ m.shell_icon("chip") }} {{ served }}</span>{% endif %}
+  {% if snap.cpu %}<span class="sb-item sb-optional">CPU {{ snap.cpu.percent|pct }}</span>{% endif %}
+  {% if snap.memory %}<span class="sb-item sb-optional">RAM {{ snap.memory.percent|pct }}</span>{% endif %}
+  {% if gpu %}<span class="sb-item sb-optional">GPU {{ gpu.util|pct }} · VRAM {{ gpu.vram_percent|pct }}</span>{% endif %}
+  <a class="sb-item{% if alerts %} sb-crit{% endif %}" href="/admin/">{{ m.shell_icon("alert") }} {{ ngettext("%(num)d alert", "%(num)d alerts", alerts) }}</a>
+  {% if security and not security.error %}<a class="sb-item sb-{{ security.status_class }}" href="/admin/security">{{ m.shell_icon("shield") }} {{ {"ok": _("OK"), "warn": _("WARNING"), "warning": _("WARNING"), "critical": _("CRITICAL")}.get(security.status, _("UNKNOWN")) }}<span class="sr-only"> {{ _("Security") }}</span></a>{% endif %}
+</div>
+<ul id="lai-live-notices" class="lai-notices">{{ m.notice_items(notices) }}</ul>

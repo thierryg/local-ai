@@ -17,7 +17,7 @@ Als uw account een tweede factor vereist, wordt na het wachtwoord om een 6-cijfe
 <!-- endif -->
 
 Uw sessie eindigt na een periode van inactiviteit en in elk geval na enkele uren: meld u dan
-opnieuw aan. Gebruik **Afmelden** (rechtsboven) op een gedeelde computer.
+opnieuw aan. Gebruik **Afmelden** (rechtsboven, of in het meldingenpaneel op een klein scherm) op een gedeelde computer.
 <!-- if sso -->
 
 ## Aanmelden met SSO {#sign-in-with-sso}

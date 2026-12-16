@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Notifications") }}{% endblock %}
+{% set body_class = "narrow wide-card" %}
+{% block body %}
+<main class="card">
+  <h1>{{ _("Notifications") }}</h1>
+  <ul class="lai-notices lai-notices-page">{{ ui.notice_items(notices) }}</ul>
+  {{ ui.quick_settings("lang-select-page") }}
+</main>
+{% endblock %}
