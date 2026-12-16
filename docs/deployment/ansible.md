@@ -133,7 +133,7 @@ the tool with a `--*-file` option, never on a command line or in an environment.
 
 | Secret | Inventory variable | Vault variable (example) | Host file, mode | Consumer | Rotation |
 |---|---|---|---|---|---|
-| Console admin password | `localai_web_admin_password` | `vault_localai_web_admin_password` | `/etc/local-ai/ansible/admin-password` 0600 root | `install` / `web setup --admin-password-file` | change the vault value, run `webconsole.yml` (or the console) |
+| Console admin password | `localai_web_admin_password` | `vault_localai_web_admin_password` | `/etc/local-ai/ansible/admin-password` 0600 root | `install` / `web setup --admin-password-file` (initial password: applied only when the account is created) | in the console, or `local-ai web set-password --password-file` (a re-run never reverts a changed password) |
 | Other console admins | `localai_admins[].password` | `vault_localai_admin_password_<user>` | `/etc/local-ai/ansible/admin-password-new` 0600, removed right after | `web set-password --password-file` (only when the account is absent) | in the console (Ansible never resets an existing password) |
 | Chat users' initial passwords | `localai_chat_users[].password` | `vault_localai_chat_password_<user>` | `/etc/local-ai/ansible/chat-user-password` 0600, removed right after | `chat users add --password-file` (absent accounts only) | the user changes it at first login; resets by e-mail or in the console |
 | SMTP password | `localai_smtp_password` | `vault_localai_smtp_password` | `/etc/local-ai/ansible/smtp-password` 0600 root, copied by the tool to `/etc/local-ai/secrets/smtp.password` 0600 local-ai | `install --smtp-password-file`, console mails | change the vault value and redeploy, or the console (`/admin/smtp`) |

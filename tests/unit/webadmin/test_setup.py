@@ -138,6 +138,22 @@ def test_password_from_file_or_env_and_policy(app_ctx: AppContext, tmp_path: Pat
         )
 
 
+def test_password_file_only_sets_a_new_account(app_ctx: AppContext, tmp_path: Path) -> None:
+    """Re-running install/setup with the initial password file must not revert a password
+    the administrator changed since (seen on a real host: the console login broke)."""
+    changed = "Changed-by-the-admin-42"
+    with app_ctx.transaction("t") as tx:
+        AdminStore(app_ctx.paths).set_password(tx, "admin", changed)
+    answers = collect(app_ctx, admin_password_file=password_file(tmp_path))
+    assert answers.admin_password is None
+    assert not answers.pending
+    other = collect(app_ctx, admin_user="operator", admin_password_file=password_file(tmp_path))
+    assert other.admin_password == PASSWORD
+    store = AdminStore(app_ctx.paths)
+    assert store.authenticate("admin", changed)
+    assert not store.authenticate("admin", PASSWORD)
+
+
 def test_interactive_prompts_without_echo(app_ctx: AppContext) -> None:
     app_ctx.interactive = True
     secrets = iter([PASSWORD, PASSWORD])

@@ -170,8 +170,10 @@ def collect_web_setup(  # noqa: PLR0915 - one linear questionnaire, kept readabl
     Non-interactive runs must pass every value that has no safe default (domain and e-mail
     for ``letsencrypt``, certificate and key for ``provided``, the admin password when the
     account does not exist yet: file via ``--admin-password-file`` or the
-    ``LOCAL_AI_ADMIN_PASSWORD_FILE`` environment variable). The password is never echoed,
-    logged or accepted on the command line.
+    ``LOCAL_AI_ADMIN_PASSWORD_FILE`` environment variable). The file only sets the password
+    of an account it creates: for an existing account it is ignored, so a re-run never
+    reverts a password changed since (``local-ai web set-password`` changes it). The
+    password is never echoed, logged or accepted on the command line.
     """
     env = environ if environ is not None else os.environ
     previous = _existing(ctx)
@@ -241,7 +243,14 @@ def collect_web_setup(  # noqa: PLR0915 - one linear questionnaire, kept readabl
     exists = user in AdminStore(ctx.paths).load()
     password: str | None = None
     file_from_env = env.get(PASSWORD_ENV)
-    if admin_password_file is not None or file_from_env:
+    if (admin_password_file is not None or file_from_env) and exists:
+        # The file is the *initial* password: re-running install/setup (upgrade, Ansible
+        # convergence) must not revert a password the administrator changed since.
+        ctx.console.info(
+            f"admin account '{user}' exists: password file ignored (change it with "
+            "'local-ai web set-password' or from the console)"
+        )
+    elif admin_password_file is not None or file_from_env:
         password = read_password_file(admin_password_file or Path(str(file_from_env)), ctx.console)
     elif interactive:
         password = _ask_new_password(ctx, user, ask_secret, optional=exists)

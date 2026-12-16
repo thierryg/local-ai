@@ -80,7 +80,7 @@ apply to every command; see `local-ai --help`.
 | `--web-port N`, `--web-domain NAME` | Web console listener and DNS name. |
 | `--tls-mode letsencrypt\|internal\|provided` | Certificate source: ACME (Let's Encrypt), Caddy internal CA, or your files. |
 | `--acme-email`, `--tls-cert`, `--tls-key` | ACME account / provided certificate and key. |
-| `--admin-user NAME`, `--admin-password-file FILE` | Web console administrator. The password is **never** an argument: a file or an interactive prompt (no echo). |
+| `--admin-user NAME`, `--admin-password-file FILE` | Web console administrator. The password is **never** an argument: a file or an interactive prompt (no echo). The file is the **initial** password: it is applied only when the account is created; a later run ignores it (a password changed since is kept). Change it with `local-ai web set-password` or in the console. |
 | `--no-tuning` | No host optimizations and no tuned runtime profile (upstream defaults). |
 | `--tuning-profile safe\|balanced\|max` | Optimization aggressiveness (default `balanced`). |
 | `--tune-include ID,...`, `--tune-exclude ID,...` | Force or skip individual optimizations. |

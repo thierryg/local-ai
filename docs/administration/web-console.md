@@ -37,7 +37,7 @@ The application listens on the loopback interface only; it is never exposed dire
 | `--acme-email`, `--acme-staging` | — | `letsencrypt` only |
 | `--cert`, `--key` | — | `provided` only (PEM chain, unencrypted PEM key) |
 | `--admin-user` | `admin` | |
-| `--admin-password-file` | — | Or `LOCAL_AI_ADMIN_PASSWORD_FILE`; never on the command line |
+| `--admin-password-file` | — | Or `LOCAL_AI_ADMIN_PASSWORD_FILE`; never on the command line; initial password only: ignored when the account exists |
 | `--caddy-source` | `release-binary` | Or `system` (distribution package) |
 | `--allow-unverified-download` | off | Accept a Caddy tarball without a pinned SHA-256 |
 
