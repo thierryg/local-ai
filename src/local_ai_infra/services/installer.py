@@ -692,14 +692,23 @@ class Installer:
             )
             timeout = settings_for(self.ctx).confirm_timeout + int(self.options.health_timeout)
             web = self.state.web_answers.settings() if self.state.web_answers else None
-            self.state.firewall_plan = plan_firewall(
-                self.ctx,
-                sources=self.options.firewall_sources or None,
-                enable_manager=bool(self.ctx.interactive),
-                web_settings=web,
-                chat_settings=self._chat_settings(),
-                timeout=min(timeout, 3600),
-            )
+            # The rules follow the configuration this run writes (--expose-lan sets
+            # server.allow_lan): planned from the current one, the API port stayed closed
+            # until a second run.
+            current = self.ctx.settings
+            if self.state.desired is not None:
+                self.ctx.settings = self.state.desired
+            try:
+                self.state.firewall_plan = plan_firewall(
+                    self.ctx,
+                    sources=self.options.firewall_sources or None,
+                    enable_manager=bool(self.ctx.interactive),
+                    web_settings=web,
+                    chat_settings=self._chat_settings(),
+                    timeout=min(timeout, 3600),
+                )
+            finally:
+                self.ctx.settings = current
         except ImportError as exc:
             self._warn(f"firewall module unavailable ({exc}); no firewall rules", degrade=False)
         except LocalAIError as exc:  # several managers, invalid firewall settings...

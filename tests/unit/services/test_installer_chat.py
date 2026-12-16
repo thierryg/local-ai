@@ -388,3 +388,21 @@ def test_no_smtp_hint(harness: Harness) -> None:
     harness.run()
     assert not (harness.root / "etc/local-ai/smtp.yaml").exists()
     assert "links are shown to the admin" in _output(harness)
+
+
+def test_firewall_planned_from_the_configuration_being_written(harness: Harness) -> None:
+    """--expose-lan writes server.allow_lan: the firewall must open the API port in the same
+    run (on a real host it stayed closed until a second run)."""
+    harness.first_run_script()
+    seen: dict[str, Any] = {}
+
+    def plan_firewall(ctx: Any, **kwargs: Any) -> Any:
+        seen["allow_lan"] = ctx.settings.server.allow_lan
+        return SimpleNamespace(
+            rows=lambda: [], backend="ufw", skipped=None, summary=lambda: "planned"
+        )
+
+    harness.fakes._plan_firewall = plan_firewall  # type: ignore[attr-defined]
+    harness.fakes._apply_firewall = lambda ctx, plan, **kw: SimpleNamespace(applied=False)  # type: ignore[attr-defined]
+    harness.run(expose_lan=True)
+    assert seen["allow_lan"] is True
