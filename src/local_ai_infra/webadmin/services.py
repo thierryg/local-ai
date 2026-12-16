@@ -18,6 +18,7 @@ import builtins
 import importlib
 import inspect
 import json
+import os
 import re
 import time
 from collections.abc import Callable, Iterable, Mapping
@@ -459,6 +460,24 @@ def _pressure(section: Mapping[str, Any] | None) -> float | None:
     return float(value) if isinstance(value, (int, float)) else None
 
 
+# Telemetry backend -> kernel module that must be loaded for its message to matter.
+TELEMETRY_DRIVERS = {"nvml": "nvidia", "amdsmi": "amdgpu"}
+
+
+def telemetry_notes(reasons: Any, sys_module: Path = Path("/sys/module")) -> list[str]:
+    """Reasons why GPU telemetry is unavailable, limited to vendors whose kernel driver is
+    loaded: without a driver (no GPU of that vendor, or an unsupported one) a missing
+    Python binding is noise; the GPU page explains the driver situation instead."""
+    notes = []
+    for reason in reasons or []:
+        backend = str(reason).split(":", 1)[0]
+        module = TELEMETRY_DRIVERS.get(backend)
+        if module is not None and not (sys_module / module).exists():
+            continue
+        notes.append(f"GPU telemetry: {reason}")
+    return notes
+
+
 def normalize_snapshot(raw: Mapping[str, Any]) -> dict[str, Any]:
     """Map ``monitoring.collectors.Snapshot.to_dict()`` onto the console's view model."""
     cpu = raw.get("cpu") or {}
@@ -466,7 +485,7 @@ def normalize_snapshot(raw: Mapping[str, Any]) -> dict[str, Any]:
     gpu = raw.get("gpu") or {}
     notes = []
     if isinstance(gpu, Mapping) and not gpu.get("available", True):
-        notes += [f"GPU telemetry: {r}" for r in gpu.get("reasons") or []]
+        notes += telemetry_notes(gpu.get("reasons"))
     gpus = [
         {
             "index": g.get("index", i),
@@ -621,6 +640,31 @@ def verify_files(entry: Mapping[str, Any], base: Path, job: JobHandle) -> None:
     job.log(f"{checked} file(s) verified")
 
 
+CATALOG_MAX_ROWS = 2000
+
+
+def host_capacity(ctx: AppContext) -> tuple[int, int] | None:
+    """(VRAM, RAM) in bytes for the catalog's fit column: physical RAM, and the total VRAM
+    of the GPUs live telemetry reports (0 without a working GPU driver)."""
+    try:
+        ram = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    except (ValueError, OSError, AttributeError):
+        return None
+    vram = 0
+    try:
+        from local_ai_infra.monitoring.gpu import GpuProbe
+
+        probe = GpuProbe()
+        try:
+            report = probe.read()
+        finally:
+            probe.close()
+        vram = sum(d.memory_total_bytes or 0 for d in report.devices)
+    except Exception:  # noqa: BLE001 - telemetry is optional here
+        vram = 0
+    return (vram, ram)
+
+
 class ModelsAdapter:
     def __init__(self, ctx: AppContext) -> None:
         self.ctx = ctx
@@ -629,56 +673,85 @@ class ModelsAdapter:
         return read_models_lock(self.ctx.paths.models_lock)
 
     def catalog(self, query: str = "") -> list[dict[str, Any]]:
-        fn = _attr("local_ai_infra.models", "load_catalog")
-        data = to_data(call_flex(fn, self.ctx))
-        entries = data.get("entries", data.get("models", [])) if isinstance(data, dict) else data
+        """Every catalog entry matching ``query`` (id, name, organization, repo, family).
+
+        ``load_catalog`` returns a ``Catalog`` (iterable of ``CatalogEntry``); the demo
+        services return plain dictionaries. Converting a ``Catalog`` with ``to_data`` gave
+        its ``str()``: the console listed no entry at all on a real host."""
+        catalog = call_flex(_attr("local_ai_infra.models", "load_catalog"), self.ctx)
+        if hasattr(catalog, "to_json") and hasattr(catalog, "__iter__"):
+            models: list[Any] = list(catalog)
+        else:
+            data = to_data(catalog)
+            raw = data.get("entries", data.get("models", [])) if isinstance(data, dict) else data
+            models = [e for e in raw or [] if isinstance(e, dict)]
+        capacity = host_capacity(self.ctx)
         rows = []
         q = query.strip().lower()
-        for entry in entries or []:
+        for model in models:
+            entry = model.to_json() if hasattr(model, "to_json") else model
             if not isinstance(entry, dict):
                 continue
-            text = " ".join(str(entry.get(k, "")) for k in ("id", "name", "repo", "family"))
+            text = " ".join(
+                str(entry.get(k, "")) for k in ("id", "name", "organization", "repo", "family")
+            )
             if q and q not in text.lower():
                 continue
-            rows.append(self._catalog_row(entry))
-            if len(rows) >= 200:
+            rows.append(self._catalog_row(entry, model, capacity))
+            if len(rows) >= CATALOG_MAX_ROWS:
                 break
         return rows
 
-    def _catalog_row(self, entry: dict[str, Any]) -> dict[str, Any]:
+    def _catalog_row(
+        self, entry: dict[str, Any], model: Any, capacity: tuple[int, int] | None
+    ) -> dict[str, Any]:
         facts = entry.get("facts") if isinstance(entry.get("facts"), dict) else {}
 
         def fact(name: str) -> Any:
             value = entry.get(name, (facts or {}).get(name))
             return value.get("value") if isinstance(value, dict) and "value" in value else value
 
-        fit = {"verdict": "unknown", "detail": "memory estimate not available"}
-        try:
-            est = to_data(
-                call_flex(
-                    _attr("local_ai_infra.models", "estimate_memory"),
-                    self.ctx,
-                    entry=entry,
-                    model=entry,
-                )
-            )
-            if isinstance(est, dict):
-                fit = {
-                    "verdict": str(pick(est, "verdict", "fit", default="estimated")),
-                    "detail": str(pick(est, "summary", "detail", default=est)),
-                }
-        except (ServiceUnavailable, LocalAIError, TypeError, ValueError, KeyError):
-            pass  # an estimate is advisory; the row still renders
+        from local_ai_infra.models.origin import (
+            country_name,
+            organization_country,
+        )
+
+        country = organization_country(entry.get("organization"))
         return {
             "id": entry.get("id"),
             "name": entry.get("name") or entry.get("id"),
+            "organization": entry.get("organization"),
+            "country": country,
+            "country_name": country_name(country),
             "category": entry.get("category"),
             "parameters": fact("parameters"),
             "context_length": fact("context_length"),
             "license": fact("license") or fact("license_name"),
             "size_bytes": fact("repo_weights_bytes"),
-            "fit": fit,
+            "fit": self._fit(model, capacity),
         }
+
+    def _fit(self, model: Any, capacity: tuple[int, int] | None) -> dict[str, str]:
+        """Memory-fit verdict of a ``CatalogEntry`` on this host (advisory, never fatal)."""
+        unknown = {"verdict": "unknown", "detail": "memory estimate not available"}
+        if capacity is None or not hasattr(model, "to_json"):
+            return unknown
+        try:
+            from local_ai_infra.models.estimator import check_fit, human_bytes
+
+            fit = check_fit(
+                model,
+                vram_bytes=capacity[0],
+                ram_bytes=capacity[1],
+                safety_margin=self.ctx.settings.models.vram_safety_margin,
+            )
+        except (LocalAIError, TypeError, ValueError, KeyError, AttributeError):
+            return unknown
+        verdict = {"fits-vram": "fits", "fits-vram+ram": "partial"}.get(fit.verdict, fit.verdict)
+        detail = f"~{human_bytes(fit.estimate.high)}"
+        if fit.recommendation and fit.verdict != "fits-vram":
+            detail += f"; {fit.recommendation}"
+        return {"verdict": verdict, "detail": detail}
 
     def install(self, model_id: str, job: JobHandle) -> None:
         fn = _attr("local_ai_infra.models", "install_model")

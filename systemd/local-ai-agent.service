@@ -3,8 +3,9 @@
 #
 # local-ai metrics agent: synthetic TTFT/ITL/tokens-per-second probes, model inventory and
 # per-process GPU/RAM attribution on 127.0.0.1:9464 (docs/monitoring/architecture.md).
-# Optional probe token: uncomment LoadCredential; the agent reads
-# $CREDENTIALS_DIRECTORY/probe-token automatically.
+# Probe token: with security.require_token, the runtime API key is passed with
+# LoadCredential (systemd copies the root-only file for this service only); the agent reads
+# $CREDENTIALS_DIRECTORY/probe-token.
 
 [Unit]
 Description=local-ai metrics agent (synthetic probes, per-model attribution)
@@ -18,7 +19,7 @@ User=@USER@
 Group=@USER@
 SupplementaryGroups=video render
 ExecStart=@LOCAL_AI_BIN@ --no-color monitoring agent --listen @AGENT_LISTEN@
-#LoadCredential=probe-token:@ETC@/tokens/monitoring.token
+@CREDENTIALS@
 Environment=PYTHONDONTWRITEBYTECODE=1 HOME=/nonexistent
 Restart=on-failure
 RestartSec=5s

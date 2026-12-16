@@ -289,7 +289,13 @@ def _write_state(ctx: AppContext, tx: Transaction, applied: Mapping[str, Any]) -
         return
     tx.mkdir(path.parent, mode=0o750)
     payload = {"schema": STATE_SCHEMA, "applied": dict(applied)}
-    tx.write_file(path, (json.dumps(payload, indent=2, sort_keys=True) + "\n").encode(), mode=0o640)
+    # inherit_owner: the directory is root:<service group> 0750, the console reads the file.
+    tx.write_file(
+        path,
+        (json.dumps(payload, indent=2, sort_keys=True) + "\n").encode(),
+        mode=0o640,
+        inherit_owner=True,
+    )
 
 
 # -- apply / verify / status / revert ----------------------------------------------------------

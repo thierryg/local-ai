@@ -60,6 +60,7 @@ from local_ai_infra.monitoring.stack.render import (
     MONITORING_USER,
     OPT,
     UNIT_FILES,
+    agent_credentials,
     component_files,
     prometheus_credentials,
     render_unit,
@@ -411,6 +412,16 @@ def _local_ai_bin(ctx: AppContext) -> str:
     return ctx.cmd.which("local-ai") or f"{OPT}/venv/bin/local-ai"
 
 
+def _credentials(ctx: AppContext, name: str) -> str:
+    """``LoadCredential=`` line of a unit: the runtime API key for the components that call a
+    runtime (Prometheus scrapes llama.cpp ``/metrics``, the agent probes every runtime)."""
+    if name == "prometheus":
+        return prometheus_credentials(ctx.settings)
+    if name in ("agent", "local-ai-agent"):
+        return agent_credentials(ctx.settings)
+    return ""
+
+
 def _unit_values(ctx: AppContext, comp: PlannedComponent) -> dict[str, str]:
     s = ctx.settings.monitoring
     bind = f"[{s.agent_bind}]" if ":" in s.agent_bind else s.agent_bind
@@ -424,7 +435,7 @@ def _unit_values(ctx: AppContext, comp: PlannedComponent) -> dict[str, str]:
         "ENGINE": comp.engine or "/usr/bin/podman",
         "IMAGE": (spec.pinned_image if spec and spec.pinned_image else ""),
         "GPU_FLAGS": " ".join(comp.gpu_flags),
-        "CREDENTIALS": prometheus_credentials(ctx.settings) if comp.name == "prometheus" else "",
+        "CREDENTIALS": _credentials(ctx, comp.name),
     }
 
 

@@ -570,6 +570,28 @@ def test_llama_scrape_uses_the_runtime_key_through_a_credential() -> None:
     assert render.prometheus_credentials(open_settings) == ""
 
 
+def test_agent_probes_with_the_runtime_key_through_a_credential() -> None:
+    """The agent's synthetic probes call llama.cpp directly: without the key llama.cpp
+    logged "Invalid API Key" every probe interval and local_ai_probe_success stayed 0."""
+    from local_ai_infra.monitoring.stack import render  # noqa: PLC0415
+    from local_ai_infra.settings import Settings  # noqa: PLC0415
+
+    settings = Settings()
+    line = "LoadCredential=probe-token:/etc/local-ai/tokens/api.token"
+    assert render.agent_credentials(settings) == line
+    unit = render.render_unit(
+        "agent",
+        {"USER": "local-ai-mon", "LOCAL_AI_BIN": "/usr/local/bin/local-ai",
+         "AGENT_LISTEN": "127.0.0.1:9464", "CREDENTIALS": line},
+    )  # fmt: skip
+    assert f"\n{line}\n" in unit
+    assert "#LoadCredential" not in unit
+    open_settings = settings.model_copy(
+        update={"security": settings.security.model_copy(update={"require_token": False})}
+    )
+    assert render.agent_credentials(open_settings) == ""
+
+
 def test_llama_router_scrape_names_the_served_model() -> None:
     """Router mode: /metrics without ?model= answers 400 "model name is missing"."""
     from local_ai_infra.monitoring.stack import render  # noqa: PLC0415

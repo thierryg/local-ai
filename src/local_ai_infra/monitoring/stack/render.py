@@ -63,6 +63,19 @@ def llama_metrics_model(settings: Settings) -> str | None:
     return None
 
 
+AGENT_PROBE_CREDENTIAL = "probe-token"
+"""Name the metrics agent reads (``$CREDENTIALS_DIRECTORY/probe-token``, monitoring/probe.py)."""
+
+
+def agent_credentials(settings: Settings) -> str:
+    """``LoadCredential=`` line of the metrics agent unit: its synthetic probes call the
+    runtimes directly, which require the runtime API key when ``require_token`` is set
+    (llama.cpp answered "Invalid API Key" every probe interval and the probe stayed at 0)."""
+    if not settings.security.require_token:
+        return ""
+    return f"LoadCredential={AGENT_PROBE_CREDENTIAL}:{ETC}/tokens/api.token"
+
+
 def prometheus_credentials(settings: Settings) -> str:
     """``LoadCredential=`` line of the Prometheus unit (empty when nothing needs a key)."""
     if not scrapes_with_runtime_key(settings):

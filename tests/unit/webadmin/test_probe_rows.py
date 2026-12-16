@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from local_ai_infra.webadmin.services import probes_from_metrics
+from pathlib import Path
+
+from local_ai_infra.webadmin.services import probes_from_metrics, telemetry_notes
 
 FAILED_PROBE = """\
 # Real host: the probe of a slow CPU model timed out -> no throughput series at all.
@@ -23,3 +25,12 @@ def test_failed_probe_row_has_every_template_key() -> None:
         "tokens_per_s": None,
         "time": None,
     }
+
+
+def test_telemetry_notes_only_for_loaded_drivers(tmp_path: Path) -> None:
+    """No 'pynvml not installed' noise on a host whose NVIDIA GPU has no driver bound."""
+    reasons = ["nvml: python module 'pynvml' not installed", "amdsmi: module missing", "x: y"]
+    assert telemetry_notes(reasons, tmp_path) == ["GPU telemetry: x: y"]
+    (tmp_path / "nvidia").mkdir()
+    assert telemetry_notes(reasons, tmp_path)[0].startswith("GPU telemetry: nvml:")
+    assert telemetry_notes(None, tmp_path) == []

@@ -579,10 +579,13 @@ def test_new_wheel_restarts_the_tool_services(
 
 def test_console_state_dirs(harness: Harness) -> None:
     """The console (service account) journals its own transactions, keeps its job state and
-    reads the model catalog: /admin/models, playground and benchmarks answered 500."""
+    reads the model catalog and the tuning state: /admin/models, playground and benchmarks
+    answered 500, the tuning page "Permission denied"."""
     harness.first_run_script()
     harness.run(models=("org/tiny-model",))
     state = harness.root / "var/lib/local-ai"
     assert oct((state / "journal").stat().st_mode & 0o7777) == "0o1770"
     assert oct((state / "catalog").stat().st_mode & 0o7777) == "0o750"
     assert (state / "web").is_dir()
+    # GPU live & host tuning page: "Permission denied: .../tuning/applied.json".
+    assert oct((state / "tuning").stat().st_mode & 0o7777) == "0o750"

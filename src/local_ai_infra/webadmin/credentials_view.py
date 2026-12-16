@@ -467,12 +467,15 @@ class Credentials:
                             job.log(state.services.runtimes.action(tx, str(row["name"]),
                                                                    "restart"))  # fmt: skip
                             restarted.append(str(row["name"]))
-                    # Prometheus holds a LoadCredential= copy of this key (llama.cpp /metrics).
-                    prom = "local-ai-prometheus.service"
-                    res = ctx.cmd.run(["systemctl", "is-active", prom], mutating=False, check=False)
-                    if res.stdout.strip() == "active":
-                        tx.run(["systemctl", "restart", prom], description=f"restart {prom}")
-                        restarted.append(prom)
+                    # LoadCredential= copies of this key: Prometheus (llama.cpp /metrics) and
+                    # the metrics agent (synthetic probes call the runtimes).
+                    for unit in ("local-ai-prometheus.service", "local-ai-agent.service"):
+                        res = ctx.cmd.run(
+                            ["systemctl", "is-active", unit], mutating=False, check=False
+                        )
+                        if res.stdout.strip() == "active":
+                            tx.run(["systemctl", "restart", unit], description=f"restart {unit}")
+                            restarted.append(unit)
                 job.log("restarted: " + ", ".join(restarted))
 
             return "Rotate the bootstrap token", bootstrap

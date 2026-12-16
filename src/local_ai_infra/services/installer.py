@@ -85,6 +85,8 @@ COMPONENTS_TIMER_MODULE = "local_ai_infra.components.timer"
 TIME_MODULE = "local_ai_infra.timesync.service"
 UPDATES_MODULE = "local_ai_infra.updates.config"
 GPU_DRIVER_MODULE = "local_ai_infra.services.gpu_driver"
+# State files written by root (CLI, installer) that the console reads (paths under state/).
+CONSOLE_READABLE = ("catalog/catalog.json", "tuning/applied.json")
 UPDATE_MODES = ("security", "all", "notify", "off")
 REBOOT_POLICIES = ("never", "when-required")
 MFA_POLICIES = ("off", "optional", "required")
@@ -1733,6 +1735,8 @@ class Installer:
             # Console transactions journal their actions next to root's (sticky: no
             # tampering with root's records).
             (p.journal, JOURNAL_MODE),
+            # Host tuning state (applied.json): written by root, read by the console.
+            (p.state / "tuning", 0o750),
             (p.cache, 0o750),
             *((d, 0o750) for d in self._service_dirs()),
             (p.opt, 0o755),
@@ -1881,36 +1885,44 @@ class Installer:
             if created and not self.ctx.dry_run:
                 self._chown(path, owner, group)
             elif (
-                path in (tokens, self.ctx.paths.etc, self.ctx.paths.logs, self.ctx.paths.journal)
+                path
+                in (
+                    tokens,
+                    self.ctx.paths.etc,
+                    self.ctx.paths.logs,
+                    self.ctx.paths.journal,
+                    self.ctx.paths.state / "tuning",
+                )
                 or path in service_dirs
             ) and path.is_dir():
                 self._fix_mode(tx, path, mode, group, owner=owner)
         self._own_scan_dirs(tx)
-        self._catalog_readable(tx)
+        for state_file in CONSOLE_READABLE:
+            self._console_readable(tx, self.ctx.paths.state / state_file)
 
-    def _catalog_readable(self, tx: Transaction) -> None:
-        """``catalog.json`` readable by the console (Models page answered 500 when root:root).
+    def _console_readable(self, tx: Transaction, path: Path) -> None:
+        """A root-written state file the console reads gets the service group (the Models
+        and GPU tuning pages answered "Permission denied" when root:root).
 
-        New writes inherit the directory's group (``models.catalog``); a file written by an
+        New writes inherit the directory's group (``inherit_owner``); a file written by an
         earlier release is regrouped here (journaled)."""
-        catalog = self.ctx.paths.state / "catalog" / "catalog.json"
         group = self.ctx.settings.server.service_group
-        if self.ctx.dry_run or not catalog.is_file():
+        if self.ctx.dry_run or not path.is_file():
             return
         if self.ctx.paths.root != Path("/") or not self.ctx.is_root():
             return
         import grp  # noqa: PLC0415 - POSIX only
 
-        st = catalog.stat()
+        st = path.stat()
         try:
             current = grp.getgrgid(st.st_gid).gr_name
         except KeyError:
             current = str(st.st_gid)
         if current != group:
             tx.run(
-                ["chgrp", group, str(catalog)],
-                undo=["chgrp", str(st.st_gid), str(catalog)],
-                description=f"{catalog} readable by the console",
+                ["chgrp", group, str(path)],
+                undo=["chgrp", str(st.st_gid), str(path)],
+                description=f"{path} readable by the console",
             )
 
     def _own_scan_dirs(self, tx: Transaction) -> None:
