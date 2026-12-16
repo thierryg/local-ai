@@ -247,7 +247,13 @@ class Transaction:
 
         A rewritten file keeps its owner. ``inherit_owner``: a file *created* by root takes the
         owner of its directory (stores shared by root CLI commands and the ``local-ai``
-        services); without it a new file belongs to the writer."""
+        services); without it a new file belongs to the writer.
+
+        The overwrite check ("modified since") protects configuration an administrator may
+        edit by hand. A shared store (``inherit_owner``: catalog, account and token stores,
+        tuning state) is a database both root and the services rewrite: the services cannot
+        record their writes in the root-only registry, so a later root write found it
+        "modified since" and the install rolled back after a console "Refresh catalog"."""
         new_digest = sha256_bytes(data)
         existed = path.exists()
         if existed:
@@ -258,7 +264,12 @@ class Transaction:
                     self.managed.record(path, new_digest)
                 return False
             recorded = self.managed.digest(path)
-            if recorded != current and not self.overwrite and self.managed.readable():
+            if (
+                recorded != current
+                and not self.overwrite
+                and not inherit_owner
+                and self.managed.readable()
+            ):
                 origin = "not created by local-ai" if recorded is None else "modified since"
                 raise ConflictError(
                     f"refusing to overwrite {path} ({origin})",

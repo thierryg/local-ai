@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from local_ai_infra.core.context import AppContext
+from local_ai_infra.core.errors import ConflictError
 from local_ai_infra.core.paths import Paths
 from local_ai_infra.core.transaction import ManagedFiles
 
@@ -29,3 +31,22 @@ def test_unreadable_registry_is_skipped(tmp_path: Path) -> None:
     finally:
         reg_file.chmod(0o640)
     assert registry.digest(target) == "abc"  # root's registry untouched
+
+
+def test_shared_store_rewritten_after_a_service_write(app_ctx: AppContext) -> None:
+    """The console rewrote catalog.json ("Refresh catalog") without updating root's registry;
+    the next install refused it as "modified since" and rolled back. Shared stores
+    (inherit_owner) skip that check; hand-editable configuration keeps it."""
+    store = app_ctx.paths.state / "catalog" / "catalog.json"
+    config = app_ctx.paths.etc / "config.yaml"
+    for path in (store, config):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with app_ctx.transaction("first") as tx:
+            tx.write_file(path, b"v1", inherit_owner=path == store)
+        path.write_bytes(b"written by a service")  # registry not updated
+    with app_ctx.transaction("second") as tx:
+        assert tx.write_file(store, b"v2", inherit_owner=True)
+    assert store.read_bytes() == b"v2"
+    with pytest.raises(ConflictError), app_ctx.transaction("third") as tx:
+        tx.write_file(config, b"v2")
+    assert config.read_bytes() == b"written by a service"
