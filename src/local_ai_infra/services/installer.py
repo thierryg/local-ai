@@ -126,7 +126,11 @@ def tool_build() -> dict[str, str]:
     except metadata.PackageNotFoundError:
         record = ""
     digest = hashlib.sha256(record.encode()).hexdigest() if record else f"version:{__version__}"
-    return {"version": __version__, "build": digest}
+    from local_ai_infra.buildinfo import build_info  # noqa: PLC0415
+
+    result = {"version": __version__, "build": digest}
+    result.update({f"git_{k}": v for k, v in build_info().items()})
+    return result
 
 
 LOGS_MODE = 0o1770

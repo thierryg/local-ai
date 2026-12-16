@@ -70,7 +70,9 @@ app.add_typer(time.app, name="time")
 
 def _version(value: bool) -> None:
     if value:
-        typer.echo(f"local-ai {__version__}")
+        from local_ai_infra.buildinfo import version_line  # noqa: PLC0415
+
+        typer.echo(version_line(__version__))
         raise typer.Exit
 
 

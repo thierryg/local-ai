@@ -65,7 +65,7 @@ sudo local-ai backup create --encrypt-to AGE_RECIPIENT     # or --exclude-secret
 local-ai backup verify /var/backups/local-ai/archives/local-ai-backup-UTC.tar.gz.age --identity KEY
 
 # 3. Upgrade the tool, review, apply
-sudo /opt/local-ai/venv/bin/pip install --upgrade 'local-ai-infra[nvidia,web]'   # or a wheel file
+sudo /opt/local-ai/venv/bin/pip install --upgrade 'local-ai-infra[nvidia,web]'   # or a release wheel (§2.1)
 sudo local-ai --dry-run install
 sudo local-ai --json install > /root/upgrade-report.json; echo "exit $?"
 jq -r .op_id /root/upgrade-report.json
@@ -79,6 +79,39 @@ serving the previous code.
 
 For production, install wheels with hashes from a lock file (`pip install --require-hashes`),
 as [dependencies.md §3.1](../installation/dependencies.md#31-the-tool) states.
+
+### 2.1 Release wheels built from the reference git repository
+
+A server runs a wheel built from **one commit** of the reference repository, never from a
+working tree: what is deployed can then be traced, reproduced and compared.
+
+```bash
+# On the build machine, in a clone of the reference repository
+git fetch --tags && git checkout v0.2.0          # or a branch / commit reviewed for release
+scripts/build_release.py --ref v0.2.0            # default --ref HEAD, --out dist/release
+#   dist/release/local_ai_infra-<version>-py3-none-any.whl
+#   dist/release/SHA256SUMS
+#   dist/release/<wheel>.build-info.json         commit, git describe, times, sha256
+
+# On the server
+sha256sum -c SHA256SUMS                          # in the directory holding the copied files
+sudo /opt/local-ai/venv/bin/pip install --force-reinstall --no-deps ./local_ai_infra-*.whl
+local-ai --version                               # local-ai 0.2.0 (commit v0.2.0, built ...)
+sudo local-ai install ...                        # same answers as the first installation
+```
+
+The script exports the commit with `git archive` into an empty directory and builds there:
+uncommitted or untracked files never enter the wheel (it warns when the working tree has
+any). It writes `local_ai_infra/_build_info.json` into the export (commit, `git describe`,
+commit time, build time, requested ref); `local-ai --version` prints it and `local-ai install`
+records it in `/var/lib/local-ai/tool-build.json` (`git_commit`, `git_describe`, ...), next to
+the wheel digest that triggers the restart of the tool services. A wheel built otherwise
+(`uv build` in a working tree, a package index) has no build information: `--version` shows
+the version alone.
+
+`--no-deps` reuses the dependencies already in the virtual environment; when
+`pyproject.toml` changed between the two commits, install without it (or from a lock file
+with `--require-hashes`).
 
 ## 3. Component-specific updates
 
