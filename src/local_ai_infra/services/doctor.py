@@ -14,6 +14,10 @@ Sections (in order; ``--section`` / ``--skip`` select them)::
     api         API front /healthz on its loopback port (when installed)
     monitoring  readiness endpoint of each installed monitoring component
     web         web console units, one HTTPS probe, certificate status of every site
+    chat        web chat: service, health, front end, Caddy site, gateway token, accounts
+                (store mode, count, none yet), personal API tokens (orphans), MFA enrollment
+    smtp        outgoing mail of the console (invitations, resets): configured, reachable
+                (TCP connect + EHLO only, no mail sent)
     firewall    local-ai firewall rules, SSH kept, no owned port on a public address
     models      models.lock + installed files (quick mode: presence and sizes)
     disk        free space of the model store vs models.min_free_disk_gib
@@ -64,6 +68,11 @@ SECTIONS = (
     "api",
     "monitoring",
     "web",
+    "chat",
+    "smtp",
+    "security",
+    "time",
+    "updates",
     "firewall",
     "models",
     "disk",
@@ -158,6 +167,71 @@ def _https_probe(  # noqa: PLR0917 - mirrors webadmin.setup.https_probe
     return https_probe(address, port, name, path, cafile, verify=verify)
 
 
+def _chat_status(ctx: AppContext) -> dict[str, Any]:
+    from local_ai_infra.webchat.deploy import chat_status
+
+    return chat_status(ctx)
+
+
+def _cve_status(ctx: AppContext) -> dict[str, Any]:
+    from local_ai_infra.notify.cve import status
+
+    return status(ctx)
+
+
+def _scan_timer(ctx: AppContext) -> dict[str, Any] | None:
+    """None: the security module (scanner) is not installed."""
+    from local_ai_infra.services.scantimer import security_module_present, timer_status
+
+    return timer_status(ctx) if security_module_present() else None
+
+
+def _time_status(ctx: AppContext) -> dict[str, Any] | None:
+    """None: the time module (timesync) is not installed."""
+    try:
+        from local_ai_infra.timesync.service import time_status
+    except ImportError:
+        return None
+    return time_status(ctx)
+
+
+def _updates_status(ctx: AppContext) -> dict[str, Any] | None:
+    """None: the updates module is not installed."""
+    try:
+        from local_ai_infra.updates.status import updates_status
+    except ImportError:
+        return None
+    return updates_status(ctx)
+
+
+def _smtp_probe(host: str, port: int, security: str, timeout: float = 5.0) -> str:
+    """TCP connect + EHLO (+ STARTTLS when configured); returns the server's EHLO line.
+
+    Never authenticates and never sends a message."""
+    import smtplib
+    import ssl
+
+    context = ssl.create_default_context()
+    client: smtplib.SMTP
+    if security == "tls":  # implicit TLS (465)
+        client = smtplib.SMTP_SSL(host, port, timeout=timeout, context=context)
+    else:
+        client = smtplib.SMTP(host, port, timeout=timeout)
+    try:
+        code, message = client.ehlo()
+        if code != 250:
+            raise OSError(f"EHLO -> {code}")
+        if security == "starttls":
+            client.starttls(context=context)
+            client.ehlo()
+        return message.decode(errors="replace").splitlines()[0] if message else str(code)
+    finally:
+        try:
+            client.quit()
+        except smtplib.SMTPException:
+            client.close()
+
+
 @dataclass
 class DoctorProbes:
     """Every probe that reaches outside the process; tests replace them."""
@@ -169,6 +243,12 @@ class DoctorProbes:
     transport: httpx.BaseTransport | None = None
     disk_usage: Callable[[Path], Any] = shutil.disk_usage
     now: Callable[[], float] = time.time
+    chat_status: Callable[[AppContext], dict[str, Any]] = _chat_status
+    smtp: Callable[[str, int, str], str] = _smtp_probe
+    cve_status: Callable[[AppContext], dict[str, Any]] = _cve_status
+    scan_timer: Callable[[AppContext], dict[str, Any] | None] = _scan_timer
+    time_status: Callable[[AppContext], dict[str, Any] | None] = _time_status
+    updates_status: Callable[[AppContext], dict[str, Any] | None] = _updates_status
 
 
 # -- helpers --------------------------------------------------------------------------------
@@ -500,6 +580,329 @@ class _Doctor:
             )
         return checks
 
+    # 7b ----------------------------------------------------------------------------
+    def chat(self) -> list[Check]:
+        from local_ai_infra.webchat.frontends.base import CHAT_UNIT
+
+        settings = self._settings()
+        deployed = (self.ctx.paths.state / "chat/deployed.json").exists()
+        if not settings.chat.enabled and not deployed:
+            return [Check("chat", "web chat", SKIP, "not enabled (chat.enabled: false)")]
+        status = self.probes.chat_status(self.ctx)
+        journal = f"journalctl -u {CHAT_UNIT} -e"
+        fix = "sudo local-ai install (or local-ai chat setup)"
+        checks = [
+            _bool_check(
+                "chat",
+                f"service {CHAT_UNIT}",
+                status.get("service") == "active",
+                str(status.get("service")),
+                journal,
+            ),
+            _bool_check(
+                "chat",
+                "chat service /_auth/healthz",
+                bool(status.get("health")),
+                "healthy"
+                if status.get("health")
+                else "no healthy answer on " + str(status.get("internal")),
+                journal,
+            ),
+            _bool_check(
+                "chat",
+                "Caddy chat site",
+                bool(status.get("caddy_site")),
+                "present" if status.get("caddy_site") else "missing",
+                fix,
+            ),
+        ]
+        if not settings.chat.enabled:
+            checks.append(
+                Check(
+                    "chat",
+                    "chat.enabled",
+                    WARN,
+                    "false but the chat is deployed",
+                    "local-ai uninstall --component chat, or enable it",
+                )
+            )
+        wanted, active = settings.chat.frontend, status.get("deployed_frontend")
+        checks.append(
+            Check("chat", "front end", OK, f"{wanted}")
+            if active in (None, wanted)
+            else Check("chat", "front end", WARN, f"configured {wanted}, deployed {active}", fix)
+        )
+        if wanted != "builtin":
+            checks.append(self._chat_frontend(settings.chat))
+        checks += self._chat_gateway(bool(status.get("gateway_token")))
+        checks += self._chat_accounts(status)
+        return checks
+
+    def _chat_frontend(self, chat: Any) -> Check:
+        host = f"[{chat.bind}]" if ":" in chat.bind else chat.bind
+        url = f"http://{host}:{chat.frontend_port}/"
+        try:
+            with _client(self.probes) as client:
+                code = client.get(url, headers={"Host": "localhost"}).status_code
+        except httpx.HTTPError as exc:
+            return Check(
+                "chat",
+                f"{chat.frontend} container",
+                FAIL,
+                f"{url}: {type(exc).__name__}",
+                "journalctl -u 'local-ai-chat-*' -e",
+            )
+        ok = code < 500
+        return Check(
+            "chat",
+            f"{chat.frontend} container",
+            OK if ok else FAIL,
+            f"{url} -> {code}",
+            "" if ok else "journalctl -u 'local-ai-chat-*' -e",
+        )
+
+    def _chat_gateway(self, file_present: bool) -> list[Check]:
+        from local_ai_infra.webadmin.stores import TokenStore
+        from local_ai_infra.webchat.gateway import active_gateway_records
+
+        records = active_gateway_records(TokenStore(self.ctx.paths))
+        ok = file_present and bool(records)
+        detail = (
+            f"secret file present, {len(records)} active record(s)"
+            if ok
+            else ("secret file missing" if not file_present else "no active chat-gateway token")
+        )
+        return [
+            Check(
+                "chat",
+                "gateway token",
+                OK if ok else FAIL,
+                detail,
+                "" if ok else "sudo local-ai install (re-creates the gateway token)",
+            )
+        ]
+
+    def _chat_accounts(self, status: dict[str, Any]) -> list[Check]:
+        from local_ai_infra.webchat.users import ChatUserStore, users_file
+
+        checks: list[Check] = []
+        path = users_file(self.ctx.paths)
+        add = "create chat users in the console (/admin/chat-users) or 'local-ai chat users add'"
+        if path.exists():
+            mode = path.stat().st_mode & 0o777
+            checks.append(
+                Check("chat", "users file", OK, f"{path} mode {mode:o}")
+                if not mode & 0o007
+                else Check(
+                    "chat",
+                    "users file",
+                    FAIL,
+                    f"{path} mode {mode:o} (world access)",
+                    f"chmod 640 {path}",
+                )
+            )
+        users = status.get("users") or {}
+        if "error" in users:
+            return [
+                *checks,
+                Check("chat", "chat users", FAIL, str(users["error"]), f"check {path}"),
+            ]
+        total = int(users.get("total", 0))
+        if total == 0:
+            checks.append(Check("chat", "chat users", WARN, "chat enabled but no user yet", add))
+            return checks
+        checks.append(
+            Check("chat", "chat users", OK, f"{total} user(s), {users.get('disabled', 0)} disabled")
+        )
+        store = ChatUserStore(self.ctx.paths)
+        accounts = store.all()
+        checks.append(self._personal_tokens({u.username for u in accounts}))
+        policy = self._settings().chat.mfa
+        if policy != "off":
+            missing = [u.username for u in accounts if not u.mfa_enabled]
+            checks.append(
+                Check(
+                    "chat",
+                    f"2FA (chat.mfa: {policy})",
+                    OK,
+                    f"{len(accounts) - len(missing)}/{len(accounts)} enrolled"
+                    + (
+                        " (the others enroll at their next login)"
+                        if missing and policy == "required"
+                        else ""
+                    ),
+                )
+            )
+        return checks
+
+    def _personal_tokens(self, usernames: set[str]) -> Check:
+        from local_ai_infra.webadmin.stores import TokenStore
+        from local_ai_infra.webchat.personal_tokens import expired, is_personal, owner_of
+
+        personal = [r for r in TokenStore(self.ctx.paths).load() if is_personal(r)]
+        active = [r for r in personal if r.active and not expired(r)]
+        orphans = [r for r in active if owner_of(r) not in usernames]
+        if orphans:
+            owners = ", ".join(sorted({str(owner_of(r)) for r in orphans}))
+            return Check(
+                "chat",
+                "personal API tokens",
+                WARN,
+                f"{len(orphans)} active token(s) of deleted user(s): {owners}",
+                "revoke them in the console (/admin/credentials)",
+            )
+        return Check("chat", "personal API tokens", OK, f"{len(active)} active")
+
+    # 7c ----------------------------------------------------------------------------
+    def smtp(self) -> list[Check]:
+        from local_ai_infra.notify.settings import load_smtp_settings, smtp_password_file
+
+        etc = self.ctx.paths.etc
+        settings = load_smtp_settings(etc)
+        if not settings.enabled:
+            return [
+                Check(
+                    "smtp",
+                    "outgoing mail",
+                    SKIP,
+                    "not configured (invitation and reset links are shown to the admin)",
+                )
+            ]
+        host, port, security = settings.host, settings.port, settings.security
+        checks = [Check("smtp", "configuration", OK, f"{host}:{port} ({security})")]
+        password = smtp_password_file(etc)
+        if password.exists() and password.stat().st_mode & 0o077:
+            mode = password.stat().st_mode & 0o777
+            checks.append(
+                Check("smtp", "password file", FAIL, f"{password} mode {mode:o}",
+                      f"chmod 600 {password}")
+            )  # fmt: skip
+        elif settings.username and not password.exists():
+            checks.append(
+                Check("smtp", "password file", WARN, f"{password} missing (user "
+                      f"{settings.username})", "set it in the console (/admin/smtp)")
+            )  # fmt: skip
+        try:
+            banner = self.probes.smtp(host, port, security)
+            checks.append(Check("smtp", "reachable (EHLO)", OK, banner[:120]))
+        except (OSError, ValueError) as exc:
+            checks.append(
+                Check("smtp", "reachable (EHLO)", WARN, f"{host}:{port}: {exc}",
+                      "check the relay and the firewall egress, then the SMTP test of /admin/smtp")
+            )  # fmt: skip
+        return checks
+
+    # 7d ----------------------------------------------------------------------------
+    def security(self) -> list[Check]:
+        """Scheduled vulnerability scan (timer, last run) and the CVE alert e-mails."""
+        timer = self.probes.scan_timer(self.ctx)
+        if timer is None:
+            return [Check("security", "vulnerability scan", SKIP, "security module not installed")]
+        checks = [self._scan_timer_check(timer), self._last_scan_check(timer)]
+        checks += self._cve_alert_checks()
+        return checks
+
+    # 7e ----------------------------------------------------------------------------
+    def time(self) -> list[Check]:
+        """Time zone, NTP client, synchronization, clock offset, RTC in local time."""
+        status = self.probes.time_status(self.ctx)
+        if status is None:
+            return [Check("time", "time", SKIP, "time module not installed")]
+        levels = {"ok": OK, "warn": WARN, "fail": FAIL, "info": SKIP}
+        checks = [
+            Check("time", str(c.get("name", "time")), levels.get(str(c.get("status")), WARN),
+                  str(c.get("message", "")), str(c.get("hint") or ""))
+            for c in status.get("checks") or []
+        ]  # fmt: skip
+        if not checks:
+            zone = (status.get("timezone") or {}).get("name") or "unknown"
+            checks.append(Check("time", "timezone", OK, f"time zone {zone}"))
+        return checks
+
+    # 7f ----------------------------------------------------------------------------
+    def updates(self) -> list[Check]:
+        """Automatic OS updates: mode, timer, last run, pending reboot, holds."""
+        status = self.probes.updates_status(self.ctx)
+        if status is None:
+            return [Check("updates", "updates", SKIP, "updates module not installed")]
+        levels = {"ok": OK, "warn": WARN, "fail": FAIL, "skip": SKIP}
+        return [
+            Check("updates", str(c.get("name", "updates")),
+                  levels.get(str(c.get("status")).lower(), WARN),
+                  str(c.get("detail", "")), str(c.get("remediation") or ""))
+            for c in status.get("checks") or []
+        ] or [Check("updates", "updates", OK, f"mode {status.get('mode', '?')}")]  # fmt: skip
+
+    def _scan_timer_check(self, timer: dict[str, Any]) -> Check:
+        schedule = timer.get("schedule", "daily")
+        name = "scheduled scan"
+        if schedule == "off":
+            return Check("security", name, OK, "off (security.scan_schedule; on-demand scans only)")
+        if not timer.get("installed"):
+            return Check("security", name, WARN, f"{schedule} configured, timer not installed",
+                         "sudo local-ai install (or security.scan_schedule: off)")  # fmt: skip
+        state, service = timer.get("timer", {}), timer.get("service", {})
+        if state.get("ActiveState") != "active":
+            return Check("security", name, WARN,
+                         f"local-ai-security-scan.timer {state.get('ActiveState', 'unknown')}",
+                         "sudo systemctl enable --now local-ai-security-scan.timer")  # fmt: skip
+        detail = f"{schedule}; next {state.get('NextElapseUSecRealtime') or '-'}"
+        result = service.get("Result", "")
+        if result and result != "success":
+            code = service.get("ExecMainStatus", "?")
+            return Check("security", name, WARN,
+                         f"{detail}; last run failed ({result}, exit {code})",
+                         "journalctl -u local-ai-security-scan.service -e")  # fmt: skip
+        return Check("security", name, OK, detail)
+
+    def _last_scan_check(self, timer: dict[str, Any]) -> Check:
+        last = timer.get("last_scan")
+        name = "last scan"
+        if not isinstance(last, dict):
+            return Check("security", name, WARN, "no scan yet", "sudo local-ai security scan")
+        totals = last.get("totals") or {}
+        counts = ", ".join(f"{k} {v}" for k, v in totals.items() if v) or "no finding"
+        detail = f"{last.get('created_at', '?')}: {last.get('status', '?')} ({counts})"
+        age = self._age_days(str(last.get("created_at", "")))
+        limit = 8 if timer.get("schedule") == "weekly" else 2
+        if age is not None and age > limit and timer.get("schedule") != "off":
+            return Check("security", name, WARN, f"{detail}; {age:.0f} days old",
+                         "journalctl -u local-ai-security-scan.service -e")  # fmt: skip
+        return Check("security", name, OK, detail)
+
+    def _age_days(self, created_at: str) -> float | None:
+        import datetime as dt
+
+        try:
+            when = dt.datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=dt.UTC)
+        return (self.probes.now() - when.timestamp()) / 86400
+
+    def _cve_alert_checks(self) -> list[Check]:
+        from local_ai_infra.notify.cve import NO_RECIPIENT_WARNING
+
+        status = self.probes.cve_status(self.ctx)
+        name = "CVE alert e-mails"
+        hint = "local-ai security alerts admin-email <admin> <address>"
+        if not status.get("enabled"):
+            why = "SMTP not configured" if not status.get("smtp") else "disabled (alerts.cve)"
+            checks = [Check("security", name, SKIP, why)]
+        elif status.get("recipients", 0) == 0:
+            checks = [Check("security", name, WARN, NO_RECIPIENT_WARNING, hint)]
+        else:
+            checks = [
+                Check("security", name, OK, f"{status['recipients']} recipient(s), "
+                      f"min severity {status.get('min_severity', '-')}")
+            ]  # fmt: skip
+        fix = "fix /admin/smtp, then: local-ai security alerts test"
+        for warning in status.get("warnings", []):
+            if warning != NO_RECIPIENT_WARNING:
+                checks.append(Check("security", "CVE alert warning", WARN, str(warning), fix))
+        return checks
+
     # 8 -----------------------------------------------------------------------------
     def models(self) -> list[Check]:
         from local_ai_infra.models.service import verify_models
@@ -622,6 +1025,10 @@ class _Doctor:
         if self.settings is None:
             self.settings = self.ctx.settings
         return self.settings
+
+
+def _bool_check(section: str, name: str, ok: bool, detail: str, fix: str) -> Check:
+    return Check(section, name, OK if ok else FAIL, detail, "" if ok else fix)
 
 
 def _guard(section: str, func: Callable[[], list[Check]]) -> list[Check]:

@@ -42,6 +42,9 @@ class FirewallSettings(StrictModel):
     """Web console port (``web.public_port``). ``auto`` = when the console is installed."""
     expose_api: Exposure = "auto"
     """API front port (``server.api_port``). ``auto`` = when ``server.allow_lan`` is true."""
+    expose_chat: Exposure = "auto"
+    """Web chat port (``chat.public_port``). ``auto`` = when the chat is enabled and Caddy
+    (installed with the console) publishes it."""
     acme_http: bool = True
     """Open ``web.http_port`` to any source when ``web.tls_mode`` is ``letsencrypt`` (HTTP-01)."""
     keep_ssh: bool = True

@@ -87,12 +87,82 @@ Per-token policy (optional, in the token's `extra` object of `api-tokens.json`):
 (list of names or fnmatch patterns the token may use) and `expires` (ISO 8601 UTC). Tokens
 without them may use every model and do not expire.
 
+### Model presets, routing switches and limits (`ai-policy.yaml`)
+
+`/etc/local-ai/ai-policy.yaml` (schema `apifront/ai_policy.py`) is hot-reloaded: the
+front checks it every 2 s and keeps the previous policy when the new file is invalid. It
+is edited from the console (Inference > Model presets, Routing & limits), with
+`local-ai config set ai-policy.yaml:<key> <value>` or by the Ansible `config` role.
+
+```yaml
+version: 1
+presets:
+  "qwen3-*":                      # exact name or fnmatch pattern; exact wins
+    temperature: 0.6
+    top_k: 20
+    max_tokens: 2048              # default when the client sends none
+    system_prompt: "Answer in English."
+    enforce: [top_k]              # enforced keys override client values
+routing:
+  disabled_models: [llama3:8b]    # hidden from /v1/models, requests get 404
+limits:
+  per_token: {requests_per_minute: 60, tokens_per_minute: 60000, max_concurrent: 4}
+  per_user: {requests_per_minute: 30}
+  groups: {students: {tokens_per_minute: 20000}}
+  users: {}
+  tokens: {tok_ci: {requests_per_minute: 600}} # by token id (console: Tokens & clients)
+  max_input_tokens: 32000          # estimated (bytes / 4); larger requests: 400
+  max_output_tokens: 4096          # caps max_tokens / max_completion_tokens
+  models:
+    qwen3-coder: {max_concurrent: 4, queue_length: 32, queue_timeout_seconds: 30}
+```
+
+Order inside a request: authentication, routing (alias), disabled-model check, preset,
+output cap, limits (every applicable rule must pass: token, user, each group of the user),
+per-model queue, upstream. Precedence of generation parameters: the client's value wins,
+except for keys listed in `enforce`. Supported preset keys per runtime: llama.cpp gets
+`top_k`, `min_p`, `typical_p`, `repeat_penalty`; vLLM gets `top_k`, `min_p`,
+`repetition_penalty`, `thinking_token_budget`; Ollama only the OpenAI common keys.
+
+Over a quota the front answers `429` with `Retry-After` (seconds); a full model queue or a
+queue timeout also answers `429`. Counters are in memory, per API front process: a
+restart resets them. They complement (do not replace) `rate_per_minute` /
+`max_concurrent_streams` above, which remain the coarse per-token protection.
+
 ### Claude Code model names
 
 Claude Code sends its own model ids (`claude-sonnet-...`, `claude-haiku-...` for background
 tasks) unless `ANTHROPIC_MODEL` and `ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU}_MODEL` are set.
 Prefer setting those variables to served names (`local-ai clients configure` does). If a
 client cannot be configured, add an explicit `model_map` entry.
+
+## Chat gateway tokens and per-user identity
+
+The web chat reaches the API front with one **chat gateway token**
+(`/etc/local-ai/tokens/chat-gateway.token`, 0600, scope `chat-gateway`), created by
+`local-ai chat setup` (`webchat/gateway.py: ensure_gateway_token`) and rotated from the
+[Credentials](credentials.md) page. The console token UI cannot create this scope.
+
+| Rule | Behavior |
+|---|---|
+| Identity header | A `chat-gateway` token is accepted **only** with the identity header recorded with the token (`extra.user_header`, default `X-Local-AI-User`; Open WebUI uses `X-OpenWebUI-User-Email`). The value is a chat user name or that user's e-mail |
+| Refusals (403, OpenAI or Anthropic error style) | Header missing, repeated with different values, malformed, unknown user, disabled user (same message as unknown), model outside the user's effective models |
+| Model list | `GET /v1/models` with a gateway token lists only the user's effective models |
+| Attribution | Access log, metrics and rate/stream buckets use `chat:<username>`, so one shared gateway token is not throttled globally |
+| Other tokens | `inference` tokens: identity headers are **ignored**, never trusted |
+| Upstream | Every `X-Local-AI-*` header and the token's identity header are stripped before forwarding |
+| Store errors | Unreadable chat store: refused (fail closed); invalid file: the last good copy is kept |
+
+Spoofing is not possible from outside: the header only means something together with the
+gateway token, which never leaves the server (0600, read by the chat front end only).
+
+### Personal tokens
+
+Tokens created by chat users (client `user:<username>/<label>`, scope `inference`,
+`extra.owner`) are bound to their owner: the identity header is ignored, the owner must
+exist and be enabled, the token's expiry is enforced (401 after it), the models are the
+owner's effective models intersected with the token's own list, and usage is labelled
+`chat:<username>`. See [chat-users.md](chat-users.md#personal-api-tokens).
 
 ## Caddy (TLS on `server.api_port`)
 
@@ -161,7 +231,9 @@ Streamed OpenAI chat completions report tokens only when the client asked for
 |---|---|---|
 | `/etc/systemd/system/local-ai-api.service` | 0644 | Unit (user `local-ai`, `ProtectSystem=strict`, loopback-only IP policy). |
 | `/etc/local-ai/tokens/api.token` | 0600 root | Bootstrap token and runtime key, read via `LoadCredential=api-token`. |
-| `/etc/local-ai/tokens/api-tokens.json` | 0640 local-ai | Console tokens (the `tokens/` directory must be traversable by group `local-ai`). |
+| `/etc/local-ai/tokens/api-tokens.json` | 0640 local-ai | Console, personal and gateway tokens (the `tokens/` directory must be traversable by group `local-ai`); writes are serialized by `api-tokens.json.lock`. |
+| `/etc/local-ai/tokens/chat-gateway.token` | 0600 local-ai | Chat gateway token (read by the chat front end). |
+| `/etc/local-ai/chat/users.json` | 0640 local-ai | Chat users and groups, read (cached by mtime) to resolve gateway identities. |
 | `/etc/local-ai/api-front.yaml` | 0640 | Optional settings. |
 | `/var/log/local-ai/api-access.log` | 0640 | Access log (rotate with logrotate `copytruncate`). |
 

@@ -1,0 +1,28 @@
+---
+# Time zone and NTP synchronization, as reported by the tool (`local-ai doctor --section
+# time`): not synchronized or offset above the threshold = warn, not a failure.
+- name: Check the time synchronization
+  ansible.builtin.command:
+    argv: ["{{ localai_cli }}", --json, --no-color, doctor, --section, time]
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  register: localai_verify_time_out
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  when: localai_verify_expect_services | bool
+  become: true
+
+- name: Record the time check
+  vars:
+    localai_verify_time_checks: "{{ (localai_verify_time_out.stdout | localai.infra.cli_json).checks | default([]) }}"
+  ansible.builtin.set_fact:
+    localai_verify_checks: >-
+      {{ localai_verify_checks + [{'name': 'time.sync',
+          'status': ('skip' if localai_verify_time_checks | length == 0
+                     else ('fail' if localai_verify_time_checks | selectattr('status', 'equalto', 'FAIL') | list
+                           else ('warn' if localai_verify_time_checks | selectattr('status', 'equalto', 'WARN') | list
+                                 else 'pass'))),
+          'detail': (localai_verify_time_checks | map(attribute='detail') | join('; '))
+                    or 'local-ai doctor has no time section (tool older than the time feature)'}] }}
+  when: localai_verify_time_out is not skipped

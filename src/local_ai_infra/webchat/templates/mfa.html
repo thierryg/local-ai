@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Second factor") }}{% endblock %}
+{% set body_class = "narrow" %}
+{% block body %}
+<main class="card">
+  <h1>{{ _("Two-factor authentication") }}</h1>
+  <p class="muted">{{ _("Enter the 6-digit code of your authenticator app, or one of your recovery codes.") }}</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/_auth/mfa">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label>{{ _("Code") }} <input name="code" autocomplete="one-time-code" inputmode="text" maxlength="32" spellcheck="false" required autofocus></label>
+    <button type="submit">{{ _("Continue") }}</button>
+  </form>
+  <p class="muted small">{{ _("Lost your phone and your recovery codes? Ask your administrator to reset your second factor.") }}</p>
+</main>
+{% endblock %}

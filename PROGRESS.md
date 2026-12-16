@@ -51,7 +51,25 @@ a verification date and a confidence level; unverifiable facts are marked `unver
 | Hardware-driven optimizations (OS, CPU/NUMA, GPU, storage, runtime parameters, quantization) proposed by the installer | `tuning/`, `cli/tune.py` | Unit tested (71 tests); `tune plan` run read-only on a real host |
 | Security: SBOM (CycloneDX 1.7 ML-BOM, SPDX 2.3) and CVE checks from official sources (CVE.org, NVD, CISA KEV, GitHub advisories, Ubuntu OVAL live; Debian/Red Hat OVAL implemented, not run live) incl. AI-model checks; web console page | `security/`, `cli/security.py` | Unit tested (56 tests); real scan run on a host |
 | Ansible IaC orchestrating the tool (collection `localai.infra`: 14 roles, 13 playbooks, vault, rolling upgrade, rollback) with lint, Molecule, idempotence and deep verify playbook | `ansible/`, `tests/iac/` | Integration tested in containers 2026-12-15: `run.sh` 24/24 (yamllint, ansible-lint production strict, syntax-check, contract, 17 unit, Molecule default on Debian 13 / Rocky 9 / Ubuntu 24.04 with idempotence, Molecule failure + rollback); containers have no systemd (install in dry-run), `verify.yml` never run on a real host |
+| Web chat ("prompt web"): chat users managed from the admin console (login/password, Argon2id, must-change, allowed models), `local-ai-chat.service` login + forward-auth, three front ends chosen in the installer (`builtin`, `openwebui`, `librechat`), API-front gateway identity | `webchat/`, `settings/chat.py`, `cli/chat*.py`, `webadmin/chat_users_view.py`, `apifront/` | Designed 2026-12-15 (`docs/architecture/web-chat.md`); settings + user store unit tested (18 tests); implementation in progress |
 | CLI client adapters (21 clients incl. ChatGPT/Gemini status), backend conformance, client smoke tests | `clients/`, `cli/clients.py`, `integrations/` | Unit tested (183 tests); no client validated against a real server yet |
+
+## Delivered 2026-12-15 (unit tested; whole-suite gate green: ruff, mypy strict 331 files, 2817 tests passed)
+
+| Item | Where | Validation |
+|---|---|---|
+| Time: NTP + time zone set by the installer, shown in the console and the chat, editable from the console | `timesync/`, `cli/time.py`, console Date & time (privilege bridge `local-ai-time-apply.service`), Prometheus clock alerts, `docs/administration/time.md` | 102 tests; chronyc/ntpq fixtures from docs, polkit start not tried on a real host |
+| Daily automatic OS updates + pending packages, changelogs and update buttons in the console | `updates/`, `cli/updates.py`, console OS updates, `local-ai-update.timer`, `docs/administration/updates.md` | 128 unit + 2 container integration tests (Debian 13, Rocky 9); RHEL 10 checked on Alma 10 only |
+| Model and component updates (models, runtimes, chat front ends, monitoring, Caddy, tool) with changelog, integrity data, review, safe apply + rollback | `components/`, `cli/components.py`, console Models & components, `local-ai-component-check.timer`, `docs/administration/component-updates.md` | 51 tests, no real download; cosign signatures not verified |
+| CLI clients for end users: `local-ai clients login/status/logout/install/uninstall/setup` (workstation, no root, official install routes, CA fingerprint) | `clients/`, `docs/users/cli-quickstart.md`, `/_auth/ca.pem` | 54 tests + container install test (Debian 13) |
+| Per-user UI language, 12 languages (en default/key, fr, es, pt, it, nl, de, zh-Hant, ru, ja, ko, id), installer default language | `i18n/`, both UIs, e-mails, guides, `docs/administration/i18n.md`, C-19 | complete catalogs, every page rendered in 12 languages; **machine-translated, needs native review**; admin guide en+fr only |
+| Ansible: every new feature deployable, all credentials in Ansible Vault (enforced) | `ansible/`, `docs/deployment/ansible.md` | `run.sh static` + Molecule default (debian13, rocky9, ubuntu2404) passed |
+
+## Future work (documented, not implemented)
+
+| Item | Design |
+|---|---|
+| Chat users and console admins from an external SSO / IAM (Keycloak or any OIDC provider; JIT provisioning, SCIM or pull sync, group mapping, delegated MFA, back-channel logout) | `docs/architecture/web-chat.md` §11 — **chat-user SSO implemented 2026-12-15** (OIDC + PKCE, Keycloak 26.8.3 integration test passed; local management stays the default); SCIM and console-admin SSO remain future work |
 
 ## Integration findings (open, 2026-12-15)
 

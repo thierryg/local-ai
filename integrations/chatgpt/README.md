@@ -24,6 +24,16 @@ ChatGPT is NOT SUPPORTED as a client of the local model: it only uses OpenAI-hos
 
 `local-ai clients configure chatgpt` refuses to generate anything (exit code 3).
 
+## Install
+
+Official (vendor documentation):
+
+```bash
+See the vendor documentation.
+```
+
+`local-ai clients install` does not handle this client: support level not-supported: ChatGPT is NOT SUPPORTED as a client of the local model: it only uses OpenAI-hosted models. It can call TOOLS of a public HTTPS MCP server (developer mode, beta, Business/Enterprise/Edu), which does not involve the local model.
+
 ## Setup steps
 
 1. **Not supported.** ChatGPT is NOT SUPPORTED as a client of the local model: it only uses OpenAI-hosted models. It can call TOOLS of a public HTTPS MCP server (developer mode, beta, Business/Enterprise/Edu), which does not involve the local model.

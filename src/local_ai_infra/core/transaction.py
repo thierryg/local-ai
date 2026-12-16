@@ -226,8 +226,14 @@ class Transaction:
         os.chmod(dest, 0o600)
         return dest
 
-    def write_file(self, path: Path, data: bytes, *, mode: int = 0o644) -> bool:
-        """Write a managed file. Returns ``False`` when content is already identical."""
+    def write_file(
+        self, path: Path, data: bytes, *, mode: int = 0o644, inherit_owner: bool = False
+    ) -> bool:
+        """Write a managed file. Returns ``False`` when content is already identical.
+
+        A rewritten file keeps its owner. ``inherit_owner``: a file *created* by root takes the
+        owner of its directory (stores shared by root CLI commands and the ``local-ai``
+        services); without it a new file belongs to the writer."""
         new_digest = sha256_bytes(data)
         existed = path.exists()
         if existed:
@@ -249,13 +255,17 @@ class Transaction:
             self.console.dry(f"would {'update' if existed else 'create'} {path} (mode {mode:o})")
             return True
         backup = self._backup(path) if existed else None
+        owner_source = path if existed else (path.parent if inherit_owner else None)
+        owner = _owner_of(owner_source) if owner_source is not None else None
         previous_digest = self.managed.digest(path)
         atomic_write(path, data, mode)
+        _restore_owner(path, owner)
         self.managed.record(path, new_digest)
 
         def undo() -> None:
             if backup is not None:
                 shutil.copy2(backup, path)
+                _restore_owner(path, owner)
                 self.managed.record(path, previous_digest)
             else:
                 path.unlink(missing_ok=True)
@@ -302,7 +312,8 @@ class Transaction:
             self.console.dry(f"would create directory {path} (mode {mode:o})")
             return True
         missing = [p for p in (path, *path.parents) if not p.exists()]
-        path.mkdir(parents=True, mode=mode)
+        # exist_ok: another process (console vs chat service) may create it concurrently.
+        path.mkdir(parents=True, mode=mode, exist_ok=True)
         os.chmod(path, mode)
 
         def undo() -> None:
@@ -344,3 +355,25 @@ class Transaction:
         """Register an arbitrary undo callback for a step performed by the caller."""
         if not self.dry_run:
             self.actions.append(Action("custom", description, {}, undo))
+
+
+def _owner_of(path: Path) -> tuple[int, int] | None:
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    return st.st_uid, st.st_gid
+
+
+def _restore_owner(path: Path, owner: tuple[int, int] | None) -> None:
+    """Keep the owner of a rewritten file.
+
+    An atomic write creates a new inode owned by the writer: a root CLI command rewriting a
+    file the services own (``users.json``, ``api-tokens.json``...) would otherwise lock the
+    ``local-ai`` services out of it. Only root can give a file away; elsewhere this is a no-op
+    (the writer already owns what it may rewrite)."""
+    if owner is None or os.geteuid() != 0:
+        return
+    st = path.stat()
+    if (st.st_uid, st.st_gid) != owner:
+        os.chown(path, *owner)

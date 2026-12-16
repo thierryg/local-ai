@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Recovery codes") }}{% endblock %}
+{% set body_class = "narrow" %}
+{% block body %}
+<main class="card">
+  <h1>{{ _("Save your recovery codes") }}</h1>
+  <p class="notice">{{ _("They are shown only once. Each code replaces a 6-digit code a single time if you lose your phone. Store them in a password manager or on paper.") }}</p>
+  <pre id="recovery-codes"><code>{% for code in codes %}{{ code }}
+{% endfor %}</code></pre>
+  <p><button type="button" class="copy" data-copy="recovery-codes">{{ _("Copy the codes") }}</button></p>
+  <p><a class="button" href="{{ next }}">{{ _("Continue") }}</a></p>
+</main>
+{% endblock %}

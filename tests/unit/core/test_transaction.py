@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from local_ai_infra.core import transaction as tx_module
 from local_ai_infra.core.context import AppContext
 from local_ai_infra.core.errors import (
     ApplyError,
@@ -132,3 +133,57 @@ def test_dry_run_changes_nothing(app_ctx: AppContext, fake_root: Path) -> None:
     assert not target.exists()
     assert not (fake_root / "var/x").exists()
     assert not (fake_root / "var/lib/local-ai/journal").exists()
+
+
+def test_rewrite_keeps_owner_when_root(
+    app_ctx: AppContext, fake_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A root CLI rewrite must not steal a file the services own (atomic write = new inode)."""
+    target = fake_root / "etc/local-ai/chat/users.json"
+    with app_ctx.transaction("t") as tx:
+        tx.mkdir(target.parent)
+        tx.write_file(target, b"{}\n", mode=0o640)
+    calls: list[tuple[int, int]] = []
+    monkeypatch.setattr(tx_module, "_owner_of", lambda _p: (4242, 4343))
+    monkeypatch.setattr(tx_module.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(tx_module.os, "chown", lambda _p, u, g: calls.append((u, g)))
+    with app_ctx.transaction("t") as tx:
+        tx.write_file(target, b'{"users": []}\n', mode=0o640)
+    assert calls == [(4242, 4343)]
+    calls.clear()
+    monkeypatch.setattr(tx_module.os, "geteuid", lambda: 1000)
+    with app_ctx.transaction("t") as tx:
+        tx.write_file(target, b'{"users": [1]}\n', mode=0o640)
+    assert calls == []  # not root: never chown
+
+
+def test_mkdir_tolerates_concurrent_creation(app_ctx: AppContext, fake_root: Path) -> None:
+    target = fake_root / "etc/local-ai/tokens"
+    original = Path.mkdir
+
+    def racing_mkdir(self: Path, *args: object, **kwargs: object) -> None:
+        original(self, parents=True, exist_ok=True)  # another process won the race
+        original(self, *args, **kwargs)  # type: ignore[arg-type]
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(Path, "mkdir", racing_mkdir)
+        with app_ctx.transaction("t") as tx:
+            tx.mkdir(target, mode=0o750)
+    assert target.is_dir()
+
+
+def test_new_file_inherits_directory_owner_only_when_asked(
+    app_ctx: AppContext, fake_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[tuple[int, int]] = []
+    monkeypatch.setattr(tx_module, "_owner_of", lambda _p: (4242, 4343))
+    monkeypatch.setattr(tx_module.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(tx_module.os, "chown", lambda _p, u, g: calls.append((u, g)))
+    base = fake_root / "etc/local-ai/chat"
+    with app_ctx.transaction("t") as tx:
+        tx.mkdir(base)
+        tx.write_file(base / "root-owned.token", b"x\n", mode=0o600)
+    assert calls == []
+    with app_ctx.transaction("t") as tx:
+        tx.write_file(base / "mfa.json", b"{}\n", mode=0o600, inherit_owner=True)
+    assert calls == [(4242, 4343)]

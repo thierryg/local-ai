@@ -57,8 +57,9 @@ class ApiFrontSettings(StrictModel):
     """Extra accepted ``Host`` names (loopback names and the console's names are implicit)."""
     accept_bootstrap_token: bool = True
     """Accept the installer token (``/etc/local-ai/tokens/api.token``) as client ``bootstrap``."""
-    token_scopes: tuple[str, ...] = ("inference",)
-    """Console token scopes accepted for inference (admin tokens are for the console API)."""
+    token_scopes: tuple[str, ...] = ("inference", "chat-gateway")
+    """Console token scopes accepted for inference (admin tokens are for the console API).
+    ``chat-gateway`` tokens are only valid with a chat-user identity header (web chat)."""
     model_map: dict[str, str] = Field(default_factory=dict)
     """Explicit aliases, e.g. ``{"claude-*": "qwen3-coder"}`` (fnmatch patterns allowed).
     A model actually served always wins over the map; nothing is mapped implicitly."""

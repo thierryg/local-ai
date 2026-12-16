@@ -198,3 +198,63 @@ local-ai security report --format json --output report.json
 OS CVEs without a published fix are not counted. They are reported as `unfixed_count`; `--include-unfixed` lists them.
 
 On Ubuntu, Canonical's OVAL lists fixes that exist only in **Ubuntu Pro (ESM)** packages, with versions containing `esm`. These findings are counted like the others. Their advice says the fix requires Ubuntu Pro, and the scan notes how many there are. On a test desktop running 22.04 on 2026-12-15, 3,900 of 3,918 OS findings were ESM-only.
+
+## 9. Alerting (CVE e-mails)
+
+Every scan ends by e-mailing the administrators about findings that are **new** since the
+last alert (vulnerability id × component × installed version), that entered CISA KEV, or
+whose severity rose — at or above `alerts.cve.min_severity` (default `high`; KEV always).
+Suppressed findings and unconfirmed third-party candidates never alert. The hook is in
+`scan_vulnerabilities` (`security/scan.py`, after the report is saved), so the console job,
+the CLI and the scan timer (section 10) all alert; it is best effort and never changes the scan result or exit
+code. The outcome is returned in `ScanReport.alert` (`status`: `sent`, `nothing-new`,
+`disabled`, `smtp-disabled`, `no-recipients`, `rate-limited`, `error`), written to the
+console job log and kept in `/var/lib/local-ai/security/cve-alerts.json` with the keys
+already alerted. Policy, recipients, content and failure handling:
+[smtp.md — Security alerts](../administration/smtp.md#security-alerts-cve-e-mails).
+
+## 10. Scheduled scan
+
+Alerts are only as frequent as the scans. `local-ai install` therefore installs
+`local-ai-security-scan.timer`, which runs `local-ai-security-scan.service`
+(`local-ai --no-color security scan`) once a day, and so sends the CVE e-mails without anyone
+starting a scan.
+
+| Setting / option | Effect |
+|---|---|
+| `security.scan_schedule: daily` (default) | every night at 03:30, spread over 2 h (`RandomizedDelaySec`, so hosts do not hit the feeds together); `Persistent=true` catches up a run missed while the host was off |
+| `security.scan_schedule: weekly` | Sunday 03:30 (same spread) |
+| `security.scan_schedule: "off"` | no timer: `local-ai install` disables and removes it; scans run only on demand (console, CLI) |
+| `local-ai install --no-security-scan-timer` | the installer leaves the timer alone (neither installs nor removes it) |
+
+Change the schedule in `/etc/local-ai/config.yaml` and run `sudo local-ai install` again (quote
+`"off"`; an unquoted `off` is read as false by YAML and accepted as `off`). The timer is
+installed only when the security module is part of the installed tool.
+
+The service runs as the service account (`local-ai`), like the console's on-demand scan: it
+reads the configuration (group), the NVD/GitHub keys of `/etc/local-ai/security/` and the
+SMTP password (0600, owner `local-ai`), and writes only `/var/lib/local-ai/security`,
+`/var/cache/local-ai/security` and `/var/log/local-ai` (no capabilities, `ProtectSystem=strict`,
+`ProtectHome`, `PrivateTmp`, system-call filter, low CPU and I/O priority). The installer
+creates `/var/lib/local-ai/security` and `/var/cache/local-ai/security` 0750
+`local-ai:local-ai` and hands over any earlier root-owned reports. Exit code 14 (findings at
+or above `--fail-on`) counts as a successful run: the findings are in the report and the
+e-mail. Any other failure marks the unit failed.
+
+Check it:
+
+```bash
+systemctl list-timers local-ai-security-scan.timer
+journalctl -u local-ai-security-scan.service -e
+sudo local-ai doctor --section security
+```
+
+`local-ai doctor` (section `security`) reports the timer (active, next run, result of the
+last run), the age of the last scan (WARN after 2 days, 8 days with `weekly`) and the CVE
+alert e-mails: WARN when they are enabled but nobody receives them (fix:
+`local-ai security alerts admin-email <admin> <address>`, or `alerts.recipients`), plus every
+warning of the alert status (for example a failed last alert). `local-ai uninstall
+--component security` (and a full uninstall) removes the timer and the service; the reports
+and `cve-alerts.json` are kept. Backups include `/var/lib/local-ai/security/` (category
+`state`); restore keeps the files' mode (0640) and gives them back to the service account.
+

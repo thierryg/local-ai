@@ -96,6 +96,94 @@ argument_specs:
           allow_remote_code: {type: list, elements: str, description: "repo@sha exceptions to the trust_remote_code ban."}
           enforce_min_versions: {type: bool, description: "Enforce CVE-driven minimum runtime versions."}
           token_bytes: {type: int, description: "Token entropy in bytes (24-128)."}
+          scan_schedule: {type: str, choices: [daily, weekly, "off"], description: "Set with localai_security_scan_schedule instead."}
+      localai_updates_mode:
+        type: str
+        choices: ["", security, all, notify, "off"]
+        default: ""
+        description: Automatic OS updates (C(updates.mode)); null = not managed.
+      localai_updates_schedule:
+        type: str
+        description: Daily update time HH:MM (C(updates.schedule)).
+      localai_updates_hold_gpu_stack:
+        type: bool
+        description: Hold the GPU driver and CUDA/ROCm packages (C(updates.hold_gpu_stack)).
+      localai_updates_hold_kernel:
+        type: bool
+        description: Hold the kernel packages (C(updates.hold_kernel)).
+      localai_updates_hold:
+        type: list
+        elements: str
+        description: Extra packages to hold (C(updates.hold)).
+      localai_updates_reboot:
+        type: str
+        choices: ["", never, when-required]
+        default: ""
+        description: Reboot policy after updates (C(updates.reboot)).
+      localai_updates_reboot_window:
+        type: str
+        description: Allowed reboot window (C(updates.reboot_window)), format of the tool.
+      localai_updates_notify:
+        type: str
+        choices: ["", on-change, always, errors]
+        default: ""
+        description: When the update result is e-mailed (C(updates.notify), needs SMTP).
+      localai_component_pins:
+        type: dict
+        default: {}
+        description:
+          - Component pins (C(components.pins)), keyed by component (llama_cpp, vllm, ollama, caddy, grafana...); validated by the tool's schema.
+          - Each declared component is marked IaC-managed in C(/etc/local-ai/iac.yaml).
+      localai_model_revisions:
+        type: dict
+        default: {}
+        description: Model revisions (C(components.model_revisions)), catalog id -> full commit SHA or C(sha256:) digest.
+      localai_component_check:
+        type: dict
+        default: {}
+        description: Update checks (C(components.check)).
+        options:
+          enabled: {type: bool, description: Periodic component update check (local-ai-component-check.timer).}
+          notify_security: {type: bool, description: E-mail security updates.}
+          cache_hours: {type: float, description: Cache of upstream release data (0-168 h).}
+          include_prereleases: {type: bool, description: Offer pre-releases.}
+          tool_source: {type: str, choices: [none, pypi, github], description: Where to look for local-ai-infra releases.}
+          tool_index: {type: str, description: Package index URL (tool_source pypi).}
+          tool_package: {type: str, description: Package name on the index.}
+          tool_repo: {type: str, description: GitHub repository owner/name (tool_source github).}
+      localai_updates_random_delay_minutes:
+        type: int
+        description: "Random delay after the scheduled time (0-360 min). (C(updates.random_delay_minutes))."
+      localai_updates_max_runtime_minutes:
+        type: int
+        description: "Abort an update run after this time (10-720 min). (C(updates.max_runtime_minutes))."
+      localai_updates_min_free_mb:
+        type: int
+        description: "Free space required before updating (MiB). (C(updates.min_free_mb))."
+      localai_updates_restart_services:
+        type: bool
+        description: "Restart services using updated libraries. (C(updates.restart_services))."
+      localai_updates_reboot_warning_days:
+        type: int
+        description: "Warn when a required reboot is pending longer than this (days). (C(updates.reboot_warning_days))."
+      localai_updates_hold_warning_days:
+        type: int
+        description: "Warn when held packages lag longer than this (days). (C(updates.hold_warning_days))."
+      localai_web_default_language:
+        type: str
+        choices: ["", en, fr, es, pt, it, nl, de, zh-Hant, ru, ja, ko, id]
+        default: ""
+        description: Default language of the console and the chat (C(web.default_language)); null = not managed. Users can change theirs.
+      localai_chat_default_language:
+        type: str
+        choices: ["", en, fr, es, pt, it, nl, de, zh-Hant, ru, ja, ko, id]
+        default: ""
+        description: Default language of the chat (C(chat.default_language)) when it differs from localai_web_default_language.
+      localai_security_scan_schedule:
+        type: str
+        choices: [daily, weekly, "off"]
+        default: daily
+        description: Scheduled vulnerability scan (systemd timer, CVE alert e-mails); rendered as C(security.scan_schedule).
       localai_clients:
         type: dict
         default: {}
@@ -104,6 +192,79 @@ argument_specs:
           base_url: {type: str, description: "Public URL clients use."}
           default_model: {type: str, description: "Default served model for generated client configs."}
           max_context_tokens: {type: int, description: "Context limit advertised to clients (>= 1024)."}
+      localai_chat_settings:
+        type: dict
+        default: {}
+        description: Other chat section keys, merged when the chat is enabled (enabled, frontend and public_port come from localai_chat_*).
+        options:
+          session_idle_minutes: {type: int, description: "Idle session lifetime (5-1440)."}
+          session_absolute_hours: {type: int, description: "Absolute session lifetime (1-168)."}
+          login_max_failures: {type: int, description: "Failures before a lockout (3-20)."}
+          lockout_base_seconds: {type: int, description: "First lockout duration."}
+          lockout_max_seconds: {type: int, description: "Longest lockout duration."}
+          history: {type: bool, description: "Keep built-in UI conversations server-side."}
+          history_retention_days: {type: int, description: "Delete conversations older than this (0 = never)."}
+          default_models: {type: list, elements: str, description: "Models a new chat user may use (empty = all)."}
+          container_engine: {type: str, choices: [auto, podman, docker], description: "Engine of the third-party front ends."}
+          internal_port: {type: int, description: "Loopback port of local-ai-chat.service (8091)."}
+          frontend_port: {type: int, description: "Loopback port of the front-end container (8092)."}
+          link_ttl_hours: {type: int, description: "Validity of e-mailed invitation and reset links (1-336 h)."}
+          personal_tokens: {type: bool, description: "Chat users may create personal API tokens (console only, never Ansible)."}
+          personal_token_max_per_user: {type: int, description: "Personal tokens per user (1-50)."}
+          personal_token_max_days: {type: int, description: "Longest validity of a personal token (1-730 days)."}
+      localai_runtime_params:
+        type: dict
+        default: {}
+        description:
+          - "Typed runtime parameters keyed by runtime (C(llama.cpp), C(vllm), C(ollama)), e.g. C({llama.cpp: {ctx_size: 8192}})."
+          - Names, types and ranges are the installed tool's (runtimes/params.py); compiled into runtimes.<rt> of config.yaml.
+      localai_model_presets:
+        type: dict
+        default: {}
+        description: Per-model generation presets (ai-policy.yaml presets; model name or fnmatch pattern -> preset). Validated by the tool.
+      localai_api_routing:
+        type: dict
+        default: {}
+        description: Routing switches of the API front (ai-policy.yaml routing, e.g. disabled_models).
+        options:
+          disabled_models: {type: list, elements: str, description: "Served models hidden and refused for every client."}
+      localai_api_limits:
+        type: dict
+        default: {}
+        description: Request limits and quotas of the API front (ai-policy.yaml limits).
+        options:
+          per_token: {type: dict, description: "Default rule per client token (requests_per_minute, tokens_per_minute, max_concurrent)."}
+          per_user: {type: dict, description: "Default rule per chat user."}
+          groups: {type: dict, description: "Rules per chat group."}
+          users: {type: dict, description: "Rules per chat user."}
+          tokens: {type: dict, description: "Rules per token client label."}
+          max_input_tokens: {type: int, description: "Estimated prompt size cap (0 = none)."}
+          max_output_tokens: {type: int, description: "Output cap (0 = none)."}
+          models: {type: dict, description: "Per-model concurrency and queue."}
+      localai_model_aliases:
+        type: dict
+        default: {}
+        description: Model aliases of the API front (api-front.yaml model_map; fnmatch keys -> served model).
+      localai_api_front_settings:
+        type: dict
+        default: {}
+        description: Other api_front keys (api-front.yaml), validated by the tool's schema.
+      localai_config_merge_existing:
+        type: bool
+        default: true
+        description: Merge the declared keys over the host's config.yaml (undeclared keys stay as the console wrote them).
+      localai_config_record_history:
+        type: bool
+        default: true
+        description: Record Ansible changes in the configuration history (local-ai config record, actor ansible) when available.
+      localai_runtime_compiled:
+        type: dict
+        default: {}
+        description: Internal (compiled runtime parameters).
+      localai_config_existing:
+        type: dict
+        default: {}
+        description: Internal (current host config.yaml).
       localai_config_extra:
         type: dict
         default: {}
@@ -124,3 +285,10 @@ argument_specs:
         type: path
         required: true
         description: Destination of the rendered file.
+  render_ai:
+    short_description: Render ai-policy.yaml and api-front.yaml to a local directory (no host change)
+    options:
+      localai_config_render_dir:
+        type: path
+        required: true
+        description: Directory receiving ai-policy.yaml and api-front.yaml.

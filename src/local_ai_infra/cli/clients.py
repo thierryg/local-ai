@@ -1,7 +1,11 @@
 """`local-ai clients` commands: configure and test CLI/IDE clients against the local server.
 
 These commands run as the invoking user (no root) and write only under ``$HOME`` or the
-project directory. Tokens are referenced by file path and never printed.
+project directory. Tokens are referenced by file path and never printed. The workstation
+commands (login, logout, status, install, uninstall, setup) live in
+:mod:`local_ai_infra.cli.clients_user` and are registered here. Values stored by
+``clients login`` (``~/.config/local-ai/client.toml``) are the defaults of every command;
+the flags below override them.
 """
 
 from __future__ import annotations
@@ -13,6 +17,7 @@ import httpx
 import typer
 from rich.text import Text
 
+from local_ai_infra.cli import clients_user
 from local_ai_infra.cli.common import get_ctx, handle_errors
 from local_ai_infra.clients.base import SMOKE_PROMPT, Scope
 from local_ai_infra.clients.probe import (
@@ -32,6 +37,12 @@ app = typer.Typer(
     help="Configure and test CLI/IDE clients (Claude Code, OpenCode, Codex...).",
     no_args_is_help=True,
 )
+app.command("login")(clients_user.login)
+app.command("logout")(clients_user.logout)
+app.command("status")(clients_user.status)
+app.command("install")(clients_user.install)
+app.command("uninstall")(clients_user.uninstall)
+app.command("setup")(clients_user.setup)
 
 #: Test hook: an httpx transport used by `check-backend` instead of the network.
 TRANSPORT_OVERRIDE: httpx.BaseTransport | None = None
@@ -39,17 +50,32 @@ TRANSPORT_OVERRIDE: httpx.BaseTransport | None = None
 ClientArg = Annotated[str, typer.Argument(help="Client name (see `local-ai clients list`).")]
 ModelOpt = Annotated[
     str | None,
-    typer.Option("--model", "-m", help="Served model ID (default: clients.default_model)."),
+    typer.Option(
+        "--model",
+        "-m",
+        help="Served model ID (default: the login profile, then clients.default_model).",
+    ),
 ]
 UrlOpt = Annotated[
-    str | None, typer.Option("--url", help="Server URL (default: clients.base_url or bind:port).")
+    str | None,
+    typer.Option(
+        "--url", help="Server URL (default: `clients login`, clients.base_url or bind:port)."
+    ),
 ]
 TokenOpt = Annotated[
     Path | None,
     typer.Option(
         "--token-file",
-        help="File holding the API token (default: $LOCAL_AI_TOKEN_FILE or "
+        help="File holding the API token (default: $LOCAL_AI_TOKEN_FILE, the login profile, "
         "~/.config/local-ai/token).",
+        dir_okay=False,
+    ),
+]
+CaOpt = Annotated[
+    Path | None,
+    typer.Option(
+        "--ca-file",
+        help="CA bundle for the server certificate (default: the CA stored by `clients login`).",
         dir_okay=False,
     ),
 ]
@@ -106,6 +132,7 @@ def configure(
     ] = False,
     url: UrlOpt = None,
     token_file: TokenOpt = None,
+    ca_file: CaOpt = None,
 ) -> None:
     """Generate (or merge) the client configuration and its wrapper script."""
     app_ctx = get_ctx(ctx)
@@ -116,14 +143,18 @@ def configure(
         if not adapter.supported:
             raise UnsupportedError(adapter.explain())
         chosen = service.resolve_model(model)
-        token_ref = service.token_ref(token_file)
-        files = service.render(
-            adapter, chosen, scope=scope, endpoint=service.endpoint(url), token_ref=token_ref
-        )
         console.heading(f"{adapter.display_name}: support level {adapter.support_level.value}")
         for note in adapter.unverified:
             console.warn(f"UNVERIFIED: {note}")
         if print_only:
+            files = service.render(
+                adapter,
+                chosen,
+                scope=scope,
+                endpoint=service.endpoint(url),
+                token_ref=service.token_ref(token_file),
+                trust=service.trust(ca_file),
+            )
             for generated in files:
                 console.info(
                     f"--- {generated.base.value}:{generated.relpath} "
@@ -147,26 +178,19 @@ def configure(
                 }
             )
             return
-        planned = service.plan(files, project_dir)
-        for item in planned:
-            console.step(f"{item.action}: {item.path} {item.note}".rstrip())
-            if item.action != "unchanged":
-                console.print(Text(item.diff()))
-        changes = [p for p in planned if p.action != "unchanged"]
-        if changes:
-            app_ctx.confirm(f"apply {len(changes)} change(s) for {adapter.name}?")
-            service.apply(adapter, planned)
-        else:
-            console.ok("already configured: nothing to change")
-        if not token_ref.path.exists():
-            console.warn(
-                f"token file {token_ref.path} does not exist yet: store your API token there "
-                "(mode 0600) before running the client"
-            )
-        for step in adapter.manual_steps:
-            console.info(f"manual step: {step}")
-        if adapter.wrapper_relpath is not None:
-            console.info(f"run the client with: ~/{adapter.wrapper_relpath} (reads the token file)")
+        planned = clients_user.apply_configuration(
+            app_ctx,
+            service,
+            adapter,
+            chosen,
+            scope=scope,
+            project_dir=project_dir,
+            url=url,
+            token_file=token_file,
+            ca_file=ca_file,
+        )
+        if not app_ctx.dry_run:
+            service.save_default_model(chosen)
         console.result(
             {
                 "ok": True,
@@ -185,6 +209,7 @@ def env(
     model: ModelOpt = None,
     url: UrlOpt = None,
     token_file: TokenOpt = None,
+    ca_file: CaOpt = None,
 ) -> None:
     """Print shell export lines (the token as $(cat FILE), never its value)."""
     app_ctx = get_ctx(ctx)
@@ -199,7 +224,9 @@ def env(
             f"# {adapter.display_name} -> local AI server ({adapter.support_level.value})",
             f"# OpenAI base URL: {endpoint.openai_base}",
             f"# Anthropic base URL: {endpoint.anthropic_base}",
-            *adapter.env_lines(endpoint, chosen, service.token_ref(token_file)),
+            *adapter.env_lines(
+                endpoint, chosen, service.token_ref(token_file), service.trust(ca_file)
+            ),
         ]
         if app_ctx.console.json_mode:
             app_ctx.console.result({"ok": True, "client": adapter.name, "lines": lines})
@@ -222,6 +249,7 @@ def smoke(
     timeout: Annotated[float, typer.Option("--timeout", help="Seconds.")] = DEFAULT_SMOKE_TIMEOUT,
     url: UrlOpt = None,
     token_file: TokenOpt = None,
+    ca_file: CaOpt = None,
 ) -> None:
     """Run the client non-interactively; PASS / FAIL / SKIP (smoke test, not a validation)."""
     app_ctx = get_ctx(ctx)
@@ -238,6 +266,7 @@ def smoke(
             token_ref=service.token_ref(token_file),
             timeout=timeout,
             expect=expect,
+            trust=service.trust(ca_file),
         )
         message = f"{adapter.name}: {result.status.value.upper()} - {result.detail}"
         if result.status is Status.PASS:
@@ -278,7 +307,11 @@ def check_backend(
     model: ModelOpt = None,
     ca_file: Annotated[
         Path | None,
-        typer.Option("--ca-file", help="CA bundle for the server certificate.", exists=True),
+        typer.Option(
+            "--ca-file",
+            help="CA bundle for the server certificate (default: the CA of `clients login`).",
+            exists=True,
+        ),
     ] = None,
     insecure: Annotated[
         bool, typer.Option("--insecure", help="Do not verify TLS (testing only).")
@@ -294,7 +327,8 @@ def check_backend(
         token = service.read_token(service.token_ref(token_file))
         if insecure:
             console.warn("TLS verification disabled (--insecure)")
-        verify: bool | str = False if insecure else (str(ca_file) if ca_file else True)
+        trust = service.trust(ca_file)
+        verify: bool | str = False if insecure else (str(trust.ca_file) if trust else True)
         console.heading(f"Backend capability probe: {endpoint.base_url}")
         console.warn(DISCLAIMER)
 

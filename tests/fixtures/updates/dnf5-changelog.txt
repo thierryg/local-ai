@@ -1,0 +1,26 @@
+Listing only new changelogs since installed version of the package
+Changelogs for curl-8.18.0-17.fc44.x86_64
+* Mon Dec 07 12:00:00 2026 Jan Macku <jamacku@redhat.com> - 8.18.0-17
+- config2setopts: always set the security options for SCP/SFTP (CVE-2026-86410)
+- HTTP-CONNECT: do not react to 401 responses (CVE-2026-86414)
+- tool: buffer headers before remote filename selection (CVE-2026-92390)
+
+* Fri Dec 04 12:00:00 2026 Jan Macku <jamacku@redhat.com> - 8.18.0-16
+- ftplistparser: no more overwriting set.write_func (CVE-2026-92388)
+- ftplistparser: only use the list parser in CURLWC_MATCHING state (CVE-2026-92388)
+- setopt: make NULL `CURLOPT_AWS_SIGV4` disable aws-sigv4 auth (CVE-2026-86409)
+- cookie: ignore individual cookie errors when loading (CVE-2026-86412)
+- tftp: verify direction in a few places (CVE-2026-92389)
+- hsts: on load, only remove exact duplicates (CVE-2026-87862)
+- imap: APPEND CRLF fix (CVE-2026-87864)
+- mime: do curl_mime_free() non-recursively (CVE-2026-92391)
+- pingpong: add a max loop counter for Curl_pp_readresp (CVE-2026-92387)
+- hsts: cap max-age to two years (CVE-2026-87863)
+- cookie: accept slightly longer lines in cookie jars (CVE-2026-92386)
+- packit: drop signature source and use proper tag format and fix typo in copr names
+
+* Fri Nov 27 12:00:00 2026 Jan Macku <jamacku@redhat.com> - 8.18.0-15
+- ci: enable upstream ci on src-git
+- ci: setup packit
+- ci: setup source-git automation
+- multi: adjust the cleanup order in multi_done (CVE-2026-92392)

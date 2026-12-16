@@ -19,6 +19,8 @@ runner             external commands run as argv (no shell) and return their out
 http-loopback      the HTTP client reaches a loopback server and sends the token
 gpu-nvidia         NVML binding loads when an NVIDIA driver is present
 gpu-amd            amdsmi binding loads when an AMD GPU (/dev/kfd) is present
+chat               web chat (when enabled): the chat service serves its login page on
+                   loopback and ``/_auth/verify`` refuses a request without a session
 =================  ================================================================
 
 Exit code: 0 when no test failed, 1 (FAILURE) otherwise.
@@ -314,6 +316,32 @@ def test_gpu_amd(ctx: AppContext) -> str:
     return f"amdsmi OK: {count} processor(s)"
 
 
+def test_chat(ctx: AppContext) -> str:
+    import httpx
+
+    chat = ctx.settings.chat
+    if not chat.enabled:
+        raise SkipTest("web chat not enabled (chat.enabled: false)")
+    host = f"[{chat.bind}]" if ":" in chat.bind else chat.bind
+    base = f"http://{host}:{chat.internal_port}"
+    headers = {"Host": "localhost", "Accept": "text/html"}
+    try:
+        with httpx.Client(timeout=5.0, follow_redirects=False, trust_env=False) as client:
+            login = client.get(f"{base}/_auth/login", headers=headers)
+            gate = client.get(f"{base}/_auth/verify", headers=headers)
+    except httpx.HTTPError as exc:
+        raise TestFailure(
+            f"{base}: {type(exc).__name__} (is local-ai-chat.service running?)"
+        ) from exc
+    _expect(login.status_code == 200, f"GET /_auth/login -> {login.status_code}")
+    _expect("password" in login.text.lower(), "the login page has no password field")
+    _expect(
+        gate.status_code in (401, 302, 303),
+        f"GET /_auth/verify without a session -> {gate.status_code} (must be refused)",
+    )
+    return f"{base}: login page served, /_auth/verify without a session -> {gate.status_code}"
+
+
 TestFunc = Callable[[AppContext], str]
 TESTS: dict[str, TestFunc] = {
     "imports": test_imports,
@@ -325,6 +353,7 @@ TESTS: dict[str, TestFunc] = {
     "http-loopback": test_http_loopback,
     "gpu-nvidia": test_gpu_nvidia,
     "gpu-amd": test_gpu_amd,
+    "chat": test_chat,
 }
 
 

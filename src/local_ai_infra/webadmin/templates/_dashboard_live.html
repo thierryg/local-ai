@@ -1,93 +1,94 @@
 {%- import "macros.html" as m -%}
 {%- set s = snap -%}
+{%- set sev_label = {"critical": _("Critical"), "warning": _("Warning"), "info": _("Info")} -%}
 {{ m.unavailable(snap_error) }}
 {% for note in s.get("notes", []) %}<p class="notice notice-info small"><span aria-hidden="true">&#8505;</span> {{ note }}</p>{% endfor %}
 {% if inventory_changes %}
 <section class="card card-danger" aria-labelledby="inv-h">
-  <h2 id="inv-h">Hardware changes (last inventory refresh)</h2>
-  <ul class="plain">{% for c in inventory_changes %}<li>{{ m.status({"critical": "crit", "warning": "warn"}.get(c.severity, "info"), c.severity|capitalize) }} {{ c.summary }}</li>{% endfor %}</ul>
-  <p class="small"><a href="/admin/inventory">Open the inventory</a></p>
+  <h2 id="inv-h">{{ _("Hardware changes (last inventory refresh)") }}</h2>
+  <ul class="plain">{% for c in inventory_changes %}<li>{{ m.status({"critical": "crit", "warning": "warn"}.get(c.severity, "info"), sev_label.get(c.severity, c.severity|capitalize)) }} {{ c.summary }}</li>{% endfor %}</ul>
+  <p class="small"><a href="/admin/inventory">{{ _("Open the inventory") }}</a></p>
 </section>
 {% endif %}
 {% if security %}
 <section class="card" aria-labelledby="sec-h">
-  <h2 id="sec-h">Security</h2>
+  <h2 id="sec-h">{{ _("Security") }}</h2>
   {% if security.error %}{{ m.unavailable(security.error) }}{% else %}
-  <p>{{ m.status(security.status_class, security.status|upper) }} &nbsp; critical <strong>{{ security.totals.critical }}</strong> · high <strong>{{ security.totals.high }}</strong>{% if security.kev %} · {{ m.status("crit", security.kev ~ " known exploited") }}{% endif %}</p>
+  <p>{{ m.status(security.status_class, security.status|upper) }} &nbsp; {{ _("critical %(critical)s · high %(high)s", critical=m.strong(security.totals.critical), high=m.strong(security.totals.high)) }}{% if security.kev %} · {{ m.status("crit", ngettext("%(num)d known exploited", "%(num)d known exploited", security.kev)) }}{% endif %}</p>
   {% for a in security.alerts %}{{ m.notice("warn", a) }}{% endfor %}
   {% endif %}
-  <p class="small"><a href="/admin/security">Open the security page</a></p>
+  <p class="small"><a href="/admin/security">{{ _("Open the security page") }}</a></p>
 </section>
 {% endif %}
 {% if certs %}
 <section class="card" aria-labelledby="cert-h">
-  <h2 id="cert-h">TLS certificates</h2>
+  <h2 id="cert-h">{{ _("TLS certificates") }}</h2>
   {% if certs.error %}{{ m.unavailable(certs.error) }}{% else %}
-  <ul class="plain">{% for c in certs.sites %}<li>{{ m.status(c.level_class, c.level) }} {{ c.label }} <span class="muted small">{{ c.domain }}:{{ c.port }}</span> · {% if c.days_left is not none %}{{ "%.0f"|format(c.days_left) }} days left{% else %}{{ c.error or "not checked" }}{% endif %}{% if c.issuer %} · {{ c.issuer }}{% endif %}</li>{% else %}<li class="muted">No certificate checked yet.</li>{% endfor %}</ul>
+  <ul class="plain">{% for c in certs.sites %}<li>{{ m.status(c.level_class, m.cert_level(c.level)) }} {{ c.label }} <span class="muted small">{{ c.domain }}:{{ c.port }}</span> · {% if c.days_left is not none %}{{ ngettext("%(num)d day left", "%(num)d days left", c.days_left|round|int) }}{% else %}{{ c.error or _("not checked") }}{% endif %}{% if c.issuer %} · {{ c.issuer }}{% endif %}</li>{% else %}<li class="muted">{{ _("No certificate checked yet.") }}</li>{% endfor %}</ul>
   {% endif %}
-  <p class="small"><a href="/admin/certificates">Open the certificates page</a></p>
+  <p class="small"><a href="/admin/certificates">{{ _("Open the certificates page") }}</a></p>
 </section>
 {% endif %}
 {% if s.get("alerts") %}
 <section class="card card-danger" aria-labelledby="alerts-h">
-  <h2 id="alerts-h">Alerts ({{ s.alerts|length }})</h2>
-  <ul class="plain">{% for a in s.alerts %}<li>{{ m.status("crit" if a.severity == "critical" else "warn", (a.severity or "warning")|capitalize) }} {{ a.summary or a.name }}</li>{% endfor %}</ul>
+  <h2 id="alerts-h">{{ _("Alerts (%(count)s)", count=s.alerts|length) }}</h2>
+  <ul class="plain">{% for a in s.alerts %}<li>{{ m.status("crit" if a.severity == "critical" else "warn", sev_label.get(a.severity or "warning", (a.severity or "warning")|capitalize)) }} {{ a.summary or a.name }}</li>{% endfor %}</ul>
 </section>
 {% endif %}
 <div class="grid">
   <section class="card" aria-labelledby="h-rt">
-    <h2 id="h-rt">Runtimes</h2>
+    <h2 id="h-rt">{{ _("Runtimes") }}</h2>
     {{ m.unavailable(runtimes_error) }}
     <table class="compact">
-      <thead><tr><th scope="col">Runtime</th><th scope="col">Status</th><th scope="col">Model</th></tr></thead>
+      <thead><tr><th scope="col">{{ _("Runtime") }}</th><th scope="col">{{ _("Status") }}</th><th scope="col">{{ _("Model") }}</th></tr></thead>
       <tbody>
       {% for r in runtimes %}
-        <tr><td><a href="/admin/runtimes">{{ r.name }}</a>{% if not r.enabled %} <span class="muted small">(disabled)</span>{% endif %}</td><td>{{ m.runtime_status(r) }}</td><td>{{ r.served_model or "-" }}</td></tr>
-      {% else %}<tr><td colspan="3" class="muted">No runtime configured.</td></tr>{% endfor %}
+        <tr><td><a href="/admin/runtimes">{{ r.name }}</a>{% if not r.enabled %} <span class="muted small">{{ _("(disabled)") }}</span>{% endif %}</td><td>{{ m.runtime_status(r) }}</td><td>{{ r.served_model or "-" }}</td></tr>
+      {% else %}<tr><td colspan="3" class="muted">{{ _("No runtime configured.") }}</td></tr>{% endfor %}
       </tbody>
     </table>
   </section>
   <section class="card" aria-labelledby="h-host">
-    <h2 id="h-host">Host</h2>
+    <h2 id="h-host">{{ _("Host") }}</h2>
     <dl class="kv">
-      <dt>CPU</dt><dd>{{ m.level_status(s.cpu.percent if s.cpu else none, (s.cpu.percent if s.cpu else none)|pct) }} {{ sparkline(cpu_hist, label="CPU %") }}</dd>
-      <dt>Load</dt><dd>{{ (s.cpu.load if s.cpu else [])|map("round", 2)|join(" / ") or "-" }} <span class="muted small">({{ s.cpu.cores if s.cpu else "?" }} threads)</span></dd>
-      <dt>Memory</dt><dd>{{ m.level_status(s.memory.percent if s.memory else none, (s.memory.used if s.memory else none)|bytes ~ " / " ~ (s.memory.total if s.memory else none)|bytes) }} {{ sparkline(mem_hist, label="Memory %") }}</dd>
+      <dt>CPU</dt><dd>{{ m.level_status(s.cpu.percent if s.cpu else none, (s.cpu.percent if s.cpu else none)|pct) }} {{ sparkline(cpu_hist, label=_("CPU %")) }}</dd>
+      <dt>{{ _("Load") }}</dt><dd>{{ (s.cpu.load if s.cpu else [])|map("round", 2)|join(" / ") or "-" }} <span class="muted small">({% if s.cpu and s.cpu.cores is number %}{{ ngettext("%(num)d thread", "%(num)d threads", s.cpu.cores) }}{% else %}?{% endif %})</span></dd>
+      <dt>{{ _("Memory") }}</dt><dd>{{ m.level_status(s.memory.percent if s.memory else none, (s.memory.used if s.memory else none)|bytes ~ " / " ~ (s.memory.total if s.memory else none)|bytes) }} {{ sparkline(mem_hist, label=_("Memory %")) }}</dd>
       {% for d in s.get("disks", []) %}
-      <dt>Disk {{ d.mount }}</dt><dd>{{ m.level_status(d.percent, d.percent|pct ~ " used (" ~ (d.total - d.used)|bytes ~ " free)") }}</dd>
+      <dt>{{ _("Disk %(mount)s", mount=d.mount) }}</dt><dd>{{ m.level_status(d.percent, _("%(percent)s used (%(free)s free)", percent=d.percent|pct, free=(d.total - d.used)|bytes)) }}</dd>
       {% endfor %}
-      <dt>Network</dt><dd>&#8595; {{ s.net.rx_rate|rate if s.net else "-" }} &nbsp; &#8593; {{ s.net.tx_rate|rate if s.net else "-" }}</dd>
+      <dt>{{ _("Network") }}</dt><dd>&#8595; {{ s.net.rx_rate|rate if s.net else "-" }} &nbsp; &#8593; {{ s.net.tx_rate|rate if s.net else "-" }}</dd>
     </dl>
   </section>
 </div>
 <section aria-labelledby="h-gpu">
-  <h2 id="h-gpu">GPUs</h2>
+  <h2 id="h-gpu">{{ _("GPUs") }}</h2>
   <div class="grid">
   {% for g in s.get("gpus", []) %}
     {% set vram = ratio(g.mem_used, g.mem_total) %}
     <article class="card gpu">
       <h3>GPU {{ g.index }} · {{ g.name }}</h3>
       <dl class="kv">
-        <dt>Utilization</dt><dd>{{ m.level_status(g.util, g.util|pct) }} {{ sparkline(gpu_hist.get(g.index|int, []), label="GPU " ~ g.index ~ " utilization %") }}</dd>
-        <dt>VRAM</dt><dd>{{ m.level_status(vram, g.mem_used|bytes ~ " / " ~ g.mem_total|bytes) }} {{ m.meter(vram, "VRAM used") }}</dd>
-        <dt>Temperature</dt><dd>{% if g.temp is not none %}{{ m.level_status(g.temp, g.temp|round|int ~ " °C") }}{% else %}-{% endif %}</dd>
-        <dt>Power</dt><dd>{% if g.power is not none %}{{ g.power|round|int }} W{% if g.power_limit %} / {{ g.power_limit|round|int }} W{% endif %}{% else %}-{% endif %}</dd>
+        <dt>{{ _("Utilization") }}</dt><dd>{{ m.level_status(g.util, g.util|pct) }} {{ sparkline(gpu_hist.get(g.index|int, []), label=_("GPU %(index)s utilization %%", index=g.index)) }}</dd>
+        <dt>VRAM</dt><dd>{{ m.level_status(vram, g.mem_used|bytes ~ " / " ~ g.mem_total|bytes) }} {{ m.meter(vram, _("VRAM used")) }}</dd>
+        <dt>{{ _("Temperature") }}</dt><dd>{% if g.temp is not none %}{{ m.level_status(g.temp, g.temp|round|int ~ " °C") }}{% else %}-{% endif %}</dd>
+        <dt>{{ _("Power") }}</dt><dd>{% if g.power is not none %}{{ g.power|round|int }} W{% if g.power_limit %} / {{ g.power_limit|round|int }} W{% endif %}{% else %}-{% endif %}</dd>
       </dl>
     </article>
   {% else %}
-    <p class="muted">No GPU data. {% if s.get("source") == "psutil" %}Install the GPU exporter or the monitoring module for GPU metrics.{% endif %}</p>
+    <p class="muted">{{ _("No GPU data.") }} {% if s.get("source") == "psutil" %}{{ _("Install the GPU exporter or the monitoring module for GPU metrics.") }}{% endif %}</p>
   {% endfor %}
   </div>
 </section>
 <section class="card" aria-labelledby="h-probe">
-  <h2 id="h-probe">Last synthetic probes</h2>
+  <h2 id="h-probe">{{ _("Last synthetic probes") }}</h2>
   <table class="compact">
-    <thead><tr><th scope="col">Model</th><th scope="col">Runtime</th><th scope="col">Result</th><th scope="col">TTFT (mean)</th><th scope="col">Tokens/s</th><th scope="col">When</th></tr></thead>
+    <thead><tr><th scope="col">{{ _("Model") }}</th><th scope="col">{{ _("Runtime") }}</th><th scope="col">{{ _("Result") }}</th><th scope="col">{{ _("TTFT (mean)") }}</th><th scope="col">{{ _("Tokens/s") }}</th><th scope="col">{{ _("When") }}</th></tr></thead>
     <tbody>
     {% for p in s.get("probes", []) %}
-      <tr><td>{{ p.model }}</td><td>{{ p.runtime or "-" }}</td><td>{{ m.status("ok", "OK") if p.ok else m.status("crit", "Failed") }}</td><td>{{ (p.ttft_ms|round|int ~ " ms") if p.ttft_ms is not none else "-" }}</td><td>{{ p.tokens_per_s|num }}</td><td>{{ p.time|ts }}</td></tr>
-    {% else %}<tr><td colspan="6" class="muted">No probe results (the monitoring agent runs probes; see Usage).</td></tr>{% endfor %}
+      <tr><td>{{ p.model }}</td><td>{{ p.runtime or "-" }}</td><td>{{ m.status("ok", "OK") if p.ok else m.status("crit", _("Failed")) }}</td><td>{{ (p.ttft_ms|round|int ~ " ms") if p.ttft_ms is not none else "-" }}</td><td>{{ p.tokens_per_s|num }}</td><td>{{ p.time|time_tag }}</td></tr>
+    {% else %}<tr><td colspan="6" class="muted">{{ _("No probe results (the monitoring agent runs probes; see Usage).") }}</td></tr>{% endfor %}
     </tbody>
   </table>
-  <p class="muted small">Snapshot source: {{ s.get("source", "-") }} · {{ s.get("time")|ts }}</p>
+  <p class="muted small">{{ _("Snapshot source: %(source)s · %(time)s", source=s.get("source", "-"), time=s.get("time")|time_tag) }}</p>
 </section>

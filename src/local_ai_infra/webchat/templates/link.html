@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Welcome") if link.purpose == "invite" else _("Reset your password") }}{% endblock %}
+{% set body_class = "narrow" %}
+{% block body %}
+<main class="card">
+  {% if link.purpose == "invite" %}
+  <h1>{{ _("Welcome") }}</h1>
+  <p>{{ _("Your account <strong>%(user)s</strong> is ready. Choose your password.", user=link.username) }}</p>
+  {% else %}
+  <h1>{{ _("Reset your password") }}</h1>
+  <p>{{ _("Choose a new password for <strong>%(user)s</strong>.", user=link.username) }}</p>
+  {% endif %}
+  {% for problem in errors %}<p class="error" role="alert">{{ problem }}</p>{% endfor %}
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <input type="text" name="username" value="{{ link.username }}" autocomplete="username" hidden>
+    <label>{{ _("New password") }} <input type="password" name="new_password" autocomplete="new-password" minlength="12" required autofocus></label>
+    <label>{{ _("Repeat it") }} <input type="password" name="repeat_password" autocomplete="new-password" minlength="12" required></label>
+    <p class="muted small">{{ _("At least 12 characters, at least 4 different characters, not your user name. This link works once.") }}</p>
+    <button type="submit">{{ _("Set my password") }}</button>
+  </form>
+</main>
+{% endblock %}

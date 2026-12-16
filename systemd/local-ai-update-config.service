@@ -1,0 +1,35 @@
+# Managed by local-ai-infra. Do not edit; see docs/administration/updates.md (Console).
+# Root oneshot started by the web console (polkit rule): validates and runs ONE request
+# written by the console in /var/lib/local-ai/web/update-requests/request.json (configure,
+# refresh the pending list, fetch a changelog, reboot). Results go to
+# /var/lib/local-ai/updates/requests/, which the console only reads.
+# ProtectSystem=yes (not strict): configure writes the native drop-ins under /etc and
+# refresh writes the package manager caches under /var.
+[Unit]
+Description=local-ai OS updates: console request
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/opt/local-ai/venv/bin/python -m local_ai_infra.cli.main --json updates apply-request
+TimeoutStartSec=30min
+KillMode=process
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=DEBIAN_FRONTEND=noninteractive
+UMask=0022
+ProtectSystem=yes
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK

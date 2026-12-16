@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Review change") }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ _("Review change · %(summary)s", summary=change.summary) }}</h1>
+<p class="muted">{{ _("Nothing is written yet. Applying runs as a background job: files are written in a transaction (backups kept), the affected services restart, then the health check and a %(probe)s probe must pass. On failure the previous files are restored and the services restarted automatically.", probe=m.code("GET /v1/models")) }}</p></div>
+{% if change.iac %}
+{% set owner = iac.owner or _("IaC") %}
+<div class="notice notice-warn" role="alert"><span aria-hidden="true">&#9888;</span> <strong>{{ _("Managed by %(owner)s:", owner=owner) }}</strong> {{ _("%(keys)s. The next %(owner)s run will revert this edit: change the IaC variables instead, or override explicitly below.", keys=change.iac|join(", "), owner=owner) }}</div>
+{% endif %}
+<div class="grid2">
+  <section class="card">
+    <h2>{{ _("Summary") }}</h2>
+    <dl class="kv">
+      <dt>{{ _("Change") }}</dt><dd><code>{{ change.id }}</code> · {{ change.kind }}</dd>
+      <dt>{{ _("Files") }}</dt><dd>{% for f in change.files %}<code>{{ f }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</dd>
+      <dt>{{ _("Restarts") }}</dt><dd>{% if change.restart %}{% for t in change.restart %}<span class="badge warn">{{ t }}</span> {% endfor %}{% else %}<span class="badge">{{ _("none (hot reload)") }}</span>{% endif %}</dd>
+      <dt>{{ _("Requested by") }}</dt><dd>{{ change.actor }}</dd>
+    </dl>
+  </section>
+  {% if impact %}<section class="card" aria-labelledby="impact-h"><h2 id="impact-h">{{ _("Memory impact (estimate)") }}</h2>{% include "ai/_impact.html" %}</section>{% endif %}
+</div>
+<section class="card">
+  <h2>{{ _("Diff") }}</h2>
+  <pre class="diff" tabindex="0">{% for line in diff.splitlines() %}<span class="{{ 'd-add' if line.startswith('+') and not line.startswith('+++') else ('d-del' if line.startswith('-') and not line.startswith('---') else ('d-hunk' if line.startswith('@@') else '')) }}">{{ line }}</span>
+{% endfor %}</pre>
+</section>
+<form method="post" action="/admin/ai/changes/{{ change.id }}/apply" class="card form" data-confirm="{{ _("Apply this change now? Affected services restart.") }}">
+  {{ m.csrf_field(csrf) }}
+  <div class="field"><label for="reason">{{ _("Reason (kept in the configuration history)") }}</label>
+  <input id="reason" name="reason" maxlength="500" value="{{ change.reason }}" placeholder="{{ _("e.g. raise context for RAG workloads") }}"></div>
+  {% if change.iac %}<div class="field"><label><input type="checkbox" name="override_iac" value="on"> {{ _("I understand that %(owner)s manages these keys and will revert this edit", owner=iac.owner or _("IaC")) }}</label></div>{% endif %}
+  <div class="actions"><button class="btn primary" type="submit">{{ _("Apply change") }}</button></div>
+</form>
+<form method="post" action="/admin/ai/changes/{{ change.id }}/discard" class="inline">
+  {{ m.csrf_field(csrf) }}<input type="hidden" name="back_to" value="{{ back_to }}">
+  <button class="btn" type="submit">{{ _("Discard") }}</button>
+</form>
+{% endblock %}

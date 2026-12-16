@@ -1,0 +1,137 @@
+---
+# Web chat login gate, API front and SMTP relay, probed by the tool on the host (no secret
+# leaves the host: the API smoke test uses the host's own bootstrap token file).
+- name: Record the chat probes as not applicable
+  ansible.builtin.set_fact:
+    localai_verify_checks: >-
+      {{ localai_verify_checks + [{'name': 'chat.login-gate', 'status': 'skip',
+          'detail': 'services not probed on this host' if not localai_verify_expect_services | bool
+                    else 'web chat disabled (localai_chat_enabled / localai_web_enabled)'}] }}
+  when: not (localai_verify_expect_services | bool and localai_chat_enabled | bool and localai_web_enabled | bool)
+
+- name: Probe the chat login gate (login page served, /_auth/verify 401 without a session)
+  ansible.builtin.command:
+    argv: ["{{ localai_cli }}", --json, --no-color, self-test, --only, chat]
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  register: localai_verify_chat_out
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  when: localai_verify_expect_services | bool and localai_chat_enabled | bool and localai_web_enabled | bool
+  become: true
+
+- name: Record the chat login gate
+  vars:
+    localai_verify_chat_test: >-
+      {{ ((localai_verify_chat_out.stdout | localai.infra.cli_json).tests | default([]) | first) | default({}) }}
+  ansible.builtin.set_fact:
+    localai_verify_checks: >-
+      {{ localai_verify_checks + [{'name': 'chat.login-gate',
+          'status': {'PASS': 'pass', 'SKIP': 'skip'}.get(localai_verify_chat_test.status | default(''), 'fail'),
+          'detail': localai_verify_chat_test.detail | default('local-ai self-test --only chat: exit ' ~ localai_verify_chat_out.rc)}] }}
+  when: localai_verify_chat_out is not skipped
+
+- name: Smoke-test the API front with the host's token (OpenAI and Anthropic routes)
+  ansible.builtin.command:
+    argv: ["{{ localai_cli }}", --json, --no-color, api, test]
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  register: localai_verify_api_out
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  when: localai_verify_expect_services | bool and localai_verify_api_smoke | bool
+  become: true
+
+- name: Record the API front smoke test
+  ansible.builtin.set_fact:
+    localai_verify_checks: >-
+      {{ localai_verify_checks + [{'name': 'api.smoke',
+          'status': 'pass' if localai_verify_api_out.rc == 0 else 'fail',
+          'detail': 'local-ai api test: exit ' ~ localai_verify_api_out.rc
+                    ~ ((', failed: ' ~ ((localai_verify_api_out.stdout | localai.infra.cli_json).checks | default([])
+                         | selectattr('status', 'equalto', 'fail') | map(attribute='check') | join(',')))
+                       if localai_verify_api_out.rc != 0 else '')}] }}
+  when: localai_verify_api_out is not skipped
+
+- name: Check the SMTP relay (TCP connect + EHLO only, no mail sent)
+  ansible.builtin.command:
+    argv: ["{{ localai_cli }}", --json, --no-color, doctor, --section, smtp]
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  register: localai_verify_smtp_out
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  when: localai_verify_expect_services | bool and localai_verify_smtp | bool and localai_smtp_host | length > 0
+  become: true
+
+- name: Record the SMTP relay check
+  vars:
+    localai_verify_smtp_checks: "{{ (localai_verify_smtp_out.stdout | localai.infra.cli_json).checks | default([]) }}"
+  ansible.builtin.set_fact:
+    localai_verify_checks: >-
+      {{ localai_verify_checks + [{'name': 'smtp.ehlo',
+          'status': 'fail' if localai_verify_smtp_checks | selectattr('status', 'equalto', 'FAIL') | list
+                    else ('warn' if localai_verify_smtp_checks | selectattr('status', 'equalto', 'WARN') | list else 'pass'),
+          'detail': localai_verify_smtp_checks | map(attribute='detail') | join('; ')}] }}
+  when: localai_verify_smtp_out is not skipped
+
+- name: Read the chat SSO status (settings and secret presence, no secret shown)
+  ansible.builtin.command:
+    argv: ["{{ localai_cli }}", --json, --no-color, chat, sso, status]
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  register: localai_verify_sso_out
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  when:
+    - localai_verify_expect_services | bool
+    - localai_chat_enabled | bool and localai_web_enabled | bool
+    - localai_chat_sso_enabled | default(false) | bool
+  become: true
+
+- name: Record the chat SSO check
+  vars:
+    localai_verify_sso: "{{ localai_verify_sso_out.stdout | localai.infra.cli_json }}"
+  ansible.builtin.set_fact:
+    localai_verify_checks: >-
+      {{ localai_verify_checks + [{'name': 'chat.sso',
+          'status': 'pass' if (localai_verify_sso_out.rc == 0
+                               and localai_verify_sso.settings.enabled | default(false)
+                               and (localai_verify_sso.client_secret_set | default(false)
+                                    or localai_verify_sso.settings.client_auth | default('') == 'none'))
+                    else 'fail',
+          'detail': 'local-ai chat sso status: exit ' ~ localai_verify_sso_out.rc
+                    ~ ', enabled ' ~ (localai_verify_sso.settings.enabled | default('?'))
+                    ~ ', client secret ' ~ ('set' if localai_verify_sso.client_secret_set | default(false) else 'not set')
+                    ~ ', issuer ' ~ (localai_verify_sso.settings.issuer | default('-'))}] }}
+  when: localai_verify_sso_out is not skipped
+
+- name: Read the published local CA certificate (public part only)
+  ansible.builtin.slurp:
+    src: "{{ localai_etc_dir }}/public/local-ca.pem"
+  register: localai_verify_local_ca
+  failed_when: false
+  when:
+    - localai_web_enabled | bool
+    - localai_web_tls_mode == 'internal'
+  become: true
+
+- name: Record the local CA publication
+  vars:
+    localai_verify_ca_text: "{{ localai_verify_local_ca.content | default('') | b64decode }}"
+  ansible.builtin.set_fact:
+    localai_verify_checks: >-
+      {{ localai_verify_checks + [{'name': 'web.local-ca',
+          'status': ('fail' if 'PRIVATE KEY' in localai_verify_ca_text
+                     else ('pass' if 'BEGIN CERTIFICATE' in localai_verify_ca_text
+                           else ('warn' if localai_verify_expect_services | bool else 'skip'))),
+          'detail': ('private key material in ' ~ localai_etc_dir ~ '/public/local-ca.pem'
+                     if 'PRIVATE KEY' in localai_verify_ca_text
+                     else (localai_etc_dir ~ '/public/local-ca.pem published'
+                           if 'BEGIN CERTIFICATE' in localai_verify_ca_text
+                           else 'not published yet (local-ai web cert check refreshes it)'))}] }}
+  when: localai_verify_local_ca is not skipped

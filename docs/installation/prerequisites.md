@@ -48,9 +48,13 @@ flowchart TD
     WEB -->|internal| CA["Distribute the Caddy root certificate to clients"]
     WEB -->|provided| PEM["Certificate chain and key in PEM"]
     WEB -->|"--no-web"| DONE
-    LE --> DONE
-    CA --> DONE
-    PEM --> DONE
+    LE --> CHAT
+    CA --> CHAT
+    PEM --> CHAT
+    CHAT{"Web chat front end"}
+    CHAT -->|"builtin / --no-chat"| DONE
+    CHAT -->|"openwebui / librechat"| ENG["podman or docker; access to ghcr.io (and docker.io for MongoDB)"]
+    ENG --> DONE
     DONE(["local-ai system check, then local-ai --dry-run install"])
 ```
 
@@ -100,14 +104,15 @@ the pinned hashes whatever their origin.
 | Port | Who must reach it | Needed when |
 |---|---|---|
 | Web console HTTPS (default 9443, `--web-port`) | Administrators; clients using the `/v1` route | Web console enabled |
+| Web chat HTTPS (default 443, `--chat-port`) | Chat users (browsers) | Web chat enabled (needs the console) |
 | 80/tcp | The Let's Encrypt validation servers | `--tls-mode letsencrypt` only (HTTP-01). Otherwise it serves the HTTP→HTTPS redirect. |
-| Every other port (9931, 8000, 11434, 8090, 9090, 9093, 9100, 9633, 9400, 5000, 3100, 12345, 3000, 9464) | Nobody off-host: they listen on 127.0.0.1 | Always loopback |
+| Every other port (9931, 8000, 11434, 8090, 8091, 8092, 8093, 9090, 9093, 9100, 9633, 9400, 5000, 3100, 12345, 3000, 9464) | Nobody off-host: they listen on 127.0.0.1 | Always loopback |
 
 These ports must be free on 127.0.0.1 before installation. `local-ai system check` tests the
 API front port (`server.api_port`), the agent port and each enabled runtime port (`port.N`).
 See [deployment.md §2](../architecture/deployment.md#2-port-table) for the full table.
 
-Firewall: open only the web console port, plus port 80 in `letsencrypt` mode, and restrict
+Firewall: open only the web console port (and the chat port), plus port 80 in `letsencrypt` mode, and restrict
 them to the networks that need them. The tool does not manage the host firewall.
 
 ### 4.3 DNS and certificates

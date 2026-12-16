@@ -6,7 +6,7 @@ from __future__ import annotations
 import getpass
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, Any
 
 import typer
 
@@ -68,6 +68,10 @@ def setup_cmd(  # noqa: PLR0917 - Typer options
             help="Accept a Caddy tarball without a pinned SHA-256 (checksums file still checked).",
         ),
     ] = False,
+    admin_mfa: Annotated[
+        str | None,
+        typer.Option("--admin-mfa", help="Admins 2FA policy: off | optional | required."),
+    ] = None,
     skip_verify: Annotated[
         bool, typer.Option("--skip-verify", help="Do not run the HTTPS checks afterwards.")
     ] = False,
@@ -77,6 +81,8 @@ def setup_cmd(  # noqa: PLR0917 - Typer options
 
     app_ctx = get_ctx(ctx)
     with handle_errors(app_ctx):
+        if admin_mfa not in (None, "off", "optional", "required"):
+            raise UsageError("--admin-mfa must be off, optional or required")
         if caddy_source not in (None, "release-binary", "system"):
             raise UsageError("--caddy-source must be release-binary or system")
         app_ctx.require_root("web console setup")
@@ -96,6 +102,7 @@ def setup_cmd(  # noqa: PLR0917 - Typer options
             extra_names=tuple(extra_name or ()),
             caddy_source=caddy_source,
             allow_unverified_download=allow_unverified_download,
+            admin_mfa=admin_mfa,
         )
         plan = web_setup.plan_web_console(app_ctx, answers)
         app_ctx.console.table(
@@ -112,9 +119,23 @@ def setup_cmd(  # noqa: PLR0917 - Typer options
                 (app_ctx.console.ok if check.ok else app_ctx.console.fail)(line)
             result["checks"] = [c.__dict__ for c in checks]
             result["ok"] = all(c.ok for c in checks)
+        if not app_ctx.dry_run:
+            result["local_ca"] = _publish_local_ca(app_ctx)
         app_ctx.console.result(result)
         if not result["ok"]:
             raise typer.Exit(int(ExitCode.VERIFY))
+
+
+def _publish_local_ca(app_ctx: AppContext) -> dict[str, Any]:
+    """Refresh /etc/local-ai/public/local-ca.pem (tls_mode internal); never fatal."""
+    from local_ai_infra.services.localca import export_for_console
+
+    export = export_for_console(app_ctx)
+    if export.status == "written":
+        app_ctx.console.ok(f"local CA certificate published: {export.path} ({export.fingerprint})")
+    elif export.status in ("missing", "error"):
+        app_ctx.console.warn(f"local CA certificate not published: {export.detail}")
+    return export.to_dict()
 
 
 @app.command("status")
@@ -312,7 +333,8 @@ def cert_check_cmd(
         _print_cert_report(app_ctx, report)
         for action in actions:
             app_ctx.console.warn(action)
-        app_ctx.console.result({**report.to_dict(), "actions": actions})
+        local_ca = _publish_local_ca(app_ctx) if app_ctx.is_root() else None
+        app_ctx.console.result({**report.to_dict(), "actions": actions, "local_ca": local_ca})
     _cert_exit(report.level)
 
 

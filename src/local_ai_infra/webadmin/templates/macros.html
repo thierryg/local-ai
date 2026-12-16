@@ -5,18 +5,18 @@
 {%- endmacro %}
 
 {% macro runtime_status(r) -%}
-{%- if not r.available -%}{{ status("unknown", "Not available") }}
-{%- elif r.state == "active" and r.healthy -%}{{ status("ok", "Up, healthy") }}
-{%- elif r.state == "active" and r.healthy is sameas false -%}{{ status("warn", "Up, unhealthy") }}
-{%- elif r.state == "active" -%}{{ status("ok", "Up") }}
-{%- elif r.state in ("activating", "reloading", "deactivating") -%}{{ status("run", r.state|capitalize) }}
-{%- elif r.state == "failed" -%}{{ status("crit", "Failed") }}
-{%- elif r.state == "inactive" -%}{{ status("off", "Stopped") }}
+{%- if not r.available -%}{{ status("unknown", _("Not available")) }}
+{%- elif r.state == "active" and r.healthy -%}{{ status("ok", _("Up, healthy")) }}
+{%- elif r.state == "active" and r.healthy is sameas false -%}{{ status("warn", _("Up, unhealthy")) }}
+{%- elif r.state == "active" -%}{{ status("ok", _("Up")) }}
+{%- elif r.state in ("activating", "reloading", "deactivating") -%}{{ status("run", {"activating": _("Activating"), "reloading": _("Reloading"), "deactivating": _("Deactivating")}[r.state]) }}
+{%- elif r.state == "failed" -%}{{ status("crit", _("Failed")) }}
+{%- elif r.state == "inactive" -%}{{ status("off", _("Stopped")) }}
 {%- else -%}{{ status("unknown", r.state|capitalize) }}{%- endif -%}
 {%- endmacro %}
 
 {% macro job_status(s) -%}
-{%- set map = {"queued": ("run", "Queued"), "running": ("run", "Running"), "succeeded": ("ok", "Succeeded"), "failed": ("crit", "Failed"), "cancelled": ("off", "Cancelled"), "interrupted": ("warn", "Interrupted")} -%}
+{%- set map = {"queued": ("run", _("Queued")), "running": ("run", _("Running")), "succeeded": ("ok", _("Succeeded")), "failed": ("crit", _("Failed")), "cancelled": ("off", _("Cancelled")), "interrupted": ("warn", _("Interrupted"))} -%}
 {%- set v = map.get(s, ("unknown", s)) -%}{{ status(v[0], v[1]) }}
 {%- endmacro %}
 
@@ -26,12 +26,12 @@
 
 {% macro notice(kind, message) -%}
 {%- set icon = {"ok": "&#10004;", "error": "&#10006;", "warn": "&#9888;", "info": "&#8505;"}.get(kind, "&#8505;") -%}
-{%- set word = {"ok": "Done", "error": "Error", "warn": "Warning", "info": "Note"}.get(kind, "Note") -%}
-<div class="notice notice-{{ kind }}" role="{{ 'alert' if kind == 'error' else 'status' }}"><span aria-hidden="true">{{ icon|safe }}</span> <strong>{{ word }}:</strong> {{ message }}</div>
+{%- set word = {"ok": _("Done:"), "error": _("Error:"), "warn": _("Warning:"), "info": _("Note:")}.get(kind, _("Note:")) -%}
+<div class="notice notice-{{ kind }}" role="{{ 'alert' if kind == 'error' else 'status' }}"><span aria-hidden="true">{{ icon|safe }}</span> <strong>{{ word }}</strong> {{ message }}</div>
 {%- endmacro %}
 
 {% macro unavailable(message) -%}
-{% if message %}<div class="notice notice-warn" role="status"><span aria-hidden="true">&#9888;</span> <strong>Unavailable:</strong> {{ message }}</div>{% endif %}
+{% if message %}<div class="notice notice-warn" role="status"><span aria-hidden="true">&#9888;</span> <strong>{{ _("Unavailable:") }}</strong> {{ message }}</div>{% endif %}
 {%- endmacro %}
 
 {% macro meter(value, label) -%}
@@ -51,13 +51,13 @@
 {# Generic, tolerant rendering of inventory sections (field names evolve upstream). #}
 {% macro value(v, key="") -%}
 {%- if v is none or v == "" -%}<span class="muted">-</span>
-{%- elif v is sameas true -%}yes
-{%- elif v is sameas false -%}no
+{%- elif v is sameas true -%}{{ _("yes") }}
+{%- elif v is sameas false -%}{{ _("no") }}
 {%- elif v is number and (key.endswith("_bytes") or key == "bytes") -%}{{ v|bytes }}
 {%- elif v is mapping -%}{{ kv_table(v) }}
 {%- elif v is string -%}{{ v }}
 {%- elif v is iterable -%}
-  {%- if v|length == 0 -%}<span class="muted">none</span>
+  {%- if v|length == 0 -%}<span class="muted">{{ _("none") }}</span>
   {%- elif v|first is mapping -%}{{ rows_table(v) }}
   {%- else -%}{{ v|join(", ") }}{%- endif -%}
 {%- else -%}{{ v }}{%- endif -%}
@@ -71,7 +71,7 @@
 
 {% macro rows_table(items) -%}
 {%- set cols = [] -%}
-{%- for it in items -%}{%- for k, v in it.items() -%}{%- if k not in cols and (v is none or v is string or v is number or v is sameas true or v is sameas false) -%}{%- set _ = cols.append(k) -%}{%- endif -%}{%- endfor -%}{%- endfor -%}
+{%- for it in items -%}{%- for k, v in it.items() -%}{%- if k not in cols and (v is none or v is string or v is number or v is sameas true or v is sameas false) -%}{%- set ignored = cols.append(k) -%}{%- endif -%}{%- endfor -%}{%- endfor -%}
 <div class="table-wrap"><table class="compact">
 <thead><tr>{% for c in cols %}<th scope="col">{{ c|replace("_", " ") }}</th>{% endfor %}</tr></thead>
 <tbody>{% for it in items %}<tr>{% for c in cols %}<td>{{ value(it.get(c), c) }}</td>{% endfor %}</tr>{% endfor %}</tbody>
@@ -88,19 +88,19 @@
 {%- endmacro %}
 
 {% macro poll_select(default) -%}
-<label class="poll-select small">Auto-refresh
+<label class="poll-select small">{{ _("Auto-refresh") }}
 <select data-poll-interval data-default="{{ default }}">
-  <option value="0">off</option><option value="2">2 s</option><option value="5">5 s</option><option value="15">15 s</option>
+  <option value="0">{{ _("off") }}</option><option value="2">2 s</option><option value="5">5 s</option><option value="15">15 s</option>
 </select></label>
 {%- endmacro %}
 
 {% macro severity(sev) -%}
-{{ status({"critical": "crit", "high": "crit", "medium": "warn", "low": "info"}.get(sev, "unknown"), sev|upper) }}
+{{ status({"critical": "crit", "high": "crit", "medium": "warn", "low": "info"}.get(sev, "unknown"), {"critical": _("Critical"), "high": _("High"), "medium": _("Medium"), "low": _("Low")}.get(sev, sev|upper)) }}
 {%- endmacro %}
 
 {% macro findings_table(rows, empty) -%}
 <div class="table-wrap"><table>
-  <thead><tr><th scope="col">Severity</th><th scope="col">Component</th><th scope="col">Version</th><th scope="col">Vulnerability</th><th scope="col">Source</th><th scope="col">Fixed in</th><th scope="col">Advice</th></tr></thead>
+  <thead><tr><th scope="col">{{ _("Severity") }}</th><th scope="col">{{ _("Component") }}</th><th scope="col">{{ _("Version") }}</th><th scope="col">{{ _("Vulnerability") }}</th><th scope="col">{{ _("Source") }}</th><th scope="col">{{ _("Fixed in") }}</th><th scope="col">{{ _("Advice") }}</th></tr></thead>
   <tbody>
   {% for f in rows %}
     <tr>
@@ -108,16 +108,40 @@
       <td>{{ f.component or f.package }}</td>
       <td><code>{{ f.version }}</code></td>
       <td><strong>{{ f.id }}</strong> <span class="badge{% if f.kind != 'cve' %} warn{% endif %}">{{ f.kind_label }}</span>
-        {% if f.kev %}<br><span class="st st-crit"><span aria-hidden="true">&#9888;</span> Known exploited (CISA KEV)</span>{% endif %}
-        {% if f.aliases %}<br><span class="small muted">aliases: {{ f.aliases|join(", ") }}</span>{% endif %}</td>
+        {% if f.kev %}<br><span class="st st-crit"><span aria-hidden="true">&#9888;</span> {{ _("Known exploited (CISA KEV)") }}</span>{% endif %}
+        {% if f.aliases %}<br><span class="small muted">{{ _("aliases: %(list)s", list=f.aliases|join(", ")) }}</span>{% endif %}</td>
       <td class="small">{% for s in f.sources %}{% if s.url %}<a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}
         {% if f.cna %}<br>CNA: {{ f.cna }}{% endif %}
-        {% if f.last_modified %}<br>record modified {{ f.last_modified }}{% endif %}
-        {% if f.fetched_at %}<br>fetched {{ f.fetched_at }}{% endif %}</td>
+        {% if f.last_modified %}<br>{{ _("record modified %(when)s", when=f.last_modified) }}{% endif %}
+        {% if f.fetched_at %}<br>{{ _("fetched %(when)s", when=f.fetched_at) }}{% endif %}</td>
       <td>{{ f.fixed_version or f.fixed or "-" }}</td>
       <td class="small">{{ f.advice or f.summary or "" }}</td>
     </tr>
   {% else %}<tr><td colspan="7" class="muted">{{ empty }}</td></tr>{% endfor %}
   </tbody>
 </table></div>
+{%- endmacro %}
+
+{# Header language selector: works without JavaScript (POST + redirect back to "next"). #}
+{% macro language_form(csrf, request=none) -%}
+<form method="post" action="/admin/language" class="inline langform">
+  {% if csrf %}<input type="hidden" name="csrf_token" value="{{ csrf }}">{% endif %}
+  <input type="hidden" name="next" value="{{ return_path(request) }}">
+  <label for="lang-select" class="small">{{ _("Language") }}</label>
+  <select id="lang-select" name="language">
+    {% for code, name in language_choices() %}<option value="{{ code }}" lang="{{ code }}"{% if code == current_language() %} selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select>
+  <button class="btn ghost small" type="submit">{{ _("Apply") }}</button>
+</form>
+{%- endmacro %}
+
+{# Inline code inside a translated sentence: _("Run %(command)s.", command=m.code("local-ai x")). #}
+{% macro code(text) %}<code>{{ text }}</code>{% endmacro %}
+
+{# Bold value inside a translated sentence: _("critical %(n)s", n=m.strong(count)). #}
+{% macro strong(text) %}<strong>{{ text }}</strong>{% endmacro %}
+
+{# Certificate check level (OK, WARNING, CRITICAL, UNKNOWN) as a translated word. #}
+{% macro cert_level(level) -%}
+{{ {"OK": "OK", "WARNING": _("Warning"), "CRITICAL": _("Critical"), "UNKNOWN": _("Unknown")}.get(level, level) }}
 {%- endmacro %}

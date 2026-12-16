@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Error %(status)s", status=status) }}{% endblock %}
+{% set body_class = "narrow" %}
+{% block body %}
+<main class="card">
+  <h1>{{ _("Error %(status)s", status=status) }}</h1>
+  <p>{{ message }}</p>
+  <p><a href="/">{{ _("Back") }}</a></p>
+</main>
+{% endblock %}

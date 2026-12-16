@@ -1,0 +1,24 @@
+{# Personal API tokens of one chat user: expects u (user dict), tokens, chat, csrf; optional return_to. #}
+<section class="card" aria-labelledby="h-tok-{{ u.username }}">
+  <h2 id="h-tok-{{ u.username }}">{{ _("Personal API tokens of %(user)s", user=u.username) }}</h2>
+  <p class="muted small">{{ _("For CLI and IDE clients. Bound to the account: disabled or deleted accounts stop them; every token expires (max %(days)s days, %(count)s per user).", days=chat.personal_token_max_days, count=chat.personal_token_max_per_user) }}</p>
+  <div class="table-wrap"><table class="compact">
+    <thead><tr><th scope="col">{{ _("Label") }}</th><th scope="col">{{ _("Token") }}</th><th scope="col">{{ _("Created") }}</th><th scope="col">{{ _("Expires") }}</th><th scope="col">{{ _("Status") }}</th><th scope="col"></th></tr></thead>
+    <tbody>
+    {% for t in tokens %}
+      <tr><td>{{ t.label }}<br><code class="small">{{ t.id }}</code></td><td><code>{{ t.hint }}</code></td><td class="small">{{ t.created|time_tag }}<br><span class="muted">{{ _("by %(user)s", user=t.created_by) }}</span></td><td class="small">{{ t.expires|time_tag if t.expires else "-" }}</td>
+      <td>{% if not t.active %}{{ m.status("off", _("Revoked")) }}{% elif t.expired %}{{ m.status("warn", _("Expired")) }}{% else %}{{ m.status("ok", _("Active")) }}{% endif %}</td>
+      <td>{% if t.active %}{{ m.action_form("/admin/chat-users/" ~ u.username ~ "/tokens/" ~ t.id ~ "/revoke", csrf, _("Revoke"), {"return_to": return_to or ""}, danger=true) }}{% endif %}</td></tr>
+    {% else %}<tr><td colspan="6" class="muted">{{ _("No personal token.") }}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% if chat.personal_tokens %}
+  <form method="post" action="/admin/chat-users/{{ u.username }}/tokens/create" class="row">
+    {{ m.csrf_field(csrf) }}<input type="hidden" name="return_to" value="{{ return_to or '' }}">
+    <label for="pt-label-{{ u.username }}">{{ _("Label") }}</label><input id="pt-label-{{ u.username }}" name="label" required maxlength="48" pattern="[A-Za-z0-9][A-Za-z0-9 ._\-]{0,47}" placeholder="{{ _("laptop") }}">
+    <label for="pt-days-{{ u.username }}">{{ _("Days") }}</label><input id="pt-days-{{ u.username }}" name="days" type="number" min="1" max="{{ chat.personal_token_max_days }}" value="{{ chat.personal_token_max_days }}">
+    <button class="btn" type="submit">{{ _("Create token on behalf of %(user)s", user=u.username) }}</button>
+  </form>
+  {% else %}<p class="muted small">{{ _("Personal tokens are disabled (%(setting)s).", setting=m.code("chat.personal_tokens: false")) }}</p>{% endif %}
+  {% if tokens|selectattr("active")|list %}{{ m.action_form("/admin/chat-users/" ~ u.username ~ "/revoke-tokens", csrf, _("Revoke all tokens"), {"return_to": return_to or ""}, danger=true) }}{% endif %}
+</section>

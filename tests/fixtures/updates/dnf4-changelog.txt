@@ -1,0 +1,18 @@
+Changelogs for curl-minimal-7.76.1-44.el9_9.1.x86_64
+* Tue Nov 03 00:00:00 2026 Jacek Migacz <jmigacz@redhat.com> - 7.76.1-44.el9_9.1
+- url: check negotiate state on connection reuse (CVE-2026-5545)
+- setopt: clear proxy auth properties when switching (CVE-2026-7168)
+- http: clear proxy credentials on port or scheme change (CVE-2026-6253)
+- http: clear credentials better on redirect (CVE-2026-6429)
+- proxy-auth: check proxy credentials on connection reuse (CVE-2026-3784)
+
+* Fri Oct 09 00:00:00 2026 Jacek Migacz <jmigacz@redhat.com> - 7.76.1-44
+- vssh: fix SSH host key mismatch on type difference (CVE-2026-9547)
+- url: reject TLS-to-cleartext STARTTLS connection reuse (CVE-2026-8286)
+- url: detect proxy changes read from environment (CVE-2026-8927)
+- url: check service name in connection reuse (CVE-2026-8458)
+- cookie: trim trailing dots when checking PSL (CVE-2026-8924)
+- digest: flush state on origin or credential change (CVE-2026-11856)
+- tls: fix incomplete mTLS config in conn reuse and session cache (CVE-2026-8932)
+- url: fix reuse of connections using HTTP Negotiate (CVE-2026-1965)
+- http: only send bearer if auth is allowed (CVE-2026-3783)

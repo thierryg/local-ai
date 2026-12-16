@@ -15,3 +15,7 @@ localai_tool_wheel_path: "{{ inventory_dir }}/../../../dist/local_ai_infra-0.1.0
 # ansible-vault; see vault.yml.example). Never put a secret in clear text here.
 localai_web_admin_password: "{{ vault_localai_web_admin_password | default('') }}"
 localai_hf_token: "{{ vault_localai_hf_token | default('') }}"
+localai_smtp_password: "{{ vault_localai_smtp_password | default('') }}"
+localai_nvd_api_key: "{{ vault_localai_nvd_api_key | default('') }}"
+# tls_mode: provided, key from the vault (instead of localai_web_tls_key, a host path):
+# localai_web_tls_key_content: "{{ vault_localai_web_tls_key }}"

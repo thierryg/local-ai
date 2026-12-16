@@ -18,15 +18,19 @@
 | openai-responses | native |
 | anthropic-messages | native |
 
-## Install (official)
+## Install
+
+Official (vendor documentation):
 
 ```bash
 curl -f https://zed.dev/install.sh | sh
 ```
 
+`local-ai clients install` does not handle this client: desktop-app, not a terminal CLI: install it from the vendor site, then see integrations/zed/README.md.
+
 ## Adaptation steps
 
-1. Store your API token in `~/.config/local-ai/token` (one line, mode 0600) or pass `--token-file`.
+1. `local-ai clients login --server https://<host>:8443` stores your personal token in `~/.config/local-ai/token` (mode 0600; or pass `--token-file`).
 2. `local-ai clients check-backend` must show the `openai-chat` protocol as served.
 3. `local-ai clients configure zed --model <served-model> --print` to review, then without `--print` to write (diff shown, confirmation asked, backup kept).
 4. Run the client through `~/.local/bin/zed-local`: it reads the token file and execs the client, so the token is never stored in a dotfile.
@@ -39,7 +43,7 @@ None.
 ### Setup steps as shown by the web console
 
 1. Install (official): `curl -f https://zed.dev/install.sh | sh`
-2. Store your API token in `~/.config/local-ai/token` (one line, mode 0600). It is never written into the generated files.
+2. Sign in: `local-ai clients login --server <server URL>` stores your personal API token in `~/.config/local-ai/token` (one line, mode 0600). It is never written into the generated files.
 3. Check the server: `local-ai clients check-backend` must report `openai-chat` as served (API conformance only).
 4. Generate the configuration: `local-ai clients configure zed --model local-model` (review with `--print`; existing files are merged with a backup, never overwritten silently).
 5. Endpoint to use: `https://127.0.0.1:8443/v1` - model `local-model`.
@@ -62,6 +66,25 @@ Examples with placeholder values (`https://127.0.0.1:8443`, model `local-model`,
 ```bash
 export LOCAL_AI_API_KEY="$(cat /home/YOUR_USER/.config/local-ai/token)"
 ```
+
+## Run
+
+```bash
+~/.local/bin/zed-local           # interactive session
+~/.local/bin/zed-local --help    # the client's own options pass through
+```
+
+With `~/.local/bin` on `PATH`, `zed-local` alone works. The wrapper reads the token file, exports the variables above and runs `zed`. Running `zed` directly does NOT use the local server unless you `eval "$(local-ai clients env zed)"` first.
+
+## Private CA (server TLS mode `internal`)
+
+After `local-ai clients login --fetch-ca` (or `--ca-file`), the wrapper and `clients env`/`clients test` also export (runtime `rust`, UNVERIFIED for this client (runtime-level behavior of rust, not stated in the vendor documentation)):
+
+```bash
+SSL_CERT_FILE=/home/YOUR_USER/.config/local-ai/ca-bundle.pem
+```
+
+`ca-bundle.pem` is the system roots plus the server CA: this variable REPLACES the default roots, so other HTTPS destinations keep working only thanks to it.
 
 ## Verification
 

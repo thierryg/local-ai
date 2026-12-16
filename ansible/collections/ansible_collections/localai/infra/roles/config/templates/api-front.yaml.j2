@@ -1,0 +1,4 @@
+# {{ localai_etc_dir }}/api-front.yaml - API front settings (model aliases: model_map).
+# Keys declared in the Ansible inventory (localai_model_aliases, localai_api_front_settings)
+# are re-applied on every run; other keys keep the console's values.
+{{ {'api_front': localai_api_front_document} | to_nice_yaml(indent=2, sort_keys=true) }}

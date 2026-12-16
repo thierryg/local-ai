@@ -11,6 +11,18 @@ argument_specs:
         type: bool
         default: true
         description: Roll back the recorded install operation first.
+      localai_uninstall_components:
+        type: list
+        elements: str
+        default: []
+        choices: [firewall, chat, security, web, api, monitoring, runtime, tuning, all]
+        description:
+          - Remove only these components with C(local-ai uninstall --component) (journaled); the tool, config and data stay.
+          - Empty (default) = full removal (journal rollback, Ansible-owned files, optional purge).
+      localai_uninstall_keep_data:
+        type: bool
+        default: false
+        description: Web chat component - keep its history and front-end data (C(--keep-data)).
       localai_uninstall_purge:
         type: bool
         default: false

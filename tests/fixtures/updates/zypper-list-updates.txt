@@ -1,0 +1,4 @@
+S  | Repository      | Name                       | Current Version    | Available Version       | Arch
+---+-----------------+----------------------------+--------------------+-------------------------+-------
+v  | repo-oss (16.0) | patterns-base-fips         | 20241218-lp160.5.1 | 20241218+leap-lp160.1.1 | x86_64
+v  | repo-oss (16.0) | patterns-base-minimal_base | 20241218-lp160.5.1 | 20241218+leap-lp160.1.1 | x86_64

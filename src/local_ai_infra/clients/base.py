@@ -137,6 +137,100 @@ class TokenRef:
 
 
 @dataclass(frozen=True)
+class TrustRef:
+    """Private CA trusted for the local server (``local-ai clients login --ca-file/--fetch-ca``).
+
+    ``ca_file`` holds only the server's CA certificate(s); ``bundle`` is the system roots
+    plus that CA (built by ``login``), for runtimes whose variable REPLACES the default trust
+    store (``SSL_CERT_FILE``). Like :class:`TokenRef`, only paths are carried around.
+    """
+
+    ca_file: Path
+    bundle: Path | None = None
+
+
+class TlsRuntime(StrEnum):
+    """TLS stack of a client, which decides how a private CA is made trusted."""
+
+    NODE = "node"
+    """Node.js / Bun: ``NODE_EXTRA_CA_CERTS`` is ADDED to the bundled roots."""
+    PYTHON = "python"
+    """Python: ``SSL_CERT_FILE`` (OpenSSL, httpx) and ``REQUESTS_CA_BUNDLE`` (requests)
+    REPLACE the default roots, so they point at the combined bundle."""
+    GO = "go"
+    """Go: ``SSL_CERT_FILE`` replaces the system roots on Linux/BSD (ignored on macOS)."""
+    RUST = "rust"
+    """Rust (rustls-native-certs / native-tls): ``SSL_CERT_FILE``, combined bundle."""
+    UNKNOWN = "unknown"
+
+
+class InstallKind(StrEnum):
+    """Official installation routes ``local-ai clients install`` can drive (never sudo)."""
+
+    NPM = "npm"
+    """``npm install -g`` into a user-writable prefix (``~/.local`` when the global prefix is
+    not writable)."""
+    UV_TOOL = "uv-tool"
+    PIPX = "pipx"
+    SCRIPT = "script"
+    """Vendor install script: downloaded, SHA-256 shown, executed only after confirmation."""
+    BREW = "brew"
+
+
+@dataclass(frozen=True)
+class InstallMethod:
+    """One official way to install a client, as documented by its vendor.
+
+    ``{version}`` in ``script_args`` / ``script_env`` is replaced by :attr:`version`. A
+    method without ``version`` installs the latest release (reported as such).
+    """
+
+    kind: InstallKind
+    package: str = ""
+    """npm package, PyPI distribution or Homebrew formula/cask (``--cask NAME``)."""
+    version: str | None = None
+    script_url: str = ""
+    script_args: tuple[str, ...] = ()
+    script_env: tuple[tuple[str, str], ...] = ()
+    interpreter: str = "bash"
+    platforms: tuple[str, ...] = ("linux", "darwin")
+    """``platform.system().lower()`` values the vendor documents the method for."""
+    bin_dirs: tuple[str, ...] = ()
+    """Directories (relative to ``$HOME``) where the binary lands besides ``PATH``."""
+    python: str | None = None
+    """Python version for ``uv tool install --python`` (vendor recommendation)."""
+    min_node: int | None = None
+    """Lowest Node.js major version (npm ``engines.node`` of the pinned version)."""
+    docs: str = ""
+    uninstall_steps: tuple[str, ...] = ()
+    """Manual removal steps when the route has no uninstall command (scripts)."""
+
+    def display(self) -> str:
+        """Equivalent shell command, for plans and documentation (not executed as text)."""
+        pinned = self.version or "latest"
+        if self.kind is InstallKind.NPM:
+            return f"npm install -g {self.package}@{pinned}"
+        if self.kind is InstallKind.UV_TOOL:
+            py = f" --python python{self.python}" if self.python else ""
+            spec = f"{self.package}=={self.version}" if self.version else self.package
+            return f"uv tool install{py} {spec}"
+        if self.kind is InstallKind.PIPX:
+            spec = f"{self.package}=={self.version}" if self.version else self.package
+            return f"pipx install {spec}"
+        if self.kind is InstallKind.BREW:
+            return f"brew install {self.package}"
+        env = " ".join(f"{k}={self.expand(v)}" for k, v in self.script_env)
+        args = " ".join(self.expand(a) for a in self.script_args)
+        runner = f"{env + ' ' if env else ''}{self.interpreter}"
+        if args:
+            return f"curl -fsSL {self.script_url} | {runner} -s -- {args}"
+        return f"curl -fsSL {self.script_url} | {runner}"
+
+    def expand(self, value: str) -> str:
+        return value.replace("{version}", self.version or "")
+
+
+@dataclass(frozen=True)
 class GeneratedFile:
     """A file an adapter wants written, relative to ``$HOME`` or the project directory."""
 
@@ -202,6 +296,12 @@ class ClientAdapter(ABC):
     """Latest version recorded in clients.md (2026-12-15); not a compatibility promise."""
     license: ClassVar[str] = ""
     install: ClassVar[tuple[str, ...]] = ()
+    install_methods: ClassVar[tuple[InstallMethod, ...]] = ()
+    """Official routes ``local-ai clients install`` may use, in order of preference."""
+    tls_runtime: ClassVar[TlsRuntime] = TlsRuntime.UNKNOWN
+    tls_documented: ClassVar[bool] = False
+    """``True`` when the vendor documents the CA variable for this client (else it is a
+    runtime-level behavior, reported as UNVERIFIED)."""
     limitations: ClassVar[tuple[str, ...]] = ()
     unverified: ClassVar[tuple[str, ...]] = ()
     manual_steps: ClassVar[tuple[str, ...]] = ()
@@ -216,6 +316,11 @@ class ClientAdapter(ABC):
     @property
     def supported(self) -> bool:
         return self.support_level is not SupportLevel.NOT_SUPPORTED
+
+    @property
+    def terminal_cli(self) -> bool:
+        """A command-line client (not an IDE, desktop, web or hosted product)."""
+        return self.category == "cli-agent" and self.binary is not None
 
     @property
     def wrapper_name(self) -> str | None:
@@ -272,17 +377,40 @@ class ClientAdapter(ABC):
         token_ref: TokenRef,
         *,
         scope: Scope = Scope.USER,
+        trust: TrustRef | None = None,
     ) -> list[GeneratedFile]:
         """Every file to write for this client (empty when the client is unsupported)."""
         if not self.supported:
             return []
         files = self.config_files(endpoint, model, token_ref, scope)
-        wrapper = self.wrapper(endpoint, model, token_ref)
+        wrapper = self.wrapper(endpoint, model, token_ref, trust)
         if wrapper is not None:
             files.append(wrapper)
         return files
 
-    def wrapper(self, endpoint: Endpoint, model: str, token_ref: TokenRef) -> GeneratedFile | None:
+    def trust_env(self, trust: TrustRef | None) -> dict[str, str]:
+        """Variables that make the client trust a private CA (empty without one).
+
+        Additive variables get the CA alone; variables that replace the default roots get
+        the combined bundle so other HTTPS destinations keep working."""
+        if trust is None:
+            return {}
+        bundle = str(trust.bundle or trust.ca_file)
+        if self.tls_runtime is TlsRuntime.NODE:
+            return {"NODE_EXTRA_CA_CERTS": str(trust.ca_file)}
+        if self.tls_runtime is TlsRuntime.PYTHON:
+            return {"SSL_CERT_FILE": bundle, "REQUESTS_CA_BUNDLE": bundle}
+        if self.tls_runtime in (TlsRuntime.GO, TlsRuntime.RUST):
+            return {"SSL_CERT_FILE": bundle}
+        return {}
+
+    def wrapper(
+        self,
+        endpoint: Endpoint,
+        model: str,
+        token_ref: TokenRef,
+        trust: TrustRef | None = None,
+    ) -> GeneratedFile | None:
         relpath = self.wrapper_relpath
         if relpath is None or self.binary is None:
             return None
@@ -306,7 +434,7 @@ class ClientAdapter(ABC):
             lines.append("unset local_ai_token")
         for var in self.unset_env:
             lines.append(f"unset {var}")
-        for key, value in self.env(endpoint, model).items():
+        for key, value in {**self.env(endpoint, model), **self.trust_env(trust)}.items():
             lines.append(f"{key}={_sq(value)}; export {key}")
         args = " ".join(_sq(a) for a in self.wrapper_args(model))
         lines.append(f'exec {self.binary} {args + " " if args else ""}"$@"')
@@ -318,10 +446,17 @@ class ClientAdapter(ABC):
             description="wrapper script (reads the token file, execs the client)",
         )
 
-    def env_lines(self, endpoint: Endpoint, model: str, token_ref: TokenRef) -> list[str]:
+    def env_lines(
+        self,
+        endpoint: Endpoint,
+        model: str,
+        token_ref: TokenRef,
+        trust: TrustRef | None = None,
+    ) -> list[str]:
         """POSIX shell lines for ``eval "$(local-ai clients env NAME)"``; no secret values."""
         lines = [f"unset {var}" for var in self.unset_env]
-        lines += [f"export {k}={_sq(v)}" for k, v in self.env(endpoint, model).items()]
+        env = {**self.env(endpoint, model), **self.trust_env(trust)}
+        lines += [f"export {k}={_sq(v)}" for k, v in env.items()]
         lines += [f"export {var}={token_ref.shell_expr()}" for var in self.token_env]
         return lines
 
@@ -349,9 +484,15 @@ class ClientAdapter(ABC):
         steps: list[str] = []
         if self.install:
             steps.append("Install (official): " + "; ".join(f"`{c}`" for c in self.install))
+        if self.install_methods and self.terminal_cli:
+            steps.append(
+                f"Or let local-ai install it for your user (no sudo): "
+                f"`local-ai clients install {self.name}`."
+            )
         steps.append(
-            "Store your API token in `~/.config/local-ai/token` (one line, mode 0600). It is "
-            "never written into the generated files."
+            "Sign in: `local-ai clients login --server <server URL>` stores your personal API "
+            "token in `~/.config/local-ai/token` (one line, mode 0600). It is never written "
+            "into the generated files."
         )
         steps.append(
             f"Check the server: `local-ai clients check-backend` must report "

@@ -33,6 +33,7 @@ ORDER = [
     "tuning",
     "monitoring",
     "webconsole",
+    "chat",
     "clients",
     "verify",
     "backup",

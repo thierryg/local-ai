@@ -133,7 +133,8 @@ def test_unmanaged_config_left_alone_when_equivalent(harness: Harness) -> None:
     config = harness.root / "etc/local-ai/config.yaml"
     config.parent.mkdir(parents=True)
     config.write_text("# operator file\nruntimes:\n  llama_cpp:\n    models_max: 2\n")
-    harness.run()
+    # --no-chat: enabling the default chat would change the effective settings (conflict).
+    harness.run(no_chat=True)
     assert config.read_text().startswith("# operator file")
     assert "--models-max 2" in harness.unit.read_text()
 

@@ -56,6 +56,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from local_ai_infra.core.transaction import atomic_write
+from local_ai_infra.i18n import N_, format_datetime, gettext, ngettext
 
 if TYPE_CHECKING:
     from local_ai_infra.core.context import AppContext
@@ -82,6 +83,69 @@ ACME_HINT = (
     "that the domain still resolves to this host, and Let's Encrypt rate limits; "
     f"see {JOURNAL_HINT}"
 )
+
+
+# -- UI texts ------------------------------------------------------------------------------
+class Span:
+    """A duration inside a :class:`UiText`: English text in records, localized on pages."""
+
+    def __init__(self, seconds: float) -> None:
+        self.seconds = seconds
+
+    def __str__(self) -> str:
+        return _human(self.seconds)
+
+    def localized(self) -> str:
+        seconds = self.seconds
+        if seconds >= 2 * 86400:
+            n = round(seconds / 86400)
+            return ngettext("%(num)d day", "%(num)d days", n)
+        if seconds >= 7200:
+            n = round(seconds / 3600)
+            return ngettext("%(num)d hour", "%(num)d hours", n)
+        n = round(max(seconds, 0) / 60)
+        return ngettext("%(num)d minute", "%(num)d minutes", n)
+
+
+class Moment:
+    """A UTC time inside a :class:`UiText` (records: ``YYYY-MM-DD HH:MM UTC``)."""
+
+    def __init__(self, value: datetime, *, date_only: bool = False) -> None:
+        self.value = value
+        self.date_only = date_only
+
+    def __str__(self) -> str:
+        return f"{self.value:%Y-%m-%d}" if self.date_only else f"{self.value:%Y-%m-%d %H:%M} UTC"
+
+    def localized(self) -> str:
+        return format_datetime(self.value, date_only=self.date_only)
+
+
+class UiText(str):
+    """A status message: the English text (records, JSON API, CLI, logs) that the console
+    pages translate with :func:`localize` (key: the English template, see i18n)."""
+
+    key: str
+    params: dict[str, Any]
+
+    def __new__(cls, key: str, /, **params: Any) -> UiText:
+        text = key % {k: str(v) for k, v in params.items()} if params else key
+        obj = super().__new__(cls, text)
+        obj.key = key
+        obj.params = params
+        return obj
+
+    def localized(self) -> str:
+        values = {
+            k: v.localized() if isinstance(v, Span | Moment | UiText) else v
+            for k, v in self.params.items()
+        }
+        return gettext(self.key, **values)
+
+
+def localize(value: Any) -> Any:
+    """The text of ``value`` in the current language when it is a :class:`UiText`."""
+    return value.localized() if isinstance(value, UiText) else value
 
 
 # -- certificate parsing ----------------------------------------------------------------
@@ -118,8 +182,8 @@ class CertDetails:
         return {
             "letsencrypt": f"Let's Encrypt {self.issuer_cn}".strip(),
             "letsencrypt-staging": f"Let's Encrypt STAGING {self.issuer_cn}".strip(),
-            "internal": "Caddy local CA",
-            "self-signed": "self-signed",
+            "internal": UiText(N_("Caddy local CA")),
+            "self-signed": UiText(N_("self-signed")),
         }.get(self.ca_kind, self.issuer_cn or self.issuer_org or self.issuer)
 
     def to_dict(self) -> dict[str, Any]:
@@ -551,7 +615,7 @@ def evaluate(  # noqa: PLR0915 - one decision table, kept in one place
     status = SiteStatus(site, mode, OK, [], [], served, stored, now)
     if served.error or served.details is None:
         status.level = UNKNOWN
-        status.reasons.append(served.error or "no certificate")
+        status.reasons.append(served.error or UiText(N_("no certificate")))
         status.hints.append(f"is Caddy running? systemctl status local-ai-caddy; {JOURNAL_HINT}")
         return status
     det = served.details
@@ -571,19 +635,40 @@ def evaluate(  # noqa: PLR0915 - one decision table, kept in one place
             status.hints.append(hint)
 
     if left <= 0:
-        flag(CRITICAL, f"expired on {det.not_after_dt:%Y-%m-%d %H:%M} UTC")
+        flag(CRITICAL, UiText(N_("expired on %(when)s"), when=Moment(det.not_after_dt)))
     elif left < crit:
-        flag(CRITICAL, f"expires in {_human(left)} (critical below {_human(crit)})")
+        flag(
+            CRITICAL,
+            UiText(
+                N_("expires in %(left)s (critical below %(limit)s)"),
+                left=Span(left),
+                limit=Span(crit),
+            ),
+        )
     elif left < warn:
-        flag(WARNING, f"expires in {_human(left)} (warning below {_human(warn)})")
+        flag(
+            WARNING,
+            UiText(
+                N_("expires in %(left)s (warning below %(limit)s)"),
+                left=Span(left),
+                limit=Span(warn),
+            ),
+        )
     if now_dt < det.not_before_dt:
-        flag(CRITICAL, f"not valid before {det.not_before_dt:%Y-%m-%d %H:%M} UTC (clock?)")
+        flag(
+            CRITICAL,
+            UiText(N_("not valid before %(when)s (clock?)"), when=Moment(det.not_before_dt)),
+        )
 
     status.hostname_match = hostname_ok(det, site.server_name)
     if not status.hostname_match:
         flag(
             CRITICAL,
-            f"does not cover {site.server_name} (names: {', '.join(det.sans) or det.subject})",
+            UiText(
+                N_("does not cover %(name)s (names: %(names)s)"),
+                name=site.server_name,
+                names=", ".join(det.sans) or det.subject,
+            ),
             "re-run 'sudo local-ai web setup' with the right --domain / certificate",
         )
 
@@ -592,32 +677,51 @@ def evaluate(  # noqa: PLR0915 - one decision table, kept in one place
         if staging and not settings.acme_staging:
             flag(
                 CRITICAL,
-                "Let's Encrypt STAGING certificate served in production (untrusted)",
+                UiText(N_("Let's Encrypt STAGING certificate served in production (untrusted)")),
                 "sudo local-ai web setup --tls-mode letsencrypt (without --acme-staging), "
                 "then 'local-ai web cert renew --force'",
             )
         elif staging:
-            flag(WARNING, "staging CA configured (web.acme_staging): untrusted by design")
+            flag(
+                WARNING, UiText(N_("staging CA configured (web.acme_staging): untrusted by design"))
+            )
         elif det.ca_kind != "letsencrypt":
             flag(
                 WARNING,
-                f"letsencrypt mode but the served certificate is issued by {det.issuer_label}",
+                UiText(
+                    N_("letsencrypt mode but the served certificate is issued by %(issuer)s"),
+                    issuer=det.issuer_label,
+                ),
                 ACME_HINT,
             )
         if served.trusted is False and not staging:
-            flag(CRITICAL, f"not trusted: {served.trust_error}", ACME_HINT)
+            flag(
+                CRITICAL, UiText(N_("not trusted: %(error)s"), error=served.trust_error), ACME_HINT
+            )
     elif mode == "internal":
         if served.trust_store != "system" and served.trusted is False:
-            flag(CRITICAL, f"not trusted by the Caddy local CA root: {served.trust_error}")
+            flag(
+                CRITICAL,
+                UiText(
+                    N_("not trusted by the Caddy local CA root: %(error)s"),
+                    error=served.trust_error,
+                ),
+            )
         elif served.trusted is False:
             status.notes.append(
-                "issued by the Caddy local CA: untrusted by clients until its root is "
-                "installed on them (expected)"
+                UiText(
+                    N_(
+                        "issued by the Caddy local CA: untrusted by clients until its root "
+                        "is installed on them (expected)"
+                    )
+                )
             )
     elif mode == "provided" and served.trusted is False:
         flag(
             WARNING,
-            f"not trusted by this host's trust store: {served.trust_error}",
+            UiText(
+                N_("not trusted by this host's trust store: %(error)s"), error=served.trust_error
+            ),
             "fine if your clients trust your private CA; otherwise include the intermediate "
             "certificates (leaf first) when uploading",
         )
@@ -635,23 +739,48 @@ def evaluate(  # noqa: PLR0915 - one decision table, kept in one place
         if now_dt >= renewal.overdue_at and left > 0:
             flag(
                 WARNING,
-                f"renewal overdue: due since {renewal.due_at:%Y-%m-%d %H:%M} UTC, Caddy has not "
-                "replaced the certificate",
+                UiText(
+                    N_(
+                        "renewal overdue: due since %(when)s, Caddy has not replaced the "
+                        "certificate"
+                    ),
+                    when=Moment(renewal.due_at),
+                ),
                 ACME_HINT if mode == "letsencrypt" else JOURNAL_HINT,
             )
     else:
         status.notes.append(
-            "provided certificate: nothing renews it automatically; upload a new one before "
-            "it expires"
+            UiText(
+                N_(
+                    "provided certificate: nothing renews it automatically; upload a new "
+                    "one before it expires"
+                )
+            )
         )
     if stored and stored.details and stored.details.serial != det.serial:
         newer = stored.details.not_after_dt > det.not_after_dt
+        serial, until = (
+            stored.details.serial[:16],
+            Moment(stored.details.not_after_dt, date_only=True),
+        )
         status.notes.append(
-            "Caddy's storage holds "
-            + ("a NEWER" if newer else "a different")
-            + f" certificate (serial {stored.details.serial[:16]}..., until "
-            f"{stored.details.not_after_dt:%Y-%m-%d}) than the one served"
-            + ("; restart Caddy to serve it" if newer else "")
+            UiText(
+                N_(
+                    "Caddy's storage holds a NEWER certificate (serial %(serial)s..., until "
+                    "%(until)s) than the one served; restart Caddy to serve it"
+                ),
+                serial=serial,
+                until=until,
+            )
+            if newer
+            else UiText(
+                N_(
+                    "Caddy's storage holds a different certificate (serial "
+                    "%(serial)s..., until %(until)s) than the one served"
+                ),
+                serial=serial,
+                until=until,
+            )
         )
     return status
 
@@ -702,11 +831,11 @@ def sites_for(ctx: AppContext, settings: WebSettings) -> list[Site]:
     from local_ai_infra.webadmin.caddy import CaddyLayout
 
     name = settings.server_names()[0]
-    sites = [Site("console", "Web console", settings.public_port, name)]
+    sites = [Site("console", UiText(N_("Web console")), settings.public_port, name)]
     if (CaddyLayout.from_ctx(ctx).confd / "api-front.caddy").exists():
         with contextlib.suppress(AttributeError):
             port = int(ctx.settings.server.api_port)
-            sites.append(Site("api", "API front", port, name))
+            sites.append(Site("api", UiText(N_("API front")), port, name))
     return sites
 
 

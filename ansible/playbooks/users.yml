@@ -1,0 +1,24 @@
+---
+# Accounts (day 2, idempotent): console administrators (localai_admins) and web chat
+# groups and accounts (localai_chat_groups, localai_chat_users). Only missing accounts are
+# created (passwords from the vault, passed by 0600 files removed right after); existing
+# ones are then managed in the console. Tags: users, admins, chat.
+- name: Console administrators
+  hosts: localai_servers
+  gather_facts: false
+  tags: [users, admins]
+  tasks:
+    - name: Check that the secrets come from Ansible Vault
+      ansible.builtin.import_role:
+        name: localai.infra.preflight
+        tasks_from: secrets
+
+    - name: Create the missing console administrators
+      ansible.builtin.import_role:
+        name: localai.infra.webconsole
+        tasks_from: admins
+      when: localai_web_enabled | bool and localai_admins | length > 0
+
+- name: Web chat groups and accounts
+  ansible.builtin.import_playbook: chat.yml
+  tags: [users, chat]

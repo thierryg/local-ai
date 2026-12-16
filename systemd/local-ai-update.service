@@ -1,0 +1,46 @@
+# Managed by local-ai-infra ("local-ai install" / "local-ai updates configure"). Do not edit;
+# see docs/administration/updates.md. Started daily by local-ai-update.timer, and by the web
+# console ("Run now", "Update selected") through the polkit rule (a validated request in
+# /var/lib/local-ai/web/update-requests/ says what to do).
+#
+# Less confined than the other local-ai units ON PURPOSE: this runs the distribution's
+# package manager, whose maintainer scripts write anywhere in /usr, /etc, /boot and /var,
+# install setuid binaries, build kernel modules (DKMS), regenerate the initramfs, load
+# SELinux policy and restart services. Hence no ProtectSystem, ProtectHome,
+# ProtectKernelModules/Tunables, NoNewPrivileges (blocks SELinux transitions of rpm
+# scriptlets), RestrictSUIDSGID, PrivateDevices or SystemCallFilter/Architectures (foreign
+# architecture maintainer scripts). What is kept does not interfere with packaging.
+[Unit]
+Description=local-ai automatic OS updates
+Documentation=file:///opt/local-ai/docs/administration/updates.md
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=!/run/ostree-booted
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/opt/local-ai/venv/bin/python -m local_ai_infra.cli.main --no-color updates run --unit
+# Never kill a package manager in the middle of a transaction: on stop/timeout only our
+# Python process gets SIGTERM; apt/dnf/zypper finish their current step (same choice as
+# Debian's apt-daily-upgrade.service: KillMode=process, TimeoutStopSec=900).
+KillMode=process
+TimeoutStopSec=15min
+TimeoutStartSec=4h
+# Inference keeps priority over the updater.
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+CPUWeight=20
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=DEBIAN_FRONTEND=noninteractive
+Environment=APT_LISTCHANGES_FRONTEND=none
+UMask=0022
+PrivateTmp=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK

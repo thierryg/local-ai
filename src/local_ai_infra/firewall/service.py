@@ -140,6 +140,7 @@ def plan_firewall(
     enable_manager: bool = False,
     web_present: bool | None = None,
     web_settings: Any = None,
+    chat_settings: Any = None,
     timeout: int | None = None,
     validate: bool = True,
 ) -> FirewallPlan:
@@ -151,7 +152,14 @@ def plan_firewall(
     facts = detect_firewall(ctx)
     backend, enable = choose_backend(facts, fw.backend)
     ssh = detect_ssh(ctx, fw.ssh_ports)
-    policy = build_policy(ctx, fw, ssh, web_present=web_present, web_settings=web_settings)
+    policy = build_policy(
+        ctx,
+        fw,
+        ssh,
+        web_present=web_present,
+        web_settings=web_settings,
+        chat_settings=chat_settings,
+    )
     _, support = default_manager(facts)
     if not enable and backend != "nixos":
         support = f"supported (active manager: {backend})"

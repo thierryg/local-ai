@@ -16,6 +16,7 @@ Deploys and operates [local-ai-infra](../../../../../README.md) on a fleet. Ansi
 | `tuning` | `local-ai tune apply/revert/status` | Day-2 optimizations |
 | `monitoring` | `local-ai monitoring install` | Day-2 monitoring stack |
 | `webconsole` | `local-ai web setup` | Day-2 console / TLS |
+| `chat` | `local-ai chat groups add`, `chat users add` | Web chat groups and accounts (created once; no tokens) |
 | `clients` | `local-ai clients configure` | Workstation client configs |
 | `verify` | read-only probes | Deep health checks, JSON/Markdown reports |
 | `backup` | `community.general.archive` | Config + journal archive with retention |
@@ -24,4 +25,5 @@ Deploys and operates [local-ai-infra](../../../../../README.md) on a fleet. Ansi
 
 Filters (`plugins/filter/localai.py`): `cli_json`, `install_changes`, `ss_listeners`,
 `exposure_violations`, `check_summary`, `mount_for`, `runtime_endpoint`, `http_check`,
-`missing_headers`, `new_operations`, `prune`.
+`missing_headers`, `new_operations`, `prune`, `chat_names`, `secret_values`,
+`secret_violations`, `iac_patterns`, `sso_assignments`, `alert_set_args`.

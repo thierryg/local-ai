@@ -68,6 +68,14 @@ apply to every command; see `local-ai --help`.
 | `--no-monitoring` | Do not install the monitoring and logging stack. |
 | `--monitoring-components a,b` | Install only these monitoring components (names from the plan). |
 | `--no-web` | Do not install the web administration console. |
+| `--chat builtin\|openwebui\|librechat` | Web chat front end (default: asked interactively; `builtin` in non-interactive mode when the console is installed, otherwise skipped). Needs the web console. |
+| `--no-chat` | Do not install the web chat (an installed one is left as it is). |
+| `--chat-port N` | Public HTTPS port of the chat (default 443). |
+| `--chat-mfa off\|optional\|required` | Two-factor (TOTP) policy of the chat users (`chat.mfa`). |
+| `--admin-mfa off\|optional\|required` | Two-factor policy of the console administrators. |
+| `--language LANG` | Default language of the console and the chat (`web.default_language`, `chat.default_language`; codes from `local_ai_infra.i18n`, e.g. `en`, `fr`). Each user can change it in their account. Interactive runs ask, listing the native names; the default answer is the configured value, else the system locale's language (`LC_ALL`, `LC_MESSAGES`, `LANG`) when available, else English. Non-interactive runs keep the configured value (English on a first install). An unknown code exits with code 2. |
+| `--chat-language LANG` | Default language of the chat only (overrides `--language` for `chat.default_language`). |
+| `--smtp-host`, `--smtp-port`, `--smtp-security starttls\|tls\|none`, `--smtp-user`, `--smtp-password-file FILE`, `--smtp-from` | Console outgoing mail (chat invitations, password resets), written to `/etc/local-ai/smtp.yaml` and `/etc/local-ai/secrets/smtp.password` (0600). `none` only towards a loopback relay. Interactive runs ask for the relay (empty = none). |
 | `--no-api-front` | Do not install the authenticated API front (`local-ai-api.service`). Also skipped when `api_front.enabled: false`. |
 | `--web-port N`, `--web-domain NAME` | Web console listener and DNS name. |
 | `--tls-mode letsencrypt\|internal\|provided` | Certificate source: ACME (Let's Encrypt), Caddy internal CA, or your files. |
@@ -76,6 +84,13 @@ apply to every command; see `local-ai --help`.
 | `--no-tuning` | No host optimizations and no tuned runtime profile (upstream defaults). |
 | `--tuning-profile safe\|balanced\|max` | Optimization aggressiveness (default `balanced`). |
 | `--tune-include ID,...`, `--tune-exclude ID,...` | Force or skip individual optimizations. |
+| `--no-security-scan-timer` | Do not install (or remove) `local-ai-security-scan.timer`, the scheduled vulnerability scan that also sends the CVE alert e-mails. Without it, `security.scan_schedule` (`daily` by default, `weekly`, `"off"`) decides; see [SBOM and vulnerabilities, section 10](../security/sbom-and-vulnerabilities.md#10-scheduled-scan). |
+| `--timezone ZONE` | Time zone of the server (`time.timezone`, IANA name such as `Europe/Paris`; checked against the host's zoneinfo, exit 2 otherwise). Interactive runs ask, the host's current zone being the default (Enter keeps it). Applied early in stage 3, before any service starts, so logs and certificates carry the right time; displayed in the console and the chat (`time.display`) and editable later in the console (Date & time). |
+| `--ntp-server HOST` | NTP server (repeatable; `time.ntp.servers`). Default: the configured list, else the distribution's servers (pool). The NTP client is chrony or systemd-timesyncd (`time.ntp.client: auto` keeps the active one; chrony is installed only when no client exists). An unsynchronized clock after 30 s is a warning, not a failure. Outbound UDP 123. |
+| `--no-ntp` | Leave the host's NTP configuration as it is (`time.ntp.enabled: false`; status and warnings are still reported). Another active client (ntpd, openntpd) stops the install with exit 13 unless `--force` or `--no-ntp`. |
+| `--updates MODE` | Automatic OS updates (`updates.mode`): `security` (default: security fixes daily), `all`, `notify` (check and e-mail, install nothing), `off`. Interactive runs ask. Installs `local-ai-update.timer` (single scheduler: native timers such as `dnf-automatic` are disabled and restored by `uninstall`); the GPU driver stack is held (`updates.hold_gpu_stack`). When the console saved its own settings (`/etc/local-ai/updates.yaml`, which overrides config.yaml), the explicit choice is written there too. |
+| `--update-time HH:MM` | Daily start time of the updates (`updates.schedule`, server local time; default `03:00`, spread over `random_delay_minutes`). |
+| `--reboot-policy POLICY` | `never` (default: a pending reboot is reported, never forced) or `when-required` (reboot inside `updates.reboot_window` when no inference request is in flight). |
 
 ## 5. What each stage does
 
@@ -85,10 +100,10 @@ Every stage is timed; the summary and `--json` output list them.
 |---|---|---|---|
 | 0 | start | Opens `/var/log/local-ai/install-<UTC>.log`; resolves the runtimes. | — |
 | 1 | preflight | Distribution and support tier; root; `local-ai system check` (NOT_READY stops with exit 4 unless `--force`); systemd present; hardware inventory. | Nothing changed. |
-| 2 | questions | Model selection; web console answers (port, domain, TLS, admin); host optimizations proposed from the inventory and the selected models (checklist), tuned runtime profile (llama.cpp args, vLLM args, Ollama env). **All questions are asked here**, before any change. | Nothing changed. |
+| 2 | questions | Model selection; web console answers (port, domain, TLS, admin); web chat; default language; SMTP; time zone and NTP servers; automatic OS updates; host optimizations proposed from the inventory and the selected models (checklist), tuned runtime profile (llama.cpp args, vLLM args, Ollama env). **All questions are asked here**, before any change. | Nothing changed. |
 | 2 | plan | Prints the full plan table: packages, service account, directories and modes, configuration file, token, optimizations, runtime (version, backend, asset size, integrity), runtime profile, units, models, monitoring components (version, method, port), web console, ports. Then asks for confirmation; `--expose-lan` adds a critical confirmation. | Exit 15 if declined. |
-| 3 | apply | One transaction (`install`): missing packages; system user/group `local-ai` (`useradd --system`); directories (`/etc/local-ai` 0750, `/etc/local-ai/tokens` 0750 root:local-ai (an existing 0700 directory is changed, undone on rollback), `/var/lib/local-ai` 0750, models 0750, logs 0750, cache 0750); `/etc/local-ai/config.yaml` (0640); API token (0640 root:local-ai); API front unit `local-ai-api.service` (`enable --now`) and its Caddy site `/etc/local-ai/caddy/conf.d/api-front.caddy`; host optimizations; runtime install (download + SHA-256 + extract, or image pull by digest); models (`models install`); runtime configuration and units (`daemon-reload`, `enable --now`); monitoring and logging stack; web console; `systemctl reload-or-restart local-ai-caddy` when the API site changed. | Rollback of everything done so far, exit 6 (130 on SIGINT/SIGTERM, 7 if the rollback itself fails). |
-| 4 | verify | Per runtime endpoint: health with retries and exponential backoff (llama.cpp `/health` returns 503 while loading; vLLM `/health`; Ollama `/api/version`) up to 300 s; API smoke test `GET /v1/models` with the token; the port must be bound to loopback **only** (psutil, fallback `ss -Hltn`). Then the API front (`GET http://127.0.0.1:8081/readyz`, same retries), monitoring, web console and optimization checks. | Runtime failure: `VerificationError`, exit 8, **rollback**. API front/monitoring/web/tuning failure: warning, exit 14 at the end, no rollback. |
+| 3 | apply | One transaction (`install`): missing packages; system user/group `local-ai` (`useradd --system`); directories (`/etc/local-ai` 0750, `/etc/local-ai/tokens` 0750 root:local-ai (an existing 0700 directory is changed, undone on rollback), `/var/lib/local-ai` 0750, models 0750, logs 0750, cache 0750; `/etc/local-ai/secrets`, `/etc/local-ai/security`, `/var/lib/local-ai/security` and `/var/cache/local-ai/security` 0750 `local-ai:local-ai`, written by the console and the scan timer); `/etc/local-ai/config.yaml` (0640); time zone and NTP client (`time:`, through `timedatectl` and the client's drop-in, before any service starts); API token (0640 root:local-ai); API front unit `local-ai-api.service` (`enable --now`) and its Caddy site `/etc/local-ai/caddy/conf.d/api-front.caddy`; host optimizations; runtime install (download + SHA-256 + extract, or image pull by digest); models (`models install`, at the reviewed revision `components.model_revisions.<id>` when one is pinned); runtime configuration and units (`daemon-reload`, `enable --now`); monitoring and logging stack; web console; web chat; SMTP settings; vulnerability scan timer `local-ai-security-scan.timer` (`security.scan_schedule`, `enable --now`; removed when `"off"`); model and component update units (`local-ai-component-check.timer`, daily read-only check as `local-ai`, enabled when `components.check.enabled`; `local-ai-component-update.service`, root oneshot started by the console); automatic OS updates (`local-ai-update.timer`, native drop-ins, `updates:`); `systemctl reload-or-restart local-ai-caddy` when the API site changed. | Rollback of everything done so far, exit 6 (130 on SIGINT/SIGTERM, 7 if the rollback itself fails). |
+| 4 | verify | Per runtime endpoint: health with retries and exponential backoff (llama.cpp `/health` returns 503 while loading; vLLM `/health`; Ollama `/api/version`) up to 300 s; API smoke test `GET /v1/models` with the token; the port must be bound to loopback **only** (psutil, fallback `ss -Hltn`). Then the API front (`GET http://127.0.0.1:8081/readyz`, same retries), time (zone, NTP client, synchronization, offset, RTC: warnings only), automatic updates, monitoring, web console and optimization checks; once the console is up with `web.tls_mode: internal`, the public root certificate of Caddy's local CA is copied to `/etc/local-ai/public/local-ca.pem` (its SHA-256 fingerprint is printed in the summary, to check on the workstations that import it; a missing CA is a warning only). | Runtime failure: `VerificationError`, exit 8, **rollback**. API front/monitoring/web/tuning failure: warning, exit 14 at the end, no rollback. |
 | 5 | summary | Components and versions, loopback endpoints, token file path, log file, journal op-id, reboot-required optimizations, next steps. | — |
 
 ### Why optional checks do not roll back
@@ -168,6 +183,27 @@ GPU usage, behind TLS and an administrator login. TLS modes: `letsencrypt` (need
 name and port 80/443 reachability), `internal` (Caddy internal CA; distribute its root
 certificate to clients), `provided` (`--tls-cert`/`--tls-key`).
 
+### Web chat
+
+Installed right after the console, before the firewall. Interactive runs ask:
+
+```text
+Web chat front end:
+  builtin    built-in chat (no extra dependency)
+  openwebui  Open WebUI (podman or docker; its license requires keeping its branding)
+  librechat  LibreChat (podman or docker, + MongoDB container; MIT)
+  none       no web chat
+Front end [builtin]:
+Chat HTTPS port [443]:
+```
+
+Prerequisites per front end: `builtin` none; `openwebui` and `librechat` a container engine
+(podman or docker, `chat.container_engine`) and outbound access to `ghcr.io` (and `docker.io`
+for MongoDB) unless the pinned images are mirrored. The summary prints the chat URL and the
+next step: create chat users in the console (`<console URL>chat-users`) or with
+`local-ai chat users add`. A failed chat verification is a warning (exit 13), never a
+rollback. Architecture, files and ports per front end: `docs/architecture/web-chat.md` §8.
+
 ### Host optimizations
 
 Proposed from the hardware inventory and the selected models (for example CPU governor,
@@ -206,7 +242,7 @@ steps (switching the `current` llama.cpp symlink, extracted release directories)
 ### Uninstall
 
 `local-ai uninstall` removes what local-ai installed, in reverse installation order
-(`web`, `api`, `monitoring`, `runtime`, `tuning`). Each step is planned first, and the whole
+(`firewall`, `chat`, `security`, `updates`, `components`, `web`, `api`, `monitoring`, `runtime`, `tuning`; `security` is the scan timer, reports kept; `updates` removes `local-ai-update*` and re-enables the distribution's update timers the installer disabled, history kept; `components` removes `local-ai-component-check.timer`/`.service` and `local-ai-component-update.service`, keeps `/var/lib/local-ai/components/updates.json` and the pins in config.yaml; `web` also removes the console's `local-ai-time-apply.service` and the public copy of Caddy's local CA (`/etc/local-ai/public/local-ca.pem`); the host's time zone and NTP configuration are left as they are). Each step is planned first, and the whole
 removal runs in one journaled transaction.
 
 ```bash
@@ -223,6 +259,12 @@ sudo local-ai rollback OP-ID                          # re-install what an unins
 - Units are stopped and disabled (`systemctl disable --now`, undo `enable --now`), then
   removed, followed by one `systemctl daemon-reload`.
 - Removing `api` alone reloads Caddy so the console keeps working.
+- `chat` removes the front end, its units, the Caddy site and the gateway token; the history
+  and session key go too unless `--keep-data`; `users.json` stays (unless `--purge-config`).
+  `chat.enabled` is set to `false` in `config.yaml` in the same transaction (only that line;
+  comments, other keys and the file mode are kept), so a later `install` does not reinstall the
+  chat; a `config.yaml` edited since local-ai wrote it is left alone (the plan says so) unless
+  `--force`.
 - Removing `runtime` also removes the Ollama hardening drop-in and restarts Ollama
   (`try-restart`).
 - `tuning` restores the recorded previous values through the tuning module (same as

@@ -16,6 +16,7 @@ from typing import Annotated, Any
 
 import typer
 
+from local_ai_infra.cli import alerts as alerts_cli
 from local_ai_infra.cli.common import exit_with, get_ctx, handle_errors
 from local_ai_infra.core.errors import ExitCode, UsageError
 from local_ai_infra.security import (
@@ -36,6 +37,8 @@ app = typer.Typer(
     help="SBOM, vulnerability (CVE) checks of every component, AI model checks.",
     no_args_is_help=True,
 )
+
+app.add_typer(alerts_cli.app, name="alerts")
 
 FAIL_ON = ("critical", "high", "medium", "low", "none")
 

@@ -1,0 +1,35 @@
+---
+- name: Create the administrator (password passed by file, never logged)
+  become: true
+  block:
+    - name: Write the initial administrator password file
+      ansible.builtin.copy:
+        content: "{{ localai_admin.password }}"
+        dest: "{{ localai_ansible_secrets_dir }}/admin-password-new"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      check_mode: false
+      changed_when: false
+
+    - name: Run local-ai web set-password
+      ansible.builtin.command:
+        argv: >-
+          {{ [localai_cli, '--json', '--no-color'] + (['--dry-run'] if localai_admins_dry_run | bool else [])
+             + ['web', 'set-password', '--user', localai_admin.username,
+                '--password-file', localai_ansible_secrets_dir ~ '/admin-password-new'] }}
+        stdin: ""
+      environment: "{{ localai_cli_environment }}"
+      register: localai_admin_add
+      check_mode: false
+      changed_when: localai_admin_add.rc == 0 and not localai_admins_dry_run | bool
+      failed_when: localai_admin_add.rc != 0
+
+  always:
+    - name: Remove the initial administrator password file
+      ansible.builtin.file:
+        path: "{{ localai_ansible_secrets_dir }}/admin-password-new"
+        state: absent
+      check_mode: false
+      changed_when: false

@@ -137,6 +137,28 @@ def test_prune() -> None:
     assert f.prune(data) == {"d": {"e": 1}, "g": [{"i": 2}], "j": False}
 
 
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ([{"username": "bob"}, {"username": "alice"}], ["alice", "bob"]),
+        ({"users": [{"username": "alice", "disabled": True}]}, ["alice"]),
+        ({"users": {"carol": {}, "alice": {}}}, ["alice", "carol"]),
+        (["dave", "dave"], ["dave"]),
+        ({"ok": False, "parse_error": "stdout is not JSON"}, []),
+        ({"users": None}, []),
+        ([{"display_name": "no username"}, 3], []),
+    ],
+)
+def test_chat_names_users(value: object, expected: list[str]) -> None:
+    assert f.chat_names(value) == expected
+
+
+def test_chat_names_groups() -> None:
+    out = {"groups": [{"name": "staff", "mfa_required": True}, {"name": "interns"}]}
+    assert f.chat_names(out, "groups", "name") == ["interns", "staff"]
+    assert f.chat_names({"users": []}, "groups", "name") == []
+
+
 def test_filter_module_exports_everything() -> None:
     names = set(f.FilterModule().filters())
     assert names == {
@@ -151,4 +173,124 @@ def test_filter_module_exports_everything() -> None:
         "http_check",
         "missing_headers",
         "new_operations",
+        "chat_names",
+        "secret_values",
+        "secret_violations",
+        "iac_patterns",
+        "sso_assignments",
+        "alert_set_args",
     }
+
+
+def test_secret_values_flattens_lists() -> None:
+    out = f.secret_values(
+        {"localai_smtp_password": "a", "localai_hf_token": ""},
+        {
+            "localai_chat_users": [{"username": "u1", "password": "b"}, {"username": "u2"}],
+            "localai_admins": [{"username": "bob", "password": ""}],
+        },
+    )
+    assert out == {"localai_smtp_password": "a", "localai_chat_users[u1].password": "b"}
+
+
+def test_secret_violations() -> None:
+    secrets = {"x": "from-vault", "y": "plain", "z": "inline"}
+    assert f.secret_violations(secrets, ["from-vault", "inline", ""]) == ["y"]
+    assert f.secret_violations({}, []) == []
+
+
+def test_iac_patterns() -> None:
+    doc = {"runtimes": {"llama_cpp": {"a": 1}, "default": "x"}, "chat": {"enabled": False}}
+    assert f.iac_patterns(doc, "config.yaml") == [
+        "config.yaml:chat.enabled",
+        "config.yaml:runtimes.default",
+        "config.yaml:runtimes.llama_cpp",
+    ]
+    assert f.iac_patterns({"presets": {"qwen2.5-7b": {"t": 1}}}, "ai-policy.yaml") == [
+        "ai-policy.yaml:presets.qwen2\\.5-7b"
+    ]
+    assert f.iac_patterns({}, "api-front.yaml") == []
+
+
+def test_sso_assignments_only_changed_declared_keys() -> None:
+    current = {
+        "enabled": False,
+        "issuer": "",
+        "scopes": ["openid", "email", "profile"],
+        "group_mapping": {},
+        "sync": {"adapter": "none", "realm": ""},
+        "allow_local_login": True,
+    }
+    desired = {
+        "enabled": True,
+        "issuer": "https://idp.example/realms/acme",
+        "scopes": ["openid", "email", "profile"],
+        "group_mapping": {"ai-users": ["chat-users"]},
+        "sync": {"adapter": "keycloak", "realm": ""},
+    }
+    assert f.sso_assignments(desired, current) == [
+        "enabled=true",
+        'group_mapping={"ai-users": ["chat-users"]}',
+        'issuer="https://idp.example/realms/acme"',
+        'sync.adapter="keycloak"',
+    ]
+    assert f.sso_assignments(current, current) == []
+    assert f.sso_assignments({}, current) == []
+    assert f.sso_assignments({"display_name": "Acme"}, None) == ['display_name="Acme"']
+
+
+def test_alert_set_args() -> None:
+    current = {
+        "recipients": ["soc@example.org"],
+        "cve": {
+            "enabled": None,
+            "min_severity": "high",
+            "digest": True,
+            "max_per_day": 6,
+            "include_model_findings": True,
+        },
+    }
+    same = {
+        "enabled": None,
+        "min_severity": "high",
+        "digest": True,
+        "max_per_day": 6,
+        "include_models": True,
+        "recipients": ["SOC@example.org"],
+    }
+    assert f.alert_set_args(same, current) == []
+    assert f.alert_set_args({**same, "recipients": None}, current) == []
+    changed = {
+        **same,
+        "enabled": False,
+        "min_severity": "critical",
+        "digest": False,
+        "max_per_day": 2,
+        "include_models": False,
+        "recipients": ["a@example.org", "b@example.org"],
+    }
+    assert f.alert_set_args(changed, current) == [
+        "--enabled=off",
+        "--min-severity=critical",
+        "--per-finding",
+        "--max-per-day=2",
+        "--no-models",
+        "--clear-recipients",
+        "--recipient=a@example.org",
+        "--recipient=b@example.org",
+    ]
+    assert f.alert_set_args({"enabled": True}, current) == ["--enabled=on"]
+
+
+def test_iac_patterns_component_entries() -> None:
+    doc = {
+        "components": {
+            "pins": {"llama_cpp": {"version": "1"}, "caddy": {"version": "2"}},
+            "model_revisions": {"qwen3-8b-gguf": "a" * 40},
+        }
+    }
+    assert f.iac_patterns(doc, "config.yaml", 3) == [
+        "config.yaml:components.model_revisions.qwen3-8b-gguf",
+        "config.yaml:components.pins.caddy",
+        "config.yaml:components.pins.llama_cpp",
+    ]

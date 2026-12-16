@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Benchmarks") }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ _("Benchmarks") }}</h1>
+<p class="muted">{{ _("Short closed-loop load tests through the API front (background jobs): N concurrent clients send a synthetic prompt for a fixed duration. Results are indicative of this host and these settings; compare runs after a parameter change.") }}</p></div>
+{{ m.unavailable(models_error) }}
+<form method="post" action="/admin/ai/benchmarks" class="card form" data-confirm="{{ _("Start a benchmark? It loads the model for its duration.") }}">
+  {{ m.csrf_field(csrf) }}
+  <div class="pgrid">
+    <div class="field"><label for="b-model">{{ _("Model") }}</label><select id="b-model" name="model">{% for mname in models %}<option>{{ mname }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="b-c">{{ _("Concurrency") }}</label><input id="b-c" name="concurrency" value="4" inputmode="numeric" maxlength="2"><p class="help small">1 – 64</p></div>
+    <div class="field"><label for="b-p">{{ _("Prompt tokens (approx.)") }}</label><input id="b-p" name="prompt_tokens" value="512" inputmode="numeric" maxlength="5"><p class="help small">8 – 32768</p></div>
+    <div class="field"><label for="b-o">{{ _("Output tokens") }}</label><input id="b-o" name="output_tokens" value="128" inputmode="numeric" maxlength="4"><p class="help small">1 – 4096</p></div>
+    <div class="field"><label for="b-d">{{ _("Duration (s)") }}</label><input id="b-d" name="duration_s" value="30" inputmode="numeric" maxlength="3"><p class="help small">3 – 600</p></div>
+    <div class="field"><label for="b-l">{{ _("Label") }}</label><input id="b-l" name="label" maxlength="60" placeholder="{{ _("e.g. after ctx 16k") }}"></div>
+  </div>
+  <div class="actions"><button class="btn primary" type="submit">{{ _("Start benchmark") }}</button></div>
+</form>
+{% if selected %}
+<section class="card"><h2>{{ _("Comparison") }}</h2>
+  <div class="legend">{% for n in names %}<span class="legend-item"><span class="swatch viz-s{{ loop.index }}" aria-hidden="true"></span>{{ n }}</span>{% endfor %}</div>
+  <div class="grid3"><figure>{{ ttft_chart }}</figure><figure>{{ latency_chart }}</figure><figure>{{ throughput_chart }}</figure></div>
+  <div class="table-wrap"><table class="compact"><caption>{{ _("Table view") }}</caption>
+  <thead><tr><th scope="col">{{ _("Run") }}</th><th scope="col">{{ _("Requests ok/total") }}</th><th scope="col">{{ _("Req/s") }}</th><th scope="col">{{ _("Output tok/s") }}</th><th scope="col">{{ _("TTFT p50/p90/p99 (ms)") }}</th><th scope="col">{{ _("Latency p50/p90/p99 (ms)") }}</th><th scope="col">{{ _("TPOT p50 (ms)") }}</th></tr></thead>
+  <tbody>{% for r in selected %}{% set s = r.summary %}<tr><th scope="row"><a href="/admin/ai/benchmarks/{{ r.id }}">{{ names[loop.index0] }}</a></th><td>{{ s.succeeded }}/{{ s.requests }}</td><td>{{ s.requests_per_s }}</td><td>{{ s.output_tokens_per_s }}</td><td>{{ s.ttft_ms.p50 }} / {{ s.ttft_ms.p90 }} / {{ s.ttft_ms.p99 }}</td><td>{{ s.latency_ms.p50 }} / {{ s.latency_ms.p90 }} / {{ s.latency_ms.p99 }}</td><td>{{ s.tpot_ms.p50 }}</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endif %}
+<form method="get" action="/admin/ai/benchmarks" class="card">
+<h2>{{ _("History") }}</h2>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">{{ _("Compare") }}</th><th scope="col">{{ _("Run") }}</th><th scope="col">{{ _("Model") }}</th><th scope="col">{{ _("Concurrency") }}</th><th scope="col">{{ _("Duration") }}</th><th scope="col">{{ _("Output tok/s") }}</th><th scope="col">{{ _("TTFT p50") }}</th><th scope="col">{{ _("Errors") }}</th><th scope="col">{{ _("By") }}</th></tr></thead>
+<tbody>{% for r in runs %}<tr>
+  <td><input type="checkbox" name="compare" value="{{ r.id }}" aria-label="{{ _("Compare %(name)s", name=r.id) }}"{% if r in selected %} checked{% endif %}></td>
+  <th scope="row"><a href="/admin/ai/benchmarks/{{ r.id }}">{{ r.config.label or r.id }}</a><br><span class="small muted">{{ r.started|time_tag }}</span></th>
+  <td>{{ r.config.model }}</td><td>{{ r.config.concurrency }}</td><td>{{ r.config.duration_s }} s</td>
+  <td>{{ r.summary.output_tokens_per_s }}</td><td>{{ r.summary.ttft_ms.p50 }} ms</td><td>{{ r.summary.failed }}</td><td>{{ r.actor }}</td></tr>
+{% else %}<tr><td colspan="9" class="muted">{{ _("No benchmark yet.") }}</td></tr>{% endfor %}</tbody></table></div>
+{% if runs %}<div class="actions"><button class="btn" type="submit">{{ _("Compare selected (max 3)") }}</button></div>{% endif %}
+</form>
+{% endblock %}

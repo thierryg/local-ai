@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% block title %}Error {{ status }}{% endblock %}
+{% block title %}{{ _("Error %(status)s", status=status) }}{% endblock %}
 {% block content %}
-<h1>Error {{ status }}</h1>
+<h1>{{ _("Error %(status)s", status=status) }}</h1>
 {{ m.notice("error", message) }}
-<p><a class="btn" href="/admin/">Back to the dashboard</a></p>
+<p><a class="btn" href="/admin/">{{ _("Back to the dashboard") }}</a></p>
 {% endblock %}

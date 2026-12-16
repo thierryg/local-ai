@@ -18,15 +18,30 @@
 | openai-responses | native |
 | anthropic-messages | unverified |
 
-## Install (official)
+## Install
+
+Official (vendor documentation):
 
 ```bash
 npm i -g @continuedev/cli
 ```
 
+With local-ai (current user, never sudo; prerequisites checked first; vendor scripts are downloaded, their SHA-256 shown, and run only after confirmation):
+
+```bash
+local-ai clients install continue          # --dry-run to preview
+local-ai clients uninstall continue        # npm / uv / pipx / brew routes
+```
+
+Routes tried in this order (the first whose prerequisites are met is used):
+
+| Route | Equivalent command | Version | Platforms | Prerequisites |
+|---|---|---|---|---|
+| npm | `npm install -g @continuedev/cli@1.5.47` | 1.5.47 | linux, darwin | Node.js + npm (no minimum declared) |
+
 ## Adaptation steps
 
-1. Store your API token in `~/.config/local-ai/token` (one line, mode 0600) or pass `--token-file`.
+1. `local-ai clients login --server https://<host>:8443` stores your personal token in `~/.config/local-ai/token` (mode 0600; or pass `--token-file`).
 2. `local-ai clients check-backend` must show the `openai-chat` protocol as served.
 3. `local-ai clients configure continue --model <served-model> --print` to review, then without `--print` to write (diff shown, confirmation asked, backup kept).
 4. No wrapper script: see the manual steps.
@@ -39,15 +54,16 @@ npm i -g @continuedev/cli
 ### Setup steps as shown by the web console
 
 1. Install (official): `npm i -g @continuedev/cli`
-2. Store your API token in `~/.config/local-ai/token` (one line, mode 0600). It is never written into the generated files.
-3. Check the server: `local-ai clients check-backend` must report `openai-chat` as served (API conformance only).
-4. Generate the configuration: `local-ai clients configure continue --model local-model` (review with `--print`; existing files are merged with a backup, never overwritten silently).
-5. Endpoint to use: `https://127.0.0.1:8443/v1` - model `local-model`.
-6. Add `apiKey: <token>` to the local-ai model entry in config.yaml.
-7. Verify: `local-ai clients test continue --model local-model` must print PASS (smoke test: the answer contains `LOCAL-AI-OK`; not a full validation).
-8. UNVERIFIED: A documented way to reference the API key from an environment variable or secret: apiKey is NOT written; add it yourself (the file is mode 0600).
-9. UNVERIFIED: Whether `cn` reads ~/.continue/config.yaml without --config.
-10. UNVERIFIED: Exact shape of 'capabilities' (list form used) [26].
+2. Or let local-ai install it for your user (no sudo): `local-ai clients install continue`.
+3. Sign in: `local-ai clients login --server <server URL>` stores your personal API token in `~/.config/local-ai/token` (one line, mode 0600). It is never written into the generated files.
+4. Check the server: `local-ai clients check-backend` must report `openai-chat` as served (API conformance only).
+5. Generate the configuration: `local-ai clients configure continue --model local-model` (review with `--print`; existing files are merged with a backup, never overwritten silently).
+6. Endpoint to use: `https://127.0.0.1:8443/v1` - model `local-model`.
+7. Add `apiKey: <token>` to the local-ai model entry in config.yaml.
+8. Verify: `local-ai clients test continue --model local-model` must print PASS (smoke test: the answer contains `LOCAL-AI-OK`; not a full validation).
+9. UNVERIFIED: A documented way to reference the API key from an environment variable or secret: apiKey is NOT written; add it yourself (the file is mode 0600).
+10. UNVERIFIED: Whether `cn` reads ~/.continue/config.yaml without --config.
+11. UNVERIFIED: Exact shape of 'capabilities' (list form used) [26].
 
 ## Generated files
 
@@ -62,6 +78,16 @@ Examples with placeholder values (`https://127.0.0.1:8443`, model `local-model`,
 ```bash
 # (no environment variable needed)
 ```
+
+## Private CA (server TLS mode `internal`)
+
+After `local-ai clients login --fetch-ca` (or `--ca-file`), the wrapper and `clients env`/`clients test` also export (runtime `node`, UNVERIFIED for this client (runtime-level behavior of node, not stated in the vendor documentation)):
+
+```bash
+NODE_EXTRA_CA_CERTS=/home/YOUR_USER/.config/local-ai/ca.pem
+```
+
+This variable ADDS the server CA to the bundled roots.
 
 ## Verification
 

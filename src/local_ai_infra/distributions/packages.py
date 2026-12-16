@@ -55,6 +55,10 @@ PACKAGE_MAP: dict[str, dict[Family, tuple[str, ...]]] = {
         f: ("nvme-cli",)
         for f in (Family.DEBIAN, Family.REDHAT, Family.SUSE, Family.ARCH, Family.ALPINE)
     },
+    "chrony": {
+        f: ("chrony",)
+        for f in (Family.DEBIAN, Family.REDHAT, Family.SUSE, Family.ARCH, Family.ALPINE)
+    },
     "libgomp": {
         Family.DEBIAN: ("libgomp1",),
         Family.REDHAT: ("libgomp",),

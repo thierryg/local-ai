@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Playground") }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ _("Playground") }}</h1>
+<p class="muted">{{ _("Prompts go through the API front exactly like a client (presets, limits and aliases apply) with a console-internal token that never reaches the browser. Compare up to three models side by side; TTFT, tokens/s and token counts are measured by the console.") }}</p></div>
+{{ m.unavailable(models_error) }}
+<form method="post" action="/admin/ai/playground/run" class="card form" id="pg-form" data-playground>
+  {{ m.csrf_field(csrf) }}
+  <div class="pgrid">
+    {% for i in range(3) %}
+    <div class="field"><label for="pg-m{{ i }}">{{ _("Model %(number)s", number=i + 1) }}{% if i %} <span class="muted small">{{ _("(optional, compare)") }}</span>{% endif %}</label>
+      <select id="pg-m{{ i }}" name="models">{% if i %}<option value="">-</option>{% endif %}
+      {% for mname in models %}<option{% if selected|length > i and selected[i] == mname %} selected{% endif %}>{{ mname }}</option>{% endfor %}</select></div>
+    {% endfor %}
+  </div>
+  <div class="field"><label for="pg-system">{{ _("System prompt") }}</label><textarea id="pg-system" name="system" rows="2" maxlength="32000">{{ form.get("system", "") }}</textarea></div>
+  <div class="field"><label for="pg-prompt">{{ _("Prompt") }}</label><textarea id="pg-prompt" name="prompt" rows="5" maxlength="32000" required>{{ form.get("prompt", "") }}</textarea></div>
+  <details class="card subtle"><summary>{{ _("Generation parameters") }}</summary>
+  <div class="pgrid">
+  {% for key, label, hint in [("temperature", _("Temperature"), "0 – 2"), ("top_p", _("Top-p"), "0 – 1"), ("top_k", _("Top-k"), "llama.cpp, vLLM"), ("min_p", _("Min-p"), "llama.cpp, vLLM"), ("max_tokens", _("Max output tokens"), "1 – 32768"), ("presence_penalty", _("Presence penalty"), "-2 – 2"), ("frequency_penalty", _("Frequency penalty"), "-2 – 2"), ("seed", _("Seed"), _("integer")), ("stop", _("Stop sequence"), _("one"))] %}
+    <div class="field"><label for="pg-{{ key }}">{{ label }}</label><input id="pg-{{ key }}" name="{{ key }}" value="{{ form.get(key, '') }}" maxlength="40" inputmode="{{ 'text' if key == 'stop' else 'decimal' }}"><p class="help small">{{ hint }}</p></div>
+  {% endfor %}
+  </div></details>
+  <div class="actions"><button class="btn primary" type="submit">{{ _("Run") }}</button>
+    <button class="btn" type="button" data-pg-stream>{{ _("Stream (first model)") }}</button>
+    <span class="small muted" data-pg-status aria-live="polite"></span></div>
+</form>
+<section class="card" data-pg-live hidden aria-live="polite"><h2>{{ _("Streaming") }} <span data-pg-model></span></h2>
+  <pre class="gen" data-pg-out></pre><p class="small muted" data-pg-metrics></p></section>
+{% if results %}
+<div class="compare compare-{{ results|length }}">
+{% for r in results %}
+<section class="card"><h2>{{ r.model }}</h2>
+  {% if not r.ok %}{{ m.notice("error", _("HTTP %(status)s: %(error)s", status=r.status, error=r.error or _("error"))) }}{% endif %}
+  <dl class="kv kv-inline small">
+    <dt>TTFT</dt><dd>{{ "%.0f ms"|format(r.ttft_ms) if r.ttft_ms is not none else "-" }}</dd>
+    <dt>{{ _("Latency") }}</dt><dd>{{ "%.0f ms"|format(r.latency_ms) }}</dd>
+    <dt>{{ _("Output") }}</dt><dd>{{ ngettext("%(num)d token", "%(num)d tokens", r.completion_tokens) }}{% if not r.usage_reported %} <span class="muted">{{ _("(counted)") }}</span>{% endif %}</dd>
+    <dt>{{ _("Speed") }}</dt><dd>{{ "%.1f tok/s"|format(r.tokens_per_s) if r.tokens_per_s else "-" }}</dd>
+    <dt>{{ _("Prompt") }}</dt><dd>{% if r.prompt_tokens is not none %}{{ ngettext("%(num)d token", "%(num)d tokens", r.prompt_tokens) }}{% else %}-{% endif %}</dd>
+  </dl>
+  {% if r.reasoning %}<details><summary>{{ _("Reasoning") }}</summary><pre class="gen">{{ r.reasoning }}</pre></details>{% endif %}
+  <pre class="gen">{{ r.text }}</pre>
+</section>
+{% endfor %}
+</div>
+{% endif %}
+<script src="/admin/static/js/ai.js" defer></script>
+{% endblock %}

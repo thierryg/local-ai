@@ -1,10 +1,23 @@
 ---
-# Removal. The tool has no `uninstall` command yet (2026-12-15), so this role:
-#   1. replays the recorded install operation backwards with `local-ai rollback` (units,
-#      runtime binaries, files created by the installer), when localai_uninstall_rollback;
-#   2. removes what Ansible created (venv, CLI link, config.yaml, secrets, Ansible state);
-#   3. with localai_uninstall_purge, also deletes data: model store, logs, journal,
-#      backups, caches and the service account. Irreversible.
+# Removal. Two modes:
+#
+# * localai_uninstall_components: [] (default): full removal.
+#     1. replays the recorded install operation backwards with `local-ai rollback` (units,
+#        runtime binaries, files created by the installer), when localai_uninstall_rollback;
+#     2. removes what Ansible created (venv, CLI link, config.yaml, secrets, Ansible state);
+#     3. with localai_uninstall_purge, also deletes data: model store, logs, journal,
+#        backups, caches and the service account (the web chat's history and front-end
+#        data under /var/lib/local-ai/chat included). Irreversible.
+# * localai_uninstall_components: [chat, ...]: only `local-ai uninstall --component ...`
+#   (journaled, `local-ai rollback OP-ID` reinstalls); the tool, config and data stay. Also
+#   set the matching inventory switch (for example localai_chat_enabled: false), otherwise
+#   the next deploy.yml installs the component again.
+#
+# localai_uninstall_keep_data: with the chat component, keep its history and front-end data
+# (--keep-data). The tool also sets chat.enabled: false in a config.yaml it wrote; a
+# config.yaml rendered by role config is left alone (unmanaged): set localai_chat_enabled.
 # Confirmation: localai_uninstall_confirm must equal the inventory hostname.
 localai_uninstall_rollback: true
 localai_uninstall_purge: false
+localai_uninstall_components: []
+localai_uninstall_keep_data: false

@@ -17,7 +17,70 @@ localai_models_policy: {}
 # monitoring:, security:, clients: sections (same keys as the tool's schema).
 localai_monitoring: {}
 localai_security: {}
+# Scheduled vulnerability scan (local-ai-security-scan.timer; its CVE alert e-mails follow
+# localai_cve_alert_*): daily | weekly | off. Rendered as security.scan_schedule; the
+# installer installs, updates or removes the timer.
+localai_security_scan_schedule: daily
+# Default interface language of the console and of the chat (each user can change it in
+# their account). null = not managed (the installer's choice, or the console's, is kept).
+# The chat follows localai_web_default_language unless localai_chat_default_language is set.
+localai_web_default_language: ""
+# Component pins and update checks (section components of config.yaml; docs/administration/
+# components.md). Declared entries are authoritative (iac.yaml marks each pinned component
+# and model revision, the console warns before changing them); others stay the console's.
+localai_component_pins: {}       # {llama_cpp: {version: b6000, sha256: {...}}, ...}
+localai_model_revisions: {}      # {catalog-id: <40-hex commit SHA> | sha256:<digest>}
+localai_component_check: {}      # {enabled, notify_security, cache_hours, include_prereleases, tool_source, ...}
+# Automatic OS updates (section updates of config.yaml; local-ai-update.timer, applied by the
+# installer). null = not managed. mode: security | all | notify | off.
+localai_updates_mode: ""
+localai_updates_schedule: null        # HH:MM (daily)
+localai_updates_hold_gpu_stack: null  # keep NVIDIA/ROCm/CUDA packages at their version
+localai_updates_hold_kernel: null
+localai_updates_hold: null            # extra packages to hold
+localai_updates_reboot: ""          # never | when-required
+localai_updates_reboot_window: null
+localai_updates_notify: ""            # on-change | always | errors (e-mail, SMTP)
+localai_updates_random_delay_minutes: null
+localai_updates_max_runtime_minutes: null
+localai_updates_min_free_mb: null
+localai_updates_restart_services: null
+localai_updates_reboot_warning_days: null
+localai_updates_hold_warning_days: null
+localai_chat_default_language: ""
 localai_clients: {}
+
+# Other chat: keys (session lifetimes, lockout, history retention, default_models...), merged
+# into the chat: section when the chat is enabled (localai_chat_enabled, common role).
+localai_chat_settings: {}
+
+# Typed runtime parameters (the console's parameter editor), keyed by runtime name:
+# {llama.cpp: {ctx_size: 8192, parallel: 4}, vllm: {...}, ollama: {...}}. Compiled by the
+# installed tool (runtimes/params.py, via the role's checker) into runtimes.<rt>
+# (extra_args, env, settings) of config.yaml; names, types and ranges are the tool's.
+localai_runtime_params: {}
+
+# AI policy of the API front (/etc/local-ai/ai-policy.yaml, hot-reloaded): per-model
+# generation presets, routing switches and request limits. Schema: the tool's
+# apifront/ai_policy.py. Example presets: {"qwen3-8b-gguf": {temperature: 0.6, enforce: [temperature]}}
+localai_model_presets: {}
+localai_api_routing: {}
+localai_api_limits: {}
+
+# API front settings (/etc/local-ai/api-front.yaml): model aliases (model_map,
+# {"gpt-4o*": "qwen3-8b-gguf"}) and the other api_front keys of the tool's schema.
+localai_model_aliases: {}
+localai_api_front_settings: {}
+
+# Drift policy between the console and Ansible (docs/deployment/ansible.md section 5.2):
+# keys declared in the inventory are authoritative (re-applied on every run; --check --diff
+# shows console drift); undeclared keys are left as the console wrote them. The declared
+# keys are listed in /etc/local-ai/iac.yaml so the console warns before editing them.
+# false = config.yaml is entirely Ansible's (console edits are always overwritten).
+localai_config_merge_existing: true
+# Record each Ansible change in the configuration history (`local-ai config record`, actor
+# ansible), when the installed tool provides that command.
+localai_config_record_history: true
 
 # Escape hatch deep-merged last (new schema keys before this role knows them).
 # Still validated by the tool's schema: unknown keys are rejected.
@@ -31,3 +94,7 @@ localai_manage_service_account: true
 # Hugging Face token (Ansible Vault), written 0600 root:root to {{ localai_hf_token_file }}
 # where `local-ai models` reads it. Empty: the file is left as it is.
 localai_hf_token: ""
+
+# Internal: filled by the role (compiled runtime parameters, host files read before merge).
+localai_runtime_compiled: {}
+localai_config_existing: {}

@@ -8,8 +8,9 @@ service of the host (3000, 5000, 8000 are common), so it is not touched.
 Rules (docs/administration/firewall.md §2):
 
 * inbound SSH: always allowed (``keep_ssh``), current sessions explicitly kept;
-* web console / API front TLS ports: allowed only from ``firewall.allowed_sources`` when the
-  component is exposed; dropped from every other non-loopback source;
+* web console / web chat / API front TLS ports: allowed only from
+  ``firewall.allowed_sources`` when the component is exposed; dropped from every other
+  non-loopback source;
 * ``web.http_port`` (80): open to any source only in ``letsencrypt`` mode (ACME HTTP-01 is
   validated from several undisclosed vantage points, so it cannot be source-restricted);
 * every other local-ai port: dropped from non-loopback sources (defense in depth: services
@@ -173,8 +174,16 @@ def _unit(ctx: AppContext, name: str) -> bool:
     return (ctx.paths.systemd_units / name).exists()
 
 
+def _chat(ctx: AppContext, chat: Any = None) -> Any:
+    """The web chat settings when the chat is enabled (``chat:`` of config.yaml), else ``None``.
+
+    ``chat`` (the installer's answers, not written yet) wins over the configuration."""
+    section: Any = chat if chat is not None else getattr(ctx.settings, "chat", None)
+    return section if section is not None and getattr(section, "enabled", False) else None
+
+
 def owned_ports(
-    ctx: AppContext, *, web_present: bool | None = None, web: Any = None
+    ctx: AppContext, *, web_present: bool | None = None, web: Any = None, chat: Any = None
 ) -> dict[int, tuple[str, str]]:
     """Ports local-ai listens on (or may listen on): ``{port: (service id, label)}``."""
     settings = ctx.settings
@@ -191,6 +200,15 @@ def owned_ports(
     if present:
         web = web or _web(ctx)
         ports.add(web.internal_port, "web-internal", "web console application")
+    chat_cfg = _chat(ctx, chat)
+    if chat_cfg is not None:
+        # Loopback ports of the chat: never opened, only dropped from the network.
+        ports.add(chat_cfg.internal_port, "chat-internal", "web chat service (login, UI)")
+        if chat_cfg.frontend != "builtin":
+            label = f"chat front end ({chat_cfg.frontend})"
+            ports.add(chat_cfg.frontend_port, "chat-frontend", label)
+        if chat_cfg.frontend == "librechat":  # MongoDB on frontend_port + 1 (loopback)
+            ports.add(chat_cfg.frontend_port + 1, "chat-mongodb", "LibreChat MongoDB")
     mon = settings.monitoring
     if mon.enabled and mon.stack != "none":
         from local_ai_infra.monitoring.stack.catalog import load_catalog  # noqa: PLC0415
@@ -260,12 +278,14 @@ def build_policy(
     *,
     web_present: bool | None = None,
     web_settings: Any = None,
+    chat_settings: Any = None,
     sources_override: tuple[str, ...] | None = None,
 ) -> Policy:
     """Compute the policy.
 
     ``web_present``/``web_settings`` let the installer plan before the console exists (its
-    answers, e.g. ``--web-port``, are not written to ``web.yaml`` yet)."""
+    answers, e.g. ``--web-port``, are not written to ``web.yaml`` yet); ``chat_settings``
+    likewise carries the installer's chat answers (``--chat``, ``--chat-port``)."""
     warnings: list[str] = []
     notes: list[str] = list(ssh.notes)
     sources = tuple(sources_override) if sources_override is not None else fw.allowed_sources
@@ -279,7 +299,7 @@ def build_policy(
         ip_network(cidr)  # validated by the settings; kept for overrides
     if web_settings is not None:
         web_present = True
-    owned = owned_ports(ctx, web_present=web_present, web=web_settings)
+    owned = owned_ports(ctx, web_present=web_present, web=web_settings, chat=chat_settings)
     present = web_installed(ctx) if web_present is None else web_present
     rules: list[PortRule] = []
     exposed_ports: set[int] = set()
@@ -330,6 +350,15 @@ def build_policy(
         else:
             # Caddy owns http_port (redirects): not useful from the network.
             owned.setdefault(web.http_port, ("http", "HTTP redirect (Caddy)"))
+    if (chat := _chat(ctx, chat_settings)) is not None and web is not None:
+        # Published by the console's Caddy (same TLS names); only the public port is exposed.
+        expose(
+            chat.public_port,
+            "chat",
+            "web chat (TLS)",
+            _wants(fw.expose_chat, True),
+            "web chat exposed (firewall.expose_chat)",
+        )
     front = _front(ctx)
     if front.enabled and (present or server.allow_lan):
         expose(

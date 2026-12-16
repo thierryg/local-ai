@@ -94,6 +94,15 @@ unmapped name is an error, never a guess.
 | Caddy (TLS front: Let's Encrypt, internal CA, or provided certificate) | 2.11.9 | release tarball + SHA-256/SHA-512 |
 | htmx (vendored, no CDN at runtime) | 2.0.11 | vendored file with SRI hash |
 
+### 3.6 Web chat (`config/chat-frontends.toml`)
+
+| Component | Version | Method |
+|---|---|---|
+| Built-in chat (`local-ai-chat.service`, part of the tool) | tool version | Python package |
+| Open WebUI (`--chat openwebui`) | 0.14.0 | container, pinned by digest (podman or docker) |
+| LibreChat (`--chat librechat`) | 0.8.9 | container, pinned by digest (podman or docker) |
+| MongoDB (LibreChat only) | 8.0.20 | container, pinned by digest |
+
 ## 4. Network access needed during installation
 
 Outbound HTTPS from the server (or a mirror reachable from it):
@@ -104,10 +113,18 @@ Outbound HTTPS from the server (or a mirror reachable from it):
 | `pypi.org`, `files.pythonhosted.org` | the tool's Python dependencies |
 | `github.com`, `objects.githubusercontent.com` | llama.cpp, Prometheus stack, Loki, Alloy, Caddy releases |
 | `dl.grafana.com` | Grafana |
-| `docker.io`, `nvcr.io` | vLLM, DCGM exporter, AMD exporter images |
+| `docker.io`, `nvcr.io` | vLLM, DCGM exporter, AMD exporter images, MongoDB (LibreChat) |
+| `ghcr.io` | Open WebUI and LibreChat images (`--chat openwebui\|librechat` only) |
+| the SMTP relay (`--smtp-host`) | invitation and reset e-mails (runtime, optional) |
 | `huggingface.co` (+ its CDN), `registry.ollama.ai` | catalog refresh and model downloads |
 | `acme-v02.api.letsencrypt.org` | Let's Encrypt certificates (`letsencrypt` mode only) |
 | `cveawg.mitre.org`, `services.nvd.nist.gov`, `www.cisa.gov`, `api.github.com` | CVE checks (CVE.org, NVD, CISA KEV, GitHub advisories) |
+| Distribution package mirrors (security channels) | automatic OS updates (`local-ai-update.timer`, daily; runtime) |
+
+Outbound **UDP 123** (NTP) to the configured NTP servers (`--ntp-server`, `time.ntp.servers`)
+or, by default, the distribution's servers (for example `*.pool.ntp.org`,
+`ntp.ubuntu.com`, `*.fedora.pool.ntp.org`): time synchronization (chrony or
+systemd-timesyncd). Without it the clock drifts; `local-ai doctor --section time` warns.
 
 Air-gapped servers: mirror these artifacts and keep the pinned SHA-256 values; downloads are
 verified against the pins whatever their origin.
@@ -121,6 +138,9 @@ when the operator opts in (`--expose-lan`, `--web-port`).
 |---|---|
 | 8443 | authenticated API front (Caddy TLS → `apifront` on loopback; **in development**, see PROGRESS.md) |
 | 9443 (default, configurable) | web console (Caddy, TLS) |
+| 443 (default, `--chat-port`) | web chat (Caddy, TLS) |
+| 8091 | chat service `local-ai-chat.service` (login, forward auth, built-in chat) |
+| 8092 / 8093 | Open WebUI or LibreChat / LibreChat's MongoDB (third-party front ends only) |
 | 80 | ACME HTTP-01 challenge (Let's Encrypt mode only) |
 | 9931 | llama.cpp `llama-server` |
 | 8000 | vLLM |

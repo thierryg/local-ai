@@ -18,6 +18,8 @@ provisioner:
   env:
     ANSIBLE_COLLECTIONS_PATH: ${MOLECULE_PROJECT_DIRECTORY}/../../ansible/collections:${MOLECULE_PROJECT_DIRECTORY}/.cache/collections
     ANSIBLE_CALLBACK_RESULT_FORMAT: yaml
+    # TEST-ONLY vault password (committed for CI): the secrets below come from the vault.
+    ANSIBLE_VAULT_PASSWORD_FILE: ${MOLECULE_PROJECT_DIRECTORY}/vault-test-password
   config_options:
     defaults:
       interpreter_python: auto_silent
@@ -37,7 +39,7 @@ provisioner:
         localai_web_enabled: false
         localai_monitoring_install: false
         localai_tuning_enabled: false
-        localai_web_admin_password: "Molecule-Admin-Passphrase-7f3c9a"
+        localai_web_admin_password: "{{ vault_molecule_admin_password }}"
         localai_preflight_min_memory_mb: 512
         localai_preflight_min_free_gib: 1
         localai_preflight_waived_checks: [systemd]

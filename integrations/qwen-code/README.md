@@ -18,15 +18,30 @@
 | openai-responses | native |
 | anthropic-messages | native |
 
-## Install (official)
+## Install
+
+Official (vendor documentation):
 
 ```bash
 npm install -g @qwen-code/qwen-code@latest
 ```
 
+With local-ai (current user, never sudo; prerequisites checked first; vendor scripts are downloaded, their SHA-256 shown, and run only after confirmation):
+
+```bash
+local-ai clients install qwen-code          # --dry-run to preview
+local-ai clients uninstall qwen-code        # npm / uv / pipx / brew routes
+```
+
+Routes tried in this order (the first whose prerequisites are met is used):
+
+| Route | Equivalent command | Version | Platforms | Prerequisites |
+|---|---|---|---|---|
+| npm | `npm install -g @qwen-code/qwen-code@0.30.1` | 0.30.1 | linux, darwin | Node.js >= 22 + npm |
+
 ## Adaptation steps
 
-1. Store your API token in `~/.config/local-ai/token` (one line, mode 0600) or pass `--token-file`.
+1. `local-ai clients login --server https://<host>:8443` stores your personal token in `~/.config/local-ai/token` (mode 0600; or pass `--token-file`).
 2. `local-ai clients check-backend` must show the `openai-chat` protocol as served.
 3. `local-ai clients configure qwen-code --model <served-model> --print` to review, then without `--print` to write (diff shown, confirmation asked, backup kept).
 4. Run the client through `~/.local/bin/qwen-local`: it reads the token file and execs the client, so the token is never stored in a dotfile.
@@ -39,13 +54,14 @@ None.
 ### Setup steps as shown by the web console
 
 1. Install (official): `npm install -g @qwen-code/qwen-code@latest`
-2. Store your API token in `~/.config/local-ai/token` (one line, mode 0600). It is never written into the generated files.
-3. Check the server: `local-ai clients check-backend` must report `openai-chat` as served (API conformance only).
-4. Generate the configuration: `local-ai clients configure qwen-code --model local-model` (review with `--print`; existing files are merged with a backup, never overwritten silently).
-5. Endpoint to use: `https://127.0.0.1:8443/v1` - model `local-model`.
-6. Run the client through `~/.local/bin/qwen-local` (reads the token file, then execs `qwen`).
-7. Verify: `local-ai clients test qwen-code --model local-model` must print PASS (smoke test: the answer contains `LOCAL-AI-OK`; not a full validation).
-8. UNVERIFIED: How Qwen Code picks a modelProviders entry at start-up: the wrapper also exports OPENAI_BASE_URL/OPENAI_MODEL/OPENAI_API_KEY (documented in [43]).
+2. Or let local-ai install it for your user (no sudo): `local-ai clients install qwen-code`.
+3. Sign in: `local-ai clients login --server <server URL>` stores your personal API token in `~/.config/local-ai/token` (one line, mode 0600). It is never written into the generated files.
+4. Check the server: `local-ai clients check-backend` must report `openai-chat` as served (API conformance only).
+5. Generate the configuration: `local-ai clients configure qwen-code --model local-model` (review with `--print`; existing files are merged with a backup, never overwritten silently).
+6. Endpoint to use: `https://127.0.0.1:8443/v1` - model `local-model`.
+7. Run the client through `~/.local/bin/qwen-local` (reads the token file, then execs `qwen`).
+8. Verify: `local-ai clients test qwen-code --model local-model` must print PASS (smoke test: the answer contains `LOCAL-AI-OK`; not a full validation).
+9. UNVERIFIED: How Qwen Code picks a modelProviders entry at start-up: the wrapper also exports OPENAI_BASE_URL/OPENAI_MODEL/OPENAI_API_KEY (documented in [43]).
 
 ## Generated files
 
@@ -64,6 +80,25 @@ export OPENAI_MODEL=local-model
 export LOCAL_AI_API_KEY="$(cat /home/YOUR_USER/.config/local-ai/token)"
 export OPENAI_API_KEY="$(cat /home/YOUR_USER/.config/local-ai/token)"
 ```
+
+## Run
+
+```bash
+~/.local/bin/qwen-local           # interactive session
+~/.local/bin/qwen-local --help    # the client's own options pass through
+```
+
+With `~/.local/bin` on `PATH`, `qwen-local` alone works. The wrapper reads the token file, exports the variables above and runs `qwen`. Running `qwen` directly does NOT use the local server unless you `eval "$(local-ai clients env qwen-code)"` first.
+
+## Private CA (server TLS mode `internal`)
+
+After `local-ai clients login --fetch-ca` (or `--ca-file`), the wrapper and `clients env`/`clients test` also export (runtime `node`, UNVERIFIED for this client (runtime-level behavior of node, not stated in the vendor documentation)):
+
+```bash
+NODE_EXTRA_CA_CERTS=/home/YOUR_USER/.config/local-ai/ca.pem
+```
+
+This variable ADDS the server CA to the bundled roots.
 
 ## Verification
 

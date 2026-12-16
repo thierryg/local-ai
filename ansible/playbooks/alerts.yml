@@ -1,0 +1,18 @@
+---
+# CVE alert e-mails (day 2, idempotent): policy (localai_cve_alert_*), extra recipients
+# (localai_smtp_alert_recipients) and the administrators' alert addresses
+# (localai_admins[].email), through `local-ai security alerts`. Run after users.yml (the
+# administrators must exist). Tags: smtp, alerts.
+- name: CVE alert e-mails
+  hosts: localai_servers
+  gather_facts: false
+  tags: [smtp, alerts]
+  tasks:
+    - name: Load the collection defaults
+      ansible.builtin.import_role:
+        name: localai.infra.common
+
+    - name: Apply the CVE alert settings and the administrators' alert addresses
+      ansible.builtin.import_role:
+        name: localai.infra.webconsole
+        tasks_from: alerts

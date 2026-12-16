@@ -1,7 +1,8 @@
 {%- import "macros.html" as m -%}
+{%- set fit_label = {"fits": _("Fits"), "partial": _("Partial"), "no": _("No"), "does-not-fit": _("Does not fit"), "unknown": _("Unknown")} -%}
 {{ m.unavailable(catalog_error) }}
 <div class="table-wrap"><table>
-  <thead><tr><th scope="col">Model</th><th scope="col">Category</th><th scope="col">Parameters</th><th scope="col">Context</th><th scope="col">License</th><th scope="col">Weights</th><th scope="col">Fit on this host</th><th scope="col"></th></tr></thead>
+  <thead><tr><th scope="col">{{ _("Model") }}</th><th scope="col">{{ _("Category") }}</th><th scope="col">{{ _("Parameters") }}</th><th scope="col">{{ _("Context") }}</th><th scope="col">{{ _("License") }}</th><th scope="col">{{ _("Weights") }}</th><th scope="col">{{ _("Fit on this host") }}</th><th scope="col"></th></tr></thead>
   <tbody>
   {% for c in catalog %}
     {% set fit = c.fit or {} %}
@@ -10,12 +11,12 @@
       <td>{{ c.category or "-" }}</td>
       <td>{{ c.parameters|num }}</td>
       <td>{{ c.context_length|num }}</td>
-      <td>{{ c.license or "unverified" }}</td>
+      <td>{{ c.license or _("unverified") }}</td>
       <td>{{ c.size_bytes|bytes }}</td>
-      <td>{% set v = fit.verdict or "unknown" %}{{ m.status({"fits": "ok", "partial": "warn", "no": "crit", "does-not-fit": "crit"}.get(v, "unknown"), v|capitalize) }}<br><span class="muted small">{{ fit.detail }}</span></td>
-      <td>{{ m.action_form("/admin/models/install", csrf, "Install", {"model_id": c.id}, confirm="Download and install " ~ c.id ~ "?", cls="btn primary") }}</td>
+      <td>{% set v = fit.verdict or "unknown" %}{{ m.status({"fits": "ok", "partial": "warn", "no": "crit", "does-not-fit": "crit"}.get(v, "unknown"), fit_label.get(v, v|capitalize)) }}<br><span class="muted small">{{ fit.detail }}</span></td>
+      <td>{{ m.action_form("/admin/models/install", csrf, _("Install"), {"model_id": c.id}, confirm=_("Download and install %(model)s?", model=c.id), cls="btn primary") }}</td>
     </tr>
-  {% else %}<tr><td colspan="8" class="muted">No catalog entry matches.</td></tr>{% endfor %}
+  {% else %}<tr><td colspan="8" class="muted">{{ _("No catalog entry matches.") }}</td></tr>{% endfor %}
   </tbody>
 </table></div>
-<p class="muted small">Fit is an estimate with a safety margin, never a guarantee (decision D-10).</p>
+<p class="muted small">{{ _("Fit is an estimate with a safety margin, never a guarantee (decision D-10).") }}</p>

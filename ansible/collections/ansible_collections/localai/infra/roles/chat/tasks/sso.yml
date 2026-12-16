@@ -1,0 +1,28 @@
+---
+# Optional chat single sign-on (OIDC, e.g. Keycloak), through `local-ai chat sso set`
+# (docs/administration/sso.md). Declared values (localai_chat_sso_*, not null) are
+# authoritative; the other keys stay as set in the console (/admin/sso). A tool without
+# `chat sso` is accepted while SSO is not enabled. The client and pull-sync secrets
+# come from Ansible Vault and are passed as 0600 files (removed right after), only when the
+# host has none yet or localai_chat_sso_replace_secrets is true (rotation).
+- name: Check that this tool version provides `local-ai chat sso`
+  ansible.builtin.command:
+    argv: ["{{ localai_cli }}", chat, sso, --help]
+  environment: "{{ localai_cli_environment }}"
+  register: localai_chat_sso_help
+  changed_when: false
+  check_mode: false
+  failed_when: localai_chat_sso_help.rc not in [0, 2]
+
+- name: Fail clearly when the command is missing
+  ansible.builtin.assert:
+    that:
+      - localai_chat_sso_help.rc == 0 or not localai_chat_sso_enabled | bool
+    fail_msg: >-
+      the installed local-ai ({{ localai_tool_installed_version | default('?') }}) has no `chat sso`
+      command; upgrade the tool (role tool) or remove localai_chat_sso*.
+    quiet: true
+
+- name: Configure SSO with the tool
+  ansible.builtin.include_tasks: sso_apply.yml
+  when: localai_chat_sso_help.rc == 0

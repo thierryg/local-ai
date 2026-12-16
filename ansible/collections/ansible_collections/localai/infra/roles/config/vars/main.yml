@@ -5,13 +5,60 @@ localai_config_document: >-
                                             'service_group': localai_service_group}),
         'runtimes': {
           'default': localai_runtimes | first,
-          'llama_cpp': (localai_runtime_settings.llama_cpp | default({})) | combine({'enabled': 'llama.cpp' in localai_runtimes}),
-          'vllm': (localai_runtime_settings.vllm | default({})) | combine({'enabled': 'vllm' in localai_runtimes}),
-          'ollama': (localai_runtime_settings.ollama | default({})) | combine({'enabled': 'ollama' in localai_runtimes}),
+          'llama_cpp': (localai_runtime_settings.llama_cpp | default({})) | combine(localai_runtime_compiled.llama_cpp | default({}))
+                       | combine({'enabled': 'llama.cpp' in localai_runtimes}),
+          'vllm': (localai_runtime_settings.vllm | default({})) | combine(localai_runtime_compiled.vllm | default({}))
+                  | combine({'enabled': 'vllm' in localai_runtimes}),
+          'ollama': (localai_runtime_settings.ollama | default({})) | combine(localai_runtime_compiled.ollama | default({}))
+                    | combine({'enabled': 'ollama' in localai_runtimes}),
         },
         'models': localai_models_policy | combine({'selected': localai_models}),
         'monitoring': localai_monitoring,
-        'security': localai_security,
+        'security': localai_security | combine({'scan_schedule': localai_security_scan_schedule}),
         'clients': localai_clients,
+        'web': {'default_language': localai_web_default_language | default(none, true)},
+        'components': {'pins': localai_component_pins, 'model_revisions': localai_model_revisions,
+                       'check': localai_component_check},
+        'updates': {'mode': localai_updates_mode | default(none, true), 'schedule': localai_updates_schedule,
+                    'hold_gpu_stack': localai_updates_hold_gpu_stack, 'hold_kernel': localai_updates_hold_kernel,
+                    'hold': localai_updates_hold, 'reboot': localai_updates_reboot | default(none, true),
+                    'reboot_window': localai_updates_reboot_window, 'notify': localai_updates_notify | default(none, true),
+                    'random_delay_minutes': localai_updates_random_delay_minutes,
+                    'max_runtime_minutes': localai_updates_max_runtime_minutes,
+                    'min_free_mb': localai_updates_min_free_mb,
+                    'restart_services': localai_updates_restart_services,
+                    'reboot_warning_days': localai_updates_reboot_warning_days,
+                    'hold_warning_days': localai_updates_hold_warning_days},
+        'time': {'timezone': localai_timezone, 'display': localai_time_display | default(none, true),
+                 'ntp': {'enabled': localai_ntp_enabled, 'servers': localai_ntp_servers,
+                         'client': localai_ntp_client | default(none, true)}},
+        'chat': (({'enabled': true, 'frontend': localai_chat_frontend, 'public_port': localai_chat_port}
+                  | combine({'mfa': localai_chat_mfa} if localai_chat_mfa | length > 0 else {})
+                  | combine(localai_chat_settings)) if (localai_chat_enabled and localai_web_enabled) else {'enabled': false})
+                | combine({'default_language': localai_chat_default_language | default(none, true)
+                                               or localai_web_default_language | default(none, true)}),
       } | localai.infra.prune)
      | combine(localai_config_extra, recursive=True) }}
+
+# What is written: the host file merged with the declared keys (declared keys win).
+localai_config_effective_document: >-
+  {{ (localai_config_existing if localai_config_merge_existing | bool else {})
+     | combine(localai_config_document, recursive=True) }}
+
+# ai-policy.yaml / api-front.yaml: declared sections (empty = the role leaves the file alone).
+localai_ai_policy_declared: >-
+  {{ ({'presets': localai_model_presets, 'routing': localai_api_routing, 'limits': localai_api_limits}
+      | dict2items | rejectattr('value', 'equalto', {}) | items2dict) }}
+localai_api_front_declared: >-
+  {{ localai_api_front_settings | combine({'model_map': localai_model_aliases} if localai_model_aliases else {}) }}
+
+# /etc/local-ai/iac.yaml: the keys Ansible owns (the console warns before editing them).
+localai_iac_markers:
+  managed_by: ansible
+  manage: >-
+    {{ (localai_config_document | dict2items | rejectattr('key', 'equalto', 'components') | items2dict
+        | localai.infra.iac_patterns('config.yaml'))
+       + ({'components': localai_config_document.components | default({})}
+          | localai.infra.iac_patterns('config.yaml', 3))
+       + (localai_ai_policy_declared | localai.infra.iac_patterns('ai-policy.yaml'))
+       + (localai_api_front_declared | localai.infra.iac_patterns('api-front.yaml')) }}

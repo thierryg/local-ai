@@ -8,7 +8,9 @@ from local_ai_infra.core.context import AppContext
 from local_ai_infra.core.errors import ConfigError
 from local_ai_infra.firewall.policy import Policy, build_policy, settings_for
 from local_ai_infra.firewall.ssh import SshFacts
+from local_ai_infra.settings.chat import ChatSettings
 from local_ai_infra.settings.firewall import FirewallSettings
+from local_ai_infra.settings.web import WebSettings
 from tests.unit.firewall.conftest import Host
 
 SSH = SshFacts((22,), ("test",), ("203.0.113.7",), "203.0.113.7 1 198.51.100.2 22")
@@ -104,3 +106,67 @@ def test_settings_file_and_validation(app_ctx: AppContext, host: Host) -> None:
     host.write("/etc/local-ai/firewall.yaml", "allowed_sources: [nope]\n")
     with pytest.raises(ConfigError, match="not an IP address"):
         settings_for(app_ctx)
+
+
+# -- web chat (docs/architecture/web-chat.md §8) -------------------------------------------------
+
+CHAT_ON = "chat:\n  enabled: true\n  frontend: openwebui\n  public_port: 8444\n"
+
+
+def test_chat_public_port_exposed_like_the_console(app_ctx: AppContext, host: Host) -> None:
+    web(host)
+    host.write("/etc/local-ai/config.yaml", CHAT_ON)
+    p = policy(app_ctx, allowed_sources=["10.0.0.0/8"])
+    assert ports(p, "restrict") == {9443, 8444}
+    chat = next(r for r in p.rules if r.port == 8444)
+    assert (chat.service, chat.sources) == ("chat", ("10.0.0.0/8",))
+    # loopback ports of the chat service and of the container: dropped, never opened
+    assert {8091, 8092} <= ports(p, "block")
+
+
+def test_chat_fail_closed_and_expose_no(app_ctx: AppContext, host: Host) -> None:
+    web(host)
+    host.write("/etc/local-ai/config.yaml", CHAT_ON)
+    p = policy(app_ctx)
+    assert 8444 in ports(p, "block")
+    assert any("web chat" in w and "allowed_sources is empty" in w for w in p.warnings)
+    p = policy(app_ctx, allowed_sources=["10.0.0.0/8"], expose_chat="no")
+    assert 8444 in ports(p, "block")
+    assert ports(p, "restrict") == {9443}
+
+
+def test_chat_disabled_or_without_caddy_not_touched(app_ctx: AppContext, host: Host) -> None:
+    p = policy(app_ctx, allowed_sources=["10.0.0.0/8"])
+    assert not {443, 8091, 8092} & {r.port for r in p.rules}
+    host.write("/etc/local-ai/config.yaml", CHAT_ON)
+    app_ctx.__dict__.pop("settings", None)  # reload config.yaml (cached property)
+    p = policy(app_ctx, allowed_sources=["10.0.0.0/8"])  # no console: no Caddy publishes it
+    assert 8444 not in {r.port for r in p.rules}
+    assert {8091, 8092} <= ports(p, "block")
+
+
+def test_chat_settings_from_the_installer(app_ctx: AppContext, host: Host) -> None:
+    chat = ChatSettings(enabled=True, frontend="builtin", public_port=443)
+    p = build_policy(
+        app_ctx,
+        FirewallSettings.model_validate({"allowed_sources": ["192.168.0.0/16"]}),
+        SSH,
+        web_settings=WebSettings(public_port=9443),
+        chat_settings=chat,
+    )
+    assert ports(p, "restrict") == {9443, 443}
+    assert 8091 in ports(p, "block")
+    assert 8092 not in {r.port for r in p.rules}  # builtin: no container port
+
+
+def test_librechat_mongodb_port_blocked(app_ctx: AppContext, host: Host) -> None:
+    web(host)
+    host.write("/etc/local-ai/config.yaml", "chat:\n  enabled: true\n  frontend: librechat\n")
+    assert {8091, 8092, 8093} <= ports(policy(app_ctx, allowed_sources=["10.0.0.0/8"]), "block")
+
+
+def test_chat_port_colliding_with_ssh(app_ctx: AppContext, host: Host) -> None:
+    web(host)
+    host.write("/etc/local-ai/config.yaml", CHAT_ON)
+    with pytest.raises(ConfigError, match="web chat"):
+        policy(app_ctx, SshFacts((8444,), ("test",), ()), allowed_sources=["10.0.0.0/8"])

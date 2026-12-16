@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 from markupsafe import Markup
 
 from local_ai_infra.core.errors import UsageError
+from local_ai_infra.i18n import N_, gettext
 
 if TYPE_CHECKING:
     from local_ai_infra.core.context import AppContext
@@ -35,20 +36,21 @@ APIS: tuple[tuple[str, str], ...] = (
     ("openai-responses", "OpenAI Responses"),
     ("anthropic-messages", "Anthropic Messages"),
 )
+# Labels are translated where they are shown (templates: ``_(label)``).
 CATEGORIES: tuple[tuple[str, str], ...] = (
-    ("cli", "CLI agents"),
-    ("ide", "IDE extensions"),
-    ("desktop", "Desktop apps"),
-    ("web", "Web UIs (self-hosted)"),
-    ("hosted", "Hosted assistants"),
+    ("cli", N_("CLI agents")),
+    ("ide", N_("IDE extensions")),
+    ("desktop", N_("Desktop apps")),
+    ("web", N_("Web UIs (self-hosted)")),
+    ("hosted", N_("Hosted assistants")),
 )
 # Support level -> (status class of macros.status, label). Text + icon, never color only.
 LEVELS: Mapping[str, tuple[str, str]] = {
-    "native": ("ok", "Native"),
-    "via-adapter": ("info", "Via adapter"),
-    "experimental": ("warn", "Experimental"),
-    "unverified": ("unknown", "Unverified"),
-    "not-supported": ("crit", "Not supported"),
+    "native": ("ok", N_("Native")),
+    "via-adapter": ("info", N_("Via adapter")),
+    "experimental": ("warn", N_("Experimental")),
+    "unverified": ("unknown", N_("Unverified")),
+    "not-supported": ("crit", N_("Not supported")),
 }
 DEFAULT_TOKEN_PATH = PurePosixPath(".config/local-ai/token")
 CLIENT_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
@@ -85,7 +87,7 @@ class HostedAssistant:
     def to_row(self) -> dict[str, Any]:
         return {
             "name": self.name,
-            "display_name": self.display_name,
+            "display_name": gettext(self.display_name),
             "category": "hosted",
             "homepage": self.homepage,
             "support": {api: "not-supported" for api, _ in APIS},
@@ -93,8 +95,8 @@ class HostedAssistant:
             "required_api": None,
             "supported": False,
             "version_checked": "",
-            "license": "proprietary service",
-            "explain": self.reason,
+            "license": gettext("proprietary service"),
+            "explain": gettext(self.reason),
         }
 
 
@@ -104,37 +106,43 @@ class HostedAssistant:
 HOSTED_ASSISTANTS: tuple[HostedAssistant, ...] = (
     HostedAssistant(
         "chatgpt",
-        "ChatGPT (web, desktop and mobile apps)",
+        N_("ChatGPT (web, desktop and mobile apps)"),
         "https://chatgpt.com",
-        "ChatGPT runs only OpenAI-hosted models; it has no setting to use another inference "
-        "endpoint. Connectors (remote MCP) add tools, not models.",
-        "Use a self-hosted web UI (Open WebUI, LibreChat) or a CLI agent listed here.",
+        N_(
+            "ChatGPT runs only OpenAI-hosted models; it has no setting to use another inference "
+            "endpoint. Connectors (remote MCP) add tools, not models."
+        ),
+        N_("Use a self-hosted web UI (Open WebUI, LibreChat) or a CLI agent listed here."),
         ("https://help.openai.com",),
     ),
     HostedAssistant(
         "gemini-app",
-        "Google Gemini (web and mobile apps)",
+        N_("Google Gemini (web and mobile apps)"),
         "https://gemini.google.com",
-        "The Gemini app runs only Google-hosted models; no custom model endpoint exists. "
-        "Gemini CLI is listed separately (also not supported).",
-        "Use Open WebUI or LibreChat for a browser chat on the local models.",
+        N_(
+            "The Gemini app runs only Google-hosted models; no custom model endpoint exists. "
+            "Gemini CLI is listed separately (also not supported)."
+        ),
+        N_("Use Open WebUI or LibreChat for a browser chat on the local models."),
         ("https://support.google.com/gemini",),
     ),
     HostedAssistant(
         "claude-ai",
-        "Claude.ai and Claude desktop/mobile apps",
+        N_("Claude.ai and Claude desktop/mobile apps"),
         "https://claude.ai",
-        "The Claude apps run only Anthropic-hosted models; no custom endpoint exists. "
-        "Claude Code (CLI) is configurable and listed under CLI agents.",
-        "Use Claude Code with ANTHROPIC_BASE_URL (experimental with non-Claude models).",
+        N_(
+            "The Claude apps run only Anthropic-hosted models; no custom endpoint exists. "
+            "Claude Code (CLI) is configurable and listed under CLI agents."
+        ),
+        N_("Use Claude Code with ANTHROPIC_BASE_URL (experimental with non-Claude models)."),
         ("https://support.anthropic.com",),
     ),
     HostedAssistant(
         "microsoft-copilot",
-        "Microsoft Copilot (consumer and Microsoft 365)",
+        N_("Microsoft Copilot (consumer and Microsoft 365)"),
         "https://copilot.microsoft.com",
-        "Copilot runs only Microsoft-hosted models; no custom model endpoint is documented.",
-        "Use a self-hosted web UI or an IDE extension listed here.",
+        N_("Copilot runs only Microsoft-hosted models; no custom model endpoint is documented."),
+        N_("Use a self-hosted web UI or an IDE extension listed here."),
         ("https://learn.microsoft.com/copilot/",),
     ),
 )
@@ -238,15 +246,15 @@ class ClientsAdapter:
         if hosted is not None and name not in {a.name for a in self._adapters()}:
             row = hosted.to_row()
             row.update(
-                steps=[hosted.reason, hosted.alternative],
+                steps=[gettext(hosted.reason), gettext(hosted.alternative)],
                 env={},
-                limitations=[hosted.reason],
+                limitations=[gettext(hosted.reason)],
                 unverified=[],
                 sources=list(hosted.sources),
                 install=[],
                 token_env=[],
                 files=[],
-                files_reason=hosted.reason,
+                files_reason=gettext(hosted.reason),
                 wrapper=None,
             )
             return row
@@ -256,9 +264,11 @@ class ClientsAdapter:
         files = self.files(name, base_url, model, str(DEFAULT_TOKEN_PATH))
         reason = None
         if not row["supported"]:
-            reason = row["explain"] or "this client cannot use the local server's protocols"
+            reason = row["explain"] or gettext(
+                "this client cannot use the local server's protocols"
+            )
         elif not files:
-            reason = (
+            reason = gettext(
                 "this client is configured in its own user interface: follow the steps "
                 "(no file can be generated)"
             )
@@ -287,23 +297,44 @@ class ClientsAdapter:
             return [str(s) for s in custom(endpoint, model)]
         if not getattr(adapter, "supported", True):
             return [adapter.explain()] if callable(getattr(adapter, "explain", None)) else []
-        steps = [f"Install: `{cmd}`" for cmd in getattr(adapter, "install", ())]
+        # Setup steps shown on the client page (Markdown subset, see safe_markdown); the
+        # commands, file names and paths inside them stay as they are.
+        steps = [
+            gettext("Install: `%(command)s`", command=cmd)
+            for cmd in getattr(adapter, "install", ())
+        ]
         steps.append(
-            "Create a token for this client below, and save it on the workstation in "
-            f"`~/{DEFAULT_TOKEN_PATH}` (one line, `chmod 600`)."
+            gettext(
+                "Create a token for this client below, and save it on the workstation in "
+                "`%(path)s` (one line, `chmod 600`).",
+                path=f"~/{DEFAULT_TOKEN_PATH}",
+            )
         )
         for item in files:
             steps.append(
-                f"Download `{item['name']}` and place it at `{item['target']}` "
-                f"(mode {item['mode']}): {item['description'] or 'configuration'}."
+                gettext(
+                    "Download `%(name)s` and place it at `%(target)s` (mode %(mode)s): "
+                    "%(purpose)s.",
+                    name=item["name"],
+                    target=item["target"],
+                    mode=item["mode"],
+                    purpose=item["description"] or gettext("configuration"),
+                )
             )
         steps += [str(s) for s in getattr(adapter, "manual_steps", ())]
         wrapper = getattr(adapter, "wrapper_name", None)
         if wrapper:
-            steps.append(f"Run `{wrapper}` (make sure `~/.local/bin` is in your PATH).")
+            steps.append(
+                gettext(
+                    "Run `%(command)s` (make sure `~/.local/bin` is in your PATH).",
+                    command=wrapper,
+                )
+            )
         steps.append(
-            "Optional: click **Test backend compatibility** to check the protocols this "
-            "client needs (API conformance only, not a client validation)."
+            gettext(
+                "Optional: click **Test backend compatibility** to check the protocols this "
+                "client needs (API conformance only, not a client validation)."
+            )
         )
         return steps
 
@@ -412,7 +443,9 @@ def client_endpoints(ctx: AppContext, web: Any, served: list[str]) -> ClientEndp
 
 
 def level_of(code: str) -> tuple[str, str]:
-    return LEVELS.get(code, ("unknown", code))
+    """(status class, label in the current language) of a support level."""
+    kind, label = LEVELS.get(code, ("unknown", code))
+    return kind, gettext(label) if code in LEVELS else label
 
 
 __all__ = [

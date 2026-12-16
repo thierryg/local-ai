@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}{{ _("OS updates") }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ _("OS updates") }}</h1>
+<p class="muted">{{ _("Daily automatic updates of the operating system packages through the distribution's own mechanism, with pre-checks, post-checks, a report e-mail and a vulnerability re-scan. Runtimes, container images, models and the local-ai tool are pinned and updated separately.") }} <code>docs/administration/updates.md</code></p></div>
+{% if updates_banner %}<div class="notice notice-error" role="alert"><span aria-hidden="true">&#10006;</span> <strong>{{ _("Critical:") }}</strong> {{ updates_banner.message }} · <a href="{{ updates_banner.href }}">{{ _("What changed") }}</a></div>{% endif %}
+{{ m.unavailable(error) }}
+{% set i = info or {} %}
+{% set s = i.settings or {} %}
+{% if i.reboot and i.reboot.required %}<div class="notice notice-warn" role="status"><span aria-hidden="true">&#9888;</span> <strong>{{ _("Reboot required:") }}</strong> {{ i.reboot.reason }}{% if i.reboot.since %} ({{ _("since %(when)s", when=i.reboot.since) }}){% endif %}</div>{% endif %}
+{% if doctor %}{% for w in doctor.warnings %}{{ m.notice("warn", w) }}{% endfor %}{% endif %}
+{% if i.note %}{{ m.notice("info", i.note) }}{% endif %}
+<div class="grid">
+<section class="card" aria-labelledby="h-status">
+  <h2 id="h-status">{{ _("Status") }}</h2>
+  <dl class="kv">
+    <dt>{{ _("Distribution") }}</dt><dd>{{ i.distribution }} ({{ i.tier }})</dd>
+    <dt>{{ _("Mechanism") }}</dt><dd>{{ i.mechanism }}{% if not i.tool_installed %} {{ m.status("warn", _("not installed")) }}{% endif %}</dd>
+    <dt>{{ _("Mode") }}</dt><dd>{{ s.mode }}</dd>
+    <dt>{{ _("Holds") }}</dt><dd>{{ (i.holds or [])|join(", ") or _("none") }}</dd>
+    <dt>{{ _("Next run") }}</dt><dd>{{ i.next_run or "-" }}</dd>
+    <dt>{{ _("Last run") }}</dt><dd>{% if i.last %}<a href="/admin/updates/history/{{ i.last.id }}">{{ i.last.result }}</a> · {{ i.last.finished }}{% else %}{{ _("never") }}{% endif %}</dd>
+    <dt>{{ _("Reboot required") }}</dt><dd>{{ m.status("warn", _("yes")) if i.reboot and i.reboot.required else (m.status("ok", _("no")) if i.reboot and i.reboot.required is sameas false else m.status("unknown", _("unknown"))) }}</dd>
+    <dt>{{ _("Pending updates") }}</dt><dd>{{ pending.total if pending.total is not none else "?" }}</dd>
+    <dt>{{ _("Security updates") }}</dt><dd>{{ pending.security if pending.security is not none else "?" }}{% if pending.security_held %} ({{ _("%(n)s held", n=pending.security_held) }}){% endif %}</dd>
+    <dt>{{ _("List refreshed") }}</dt><dd>{{ pending.refreshed or _("never") }}</dd>
+  </dl>
+  <form method="post" action="/admin/updates/refresh" class="inline">{{ m.csrf_field(csrf) }}<button class="btn" type="submit">{{ _("Refresh the list") }}</button></form>
+  <form method="post" action="/admin/updates/run" class="inline">{{ m.csrf_field(csrf) }}<input type="hidden" name="action" value="run"><button class="btn primary" type="submit">{{ _("Run now") }}</button></form>
+  <form method="post" action="/admin/updates/run" class="inline">{{ m.csrf_field(csrf) }}<input type="hidden" name="action" value="security"><button class="btn" type="submit">{{ _("Install security updates") }}</button></form>
+  <form method="post" action="/admin/updates/run" class="inline">{{ m.csrf_field(csrf) }}<input type="hidden" name="action" value="all"><button class="btn" type="submit">{{ _("Update all") }}</button></form>
+  {% if i.reboot and i.reboot.required %}
+  <form method="post" action="/admin/updates/reboot" class="inline">{{ m.csrf_field(csrf) }}
+    <label class="small"><input type="checkbox" name="force" value="1"> {{ _("even with requests in flight") }}</label>
+    <button class="btn danger" type="submit">{{ _("Reboot now") }}</button></form>
+  {% endif %}
+</section>
+
+<section class="card" aria-labelledby="h-settings">
+  <h2 id="h-settings">{{ _("Policy") }}</h2>
+  <form method="post" action="/admin/updates/settings" class="form">
+    {{ m.csrf_field(csrf) }}
+    <label for="u-mode">{{ _("Mode") }}</label>
+    <select id="u-mode" name="mode">{% for v in modes %}<option value="{{ v }}"{% if s.mode == v %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+    <label for="u-sched">{{ _("Daily start time (server time, HH:MM)") }}</label><input id="u-sched" name="schedule" value="{{ s.schedule }}" pattern="[0-2][0-9]:[0-5][0-9]" maxlength="5">
+    <label for="u-delay">{{ _("Random delay (minutes)") }}</label><input id="u-delay" name="random_delay_minutes" type="number" min="0" max="360" value="{{ s.random_delay_minutes }}">
+    <label><input type="checkbox" name="hold_gpu_stack" value="1"{% if s.hold_gpu_stack %} checked{% endif %}> {{ _("Hold the GPU stack (NVIDIA driver, CUDA, container toolkit, ROCm)") }}</label>
+    <label><input type="checkbox" name="hold_kernel" value="1"{% if s.hold_kernel %} checked{% endif %}> {{ _("Hold the kernel") }}</label>
+    <label for="u-hold">{{ _("Other held packages (globs, one per line)") }}</label><textarea id="u-hold" name="hold" rows="3" maxlength="5000">{{ (s.hold or [])|join("\n") }}</textarea>
+    <label for="u-reboot">{{ _("Reboot") }}</label>
+    <select id="u-reboot" name="reboot">{% for v in reboot_policies %}<option value="{{ v }}"{% if s.reboot == v %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+    <label for="u-window">{{ _("Reboot window (HH:MM-HH:MM)") }}</label><input id="u-window" name="reboot_window" value="{{ s.reboot_window }}" maxlength="11">
+    <label for="u-notify">{{ _("E-mail the report") }}</label>
+    <select id="u-notify" name="notify">{% for v in notify_policies %}<option value="{{ v }}"{% if s.notify == v %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+    <label for="u-max">{{ _("Maximum duration (minutes)") }}</label><input id="u-max" name="max_runtime_minutes" type="number" min="10" max="720" value="{{ s.max_runtime_minutes }}">
+    <button class="btn primary" type="submit">{{ _("Save and apply") }}</button>
+  </form>
+  <p class="muted small">{{ _("Applied by a root service through a validated request; the change is audited.") }}</p>
+</section>
+</div>
+
+<section class="card" aria-labelledby="h-pending">
+  <h2 id="h-pending">{{ _("Pending package updates") }}</h2>
+  {% if pending.error %}{{ m.notice("warn", pending.error) }}{% endif %}
+  {% if packages %}
+  <form method="post" action="/admin/updates/run">
+  {{ m.csrf_field(csrf) }}
+  <div class="table-wrap"><table class="compact">
+    <thead><tr><th scope="col"><span class="sr-only">{{ _("Select") }}</span></th><th scope="col">{{ _("Package") }}</th><th scope="col">{{ _("Installed") }}</th><th scope="col">{{ _("Candidate") }}</th><th scope="col">{{ _("Repository") }}</th><th scope="col">{{ _("Security") }}</th><th scope="col">{{ _("Held") }}</th><th scope="col">{{ _("Reboot") }}</th><th scope="col">{{ _("Changelog") }}</th></tr></thead>
+    <tbody>
+    {% for p in packages %}
+    <tr>
+      <td><input type="checkbox" name="package" value="{{ p.name }}" aria-label="{{ _("Select %(name)s", name=p.name) }}"></td>
+      <td><code>{{ p.name }}</code>{% if p.arch %} <span class="muted small">{{ p.arch }}</span>{% endif %}</td>
+      <td>{{ p.installed or "-" }}</td>
+      <td>{{ p.candidate }}</td>
+      <td class="small">{{ p.repository }}</td>
+      <td>{% if p.security %}{{ m.status("warn", _("security")) }}{% elif p.security is sameas false %}{{ _("no") }}{% else %}?{% endif %}
+        {% for a in p.advisory_links or [] %}<br><a class="small" href="{{ a.url }}" target="_blank" rel="noopener noreferrer">{{ a.id }}</a>{% endfor %}
+        {% for a in p.advisories or [] %}{% if not (p.advisory_links or [])|selectattr("id", "equalto", a)|list %}<br><span class="small">{{ a }}</span>{% endif %}{% endfor %}</td>
+      <td>{% if p.held %}{{ m.status("off", _("held")) }}<br><span class="small muted">{{ p.hold_reason }}</span>{% endif %}</td>
+      <td class="small">{{ p.reboot_hint }}</td>
+      <td><a href="/admin/updates/changelog?package={{ p.name|urlencode }}">{{ _("View") }}</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <button class="btn" type="submit" name="action" value="selected">{{ _("Update selected") }}</button>
+  <label class="small"><input type="checkbox" name="confirm_held" value="1"> {{ _("I understand: a held package (GPU stack, kernel) can break inference until a reboot or a driver rebuild") }}</label>
+  <button class="btn danger" type="submit" name="action" value="held">{{ _("Update held package") }}</button>
+  </form>
+  {% else %}<p class="muted">{{ _("No pending update in the last list. Refresh it to check again.") }}</p>{% endif %}
+  {% if patches %}
+  <h3>{{ _("Patches") }}</h3>
+  <div class="table-wrap"><table class="compact">
+    <thead><tr><th scope="col">{{ _("Patch") }}</th><th scope="col">{{ _("Category") }}</th><th scope="col">{{ _("Severity") }}</th><th scope="col">{{ _("Status") }}</th><th scope="col">{{ _("Summary") }}</th></tr></thead>
+    <tbody>{% for x in patches %}<tr><td><code>{{ x.name }}</code></td><td>{{ x.category }}</td><td>{{ x.severity }}</td><td>{{ x.status }}</td><td>{{ x.summary }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+</section>
+
+<section class="card" aria-labelledby="h-history">
+  <h2 id="h-history">{{ _("History") }}</h2>
+  {% if history %}
+  <div class="table-wrap"><table class="compact">
+    <thead><tr><th scope="col">{{ _("Run") }}</th><th scope="col">{{ _("Started") }}</th><th scope="col">{{ _("Trigger") }}</th><th scope="col">{{ _("Scope") }}</th><th scope="col">{{ _("Result") }}</th><th scope="col">{{ _("Packages changed") }}</th><th scope="col">{{ _("Reboot required") }}</th></tr></thead>
+    <tbody>{% for r in history %}<tr>
+      <td><a href="/admin/updates/history/{{ r.id }}"><code>{{ r.id }}</code></a></td><td>{{ r.started }}</td><td>{{ r.trigger }}{% if r.actor %} ({{ r.actor }}){% endif %}</td><td>{{ r.scope }}</td>
+      <td>{% if r.result in ("ok", "no-change", "notify") %}{{ m.status("ok", r.result) }}{% elif r.result in ("failed", "aborted") %}{{ m.status("crit", r.result) }}{% else %}{{ m.status("info", r.result or "-") }}{% endif %}</td>
+      <td>{{ r.changed }}</td><td>{{ _("yes") if r.reboot_required else "-" }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted">{{ _("No run yet.") }}</p>{% endif %}
+</section>
+{% endblock %}

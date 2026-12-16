@@ -3,117 +3,117 @@
 {% block title %}{{ c.display_name }}{% endblock %}
 {% block content %}
 <div class="pagehead"><h1>{{ c.display_name }}</h1>
-<p class="muted"><a href="/admin/clients">All clients</a>{% if c.homepage %} · <a href="{{ c.homepage }}" target="_blank" rel="noopener noreferrer">project page</a>{% endif %}{% if c.license %} · license {{ c.license }}{% endif %}{% if c.version_checked %} · version checked {{ c.version_checked }}{% endif %}</p></div>
+<p class="muted"><a href="/admin/clients">{{ _("All clients") }}</a>{% if c.homepage %} · <a href="{{ c.homepage }}" target="_blank" rel="noopener noreferrer">{{ _("project page") }}</a>{% endif %}{% if c.license %} · {{ _("license %(license)s", license=c.license) }}{% endif %}{% if c.version_checked %} · {{ _("version checked %(version)s", version=c.version_checked) }}{% endif %}</p></div>
 
 <section class="card" aria-labelledby="h-support">
-  <h2 id="h-support">Support</h2>
+  <h2 id="h-support">{{ _("Support") }}</h2>
   <table class="compact"><thead><tr>{% for code, api in apis %}<th scope="col">{{ api }}</th>{% endfor %}</tr></thead>
   <tbody><tr>{% for code, api in apis %}<td>{{ m.level(c.support.get(code, "unverified"), level_of) }}</td>{% endfor %}</tr></tbody></table>
-  {% if not c.supported %}{{ m.notice("warn", c.explain) }}{% elif c.support_level == "experimental" %}{{ m.notice("warn", "Experimental: works because third parties document it; the vendor does not support this setup.") }}{% endif %}
+  {% if not c.supported %}{{ m.notice("warn", c.explain) }}{% elif c.support_level == "experimental" %}{{ m.notice("warn", _("Experimental: works because third parties document it; the vendor does not support this setup.")) }}{% endif %}
 </section>
 
 {% if c.supported %}
 <section class="card" aria-labelledby="h-values">
-  <h2 id="h-values">Values to use</h2>
+  <h2 id="h-values">{{ _("Values to use") }}</h2>
   <form method="get" action="/admin/clients/{{ c.name }}" class="row">
-    <label for="model">Model</label>
+    <label for="model">{{ _("Model") }}</label>
     <select id="model" name="model">{% for mname in ep.models %}<option{% if mname == model %} selected{% endif %}>{{ mname }}</option>{% else %}<option>{{ model }}</option>{% endfor %}</select>
-    <label for="token_path">Token file on the workstation</label>
+    <label for="token_path">{{ _("Token file on the workstation") }}</label>
     <input id="token_path" name="token_path" value="{{ token_path }}" size="40" maxlength="255" pattern="/[A-Za-z0-9._/\-]+">
-    <button class="btn" type="submit">Update</button>
+    <button class="btn" type="submit">{{ _("Update") }}</button>
   </form>
   <dl class="kv">
-    <dt>OpenAI base URL</dt><dd><code id="v-openai">{{ ep.openai }}</code> <button class="btn small" type="button" data-copy="v-openai">Copy</button></dd>
-    <dt>Anthropic base URL</dt><dd><code id="v-base">{{ ep.base }}</code> <button class="btn small" type="button" data-copy="v-base">Copy</button></dd>
-    <dt>Protocol used</dt><dd><code>{{ c.required_api }}</code></dd>
-    <dt>Model</dt><dd><code>{{ model }}</code></dd>
-    {% if c.token_env %}<dt>Token variables</dt><dd>{% for v in c.token_env %}<code>{{ v }}</code> {% endfor %}<span class="muted small">(filled from the token file by the wrapper)</span></dd>{% endif %}
+    <dt>{{ _("OpenAI base URL") }}</dt><dd><code id="v-openai">{{ ep.openai }}</code> <button class="btn small" type="button" data-copy="v-openai">{{ _("Copy") }}</button></dd>
+    <dt>{{ _("Anthropic base URL") }}</dt><dd><code id="v-base">{{ ep.base }}</code> <button class="btn small" type="button" data-copy="v-base">{{ _("Copy") }}</button></dd>
+    <dt>{{ _("Protocol used") }}</dt><dd><code>{{ c.required_api }}</code></dd>
+    <dt>{{ _("Model") }}</dt><dd><code>{{ model }}</code></dd>
+    {% if c.token_env %}<dt>{{ _("Token variables") }}</dt><dd>{% for v in c.token_env %}<code>{{ v }}</code> {% endfor %}<span class="muted small">{{ _("(filled from the token file by the wrapper)") }}</span></dd>{% endif %}
   </dl>
   {% if c.env %}
-  <h3>Environment</h3>
+  <h3>{{ _("Environment") }}</h3>
   <pre id="env" class="snippet">{% for k, v in c.env.items() %}export {{ k }}={{ v|tojson }}
 {% endfor %}</pre>
-  <button class="btn small" type="button" data-copy="env">Copy</button>
+  <button class="btn small" type="button" data-copy="env">{{ _("Copy") }}</button>
   {% endif %}
 </section>
 {% endif %}
 
 <section class="card" aria-labelledby="h-steps">
-  <h2 id="h-steps">Setup steps</h2>
+  <h2 id="h-steps">{{ _("Setup steps") }}</h2>
   <ol>{% for step in c.steps %}<li>{{ md(step) }}</li>{% endfor %}</ol>
 </section>
 
 {% if c.supported %}
 <section class="card{% if secret %} card-danger{% endif %}" aria-labelledby="h-token">
-  <h2 id="h-token">Token for this client</h2>
+  <h2 id="h-token">{{ _("Token for this client") }}</h2>
   {% if secret %}
-    <p><span class="st st-warn"><span aria-hidden="true">&#9888;</span> Copy it now</span>: shown <strong>only once</strong>, stored hashed. Save it in <code>{{ token_path }}</code> on the workstation (<code>chmod 600</code>).</p>
+    <p><span class="st st-warn"><span aria-hidden="true">&#9888;</span> {{ _("Copy it now") }}</span> {{ _("— shown <strong>only once</strong>, stored hashed.") }} {{ _("Save it in %(path)s on the workstation (%(command)s).", path=m.code(token_path), command=m.code("chmod 600")) }}</p>
     <pre class="secret"><code id="secret">{{ secret }}</code></pre>
-    <button class="btn primary" type="button" data-copy="secret">Copy token</button>
-    <p class="muted small">Token id <code>{{ record.id }}</code>, label <code>{{ record.client }}</code>.</p>
+    <button class="btn primary" type="button" data-copy="secret">{{ _("Copy token") }}</button>
+    <p class="muted small">{{ _("Token id %(id)s, label %(label)s.", id=m.code(record.id), label=m.code(record.client)) }}</p>
   {% else %}
-  <form method="post" action="/admin/clients/{{ c.name }}/token" class="row" data-confirm="Create a new API token for {{ c.display_name }}?">
+  <form method="post" action="/admin/clients/{{ c.name }}/token" class="row" data-confirm="{{ _("Create a new API token for %(client)s?", client=c.display_name) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf }}">
     <input type="hidden" name="model" value="{{ model }}">
     <input type="hidden" name="token_path" value="{{ token_path }}">
-    <label for="label">Workstation / user label (optional)</label>
-    <input id="label" name="label" maxlength="40" pattern="[A-Za-z0-9._\-]*" placeholder="alice-laptop">
-    <button class="btn primary" type="submit">Create a token for this client</button>
+    <label for="label">{{ _("Workstation / user label (optional)") }}</label>
+    <input id="label" name="label" maxlength="40" pattern="[A-Za-z0-9._\-]*" placeholder="{{ _("e.g. %(example)s", example="alice-laptop") }}">
+    <button class="btn primary" type="submit">{{ _("Create a token for this client") }}</button>
   </form>
   {% endif %}
 </section>
 {% endif %}
 
 <section class="card" aria-labelledby="h-files">
-  <h2 id="h-files">Settings files</h2>
+  <h2 id="h-files">{{ _("Settings files") }}</h2>
   {% if c.files %}
   <div class="table-wrap"><table>
-    <thead><tr><th scope="col">File</th><th scope="col">Install at</th><th scope="col">Mode</th><th scope="col">Purpose</th><th scope="col">Download</th></tr></thead>
+    <thead><tr><th scope="col">{{ _("File") }}</th><th scope="col">{{ _("Install at") }}</th><th scope="col">{{ _("Mode") }}</th><th scope="col">{{ _("Purpose") }}</th><th scope="col">{{ _("Download") }}</th></tr></thead>
     <tbody>
     {% for f in c.files %}
       <tr><td><code>{{ f.name }}</code></td><td><code>{{ f.target }}</code></td><td>{{ f.mode }}</td><td>{{ f.description or f.format }}</td>
       <td>
-        <a class="btn small" href="/admin/clients/{{ c.name }}/files/{{ f.index }}?model={{ model|urlencode }}&amp;token_path={{ token_path|urlencode }}" download>Download (token file reference)</a>
+        <a class="btn small" href="/admin/clients/{{ c.name }}/files/{{ f.index }}?model={{ model|urlencode }}&amp;token_path={{ token_path|urlencode }}" download>{{ _("Download (token file reference)") }}</a>
         {% if secret %}
         <form method="post" action="/admin/clients/{{ c.name }}/files/{{ f.index }}" class="row">
           <input type="hidden" name="csrf_token" value="{{ csrf }}">
           <input type="hidden" name="token" value="{{ secret }}">
           <input type="hidden" name="model" value="{{ model }}">
           <input type="hidden" name="token_path" value="{{ token_path }}">
-          <label class="small"><input type="checkbox" name="embed" value="1" required> embed the token in the file</label>
-          <button class="btn small danger" type="submit">Download with token</button>
+          <label class="small"><input type="checkbox" name="embed" value="1" required> {{ _("embed the token in the file") }}</label>
+          <button class="btn small danger" type="submit">{{ _("Download with token") }}</button>
         </form>
         {% endif %}
       </td></tr>
     {% endfor %}
     {% if secret %}
-      <tr><td><code>token</code></td><td><code>{{ token_path }}</code></td><td>600</td><td>the token itself</td><td>
+      <tr><td><code>token</code></td><td><code>{{ token_path }}</code></td><td>600</td><td>{{ _("the token itself") }}</td><td>
         <form method="post" action="/admin/clients/{{ c.name }}/files/token" class="row">
           <input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="token" value="{{ secret }}"><input type="hidden" name="token_path" value="{{ token_path }}">
-          <label class="small"><input type="checkbox" name="embed" value="1" required> embed the token in the file</label>
-          <button class="btn small danger" type="submit">Download token file</button>
+          <label class="small"><input type="checkbox" name="embed" value="1" required> {{ _("embed the token in the file") }}</label>
+          <button class="btn small danger" type="submit">{{ _("Download token file") }}</button>
         </form></td></tr>
     {% endif %}
     </tbody>
   </table></div>
-  <p class="muted small">By default files reference the token file and never contain the secret. Embedding the token is an explicit choice: anyone who reads the file can use the API (the download is audited). Treat such files like passwords.</p>
+  <p class="muted small">{{ _("By default files reference the token file and never contain the secret.") }} {{ _("Embedding the token is an explicit choice: anyone who reads the file can use the API (the download is audited). Treat such files like passwords.") }}</p>
   {% else %}
-    {{ m.notice("info", "No settings file can be generated: " ~ c.files_reason) }}
+    {{ m.notice("info", _("No settings file can be generated: %(reason)s", reason=c.files_reason)) }}
   {% endif %}
 </section>
 
 {% if c.supported %}
 <section class="card" aria-labelledby="h-check">
-  <h2 id="h-check">Backend compatibility</h2>
-  <p>Runs the protocol checks this client needs (models list, chat, streaming, tool calls...) against this server with a temporary token, as a background job.</p>
-  <p><span class="badge warn">API conformance only — not a client validation</span></p>
-  {{ m.action_form("/admin/clients/" ~ c.name ~ "/check", csrf, "Test backend compatibility for this client", {"model": model}, confirm="Run the backend checks with model " ~ model ~ "? This sends a few short requests to the model.") }}
+  <h2 id="h-check">{{ _("Backend compatibility") }}</h2>
+  <p>{{ _("Runs the protocol checks this client needs (models list, chat, streaming, tool calls...) against this server with a temporary token, as a background job.") }}</p>
+  <p><span class="badge warn">{{ _("API conformance only — not a client validation") }}</span></p>
+  {{ m.action_form("/admin/clients/" ~ c.name ~ "/check", csrf, _("Test backend compatibility for this client"), {"model": model}, confirm=gettext("Run the backend checks with model %(model)s? This sends a few short requests to the model.", model=model)) }}
 </section>
 {% endif %}
 
 <div class="grid">
-{% if c.limitations %}<section class="card"><h2>Limitations</h2><ul>{% for l in c.limitations %}<li>{{ md(l) }}</li>{% endfor %}</ul></section>{% endif %}
-{% if c.unverified %}<section class="card"><h2>Not verified</h2><ul>{% for u in c.unverified %}<li>{{ md(u) }}</li>{% endfor %}</ul></section>{% endif %}
-{% if c.sources %}<section class="card"><h2>Sources</h2><ul>{% for src in c.sources %}<li>{% if src.startswith("https://") %}<a href="{{ src }}" target="_blank" rel="noopener noreferrer">{{ src }}</a>{% else %}{{ src }}{% endif %}</li>{% endfor %}</ul></section>{% endif %}
+{% if c.limitations %}<section class="card"><h2>{{ _("Limitations") }}</h2><ul>{% for l in c.limitations %}<li>{{ md(l) }}</li>{% endfor %}</ul></section>{% endif %}
+{% if c.unverified %}<section class="card"><h2>{{ _("Not verified") }}</h2><ul>{% for u in c.unverified %}<li>{{ md(u) }}</li>{% endfor %}</ul></section>{% endif %}
+{% if c.sources %}<section class="card"><h2>{{ _("Sources") }}</h2><ul>{% for src in c.sources %}<li>{% if src.startswith("https://") %}<a href="{{ src }}" target="_blank" rel="noopener noreferrer">{{ src }}</a>{% else %}{{ src }}{% endif %}</li>{% endfor %}</ul></section>{% endif %}
 </div>
 {% endblock %}

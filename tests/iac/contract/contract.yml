@@ -11,16 +11,98 @@
   hosts: ai-node-01
   connection: local
   gather_facts: false
+  # TEST-ONLY vault (run.sh passes --vault-password-file tests/iac/vault-test-password).
+  vars_files:
+    - vault-test.yml
   vars:
     roles_dir: "{{ playbook_dir }}/../../../ansible/collections/ansible_collections/localai/infra/roles"
     out: "{{ lookup('ansible.builtin.env', 'LOCALAI_CONTRACT_OUT') }}"
     tool_python: "{{ lookup('ansible.builtin.env', 'LOCALAI_TOOL_PYTHON') }}"
     checker: "{{ roles_dir }}/tool/files/localai_config_check.py"
-    roles_with_specs: [common, preflight, tool, config, server, models, tuning, monitoring, webconsole, clients, verify, backup]
+    roles_with_specs: [common, preflight, tool, config, server, models, tuning, monitoring, webconsole, chat, clients, verify, backup]
+    # Roles with a required, per-run variable: not validated against the example inventory.
+    run_spec_roles: [uninstall]
+    positive_cases:
+      - {role: uninstall, args: {localai_uninstall_confirm: srv1, localai_uninstall_components: [chat], localai_uninstall_keep_data: true}}
+      - {role: uninstall, args: {localai_uninstall_confirm: srv1, localai_uninstall_components: [chat, web]}}
+      - {role: uninstall, args: {localai_uninstall_confirm: srv1, localai_uninstall_components: [security]}}
+      - {role: config, args: {localai_security_scan_schedule: "off"}}
+      - {role: config, args: {localai_web_default_language: fr, localai_chat_default_language: en}}
+      - role: config
+        args: {localai_updates_mode: security, localai_updates_schedule: "04:30", localai_updates_hold_gpu_stack: true,
+               localai_updates_hold: [docker-ce], localai_updates_reboot: when-required}
+      - {role: config, args: {localai_updates_mode: "off"}}
+      - role: common
+        args: {localai_timezone: Europe/Paris, localai_ntp_enabled: true, localai_ntp_servers: [ntp1.example.org, 10.0.0.1],
+               localai_ntp_client: chrony, localai_time_display: server}
+      - {role: uninstall, args: {localai_uninstall_confirm: srv1}}
+      - role: chat
+        args:
+          localai_chat_sso_enabled: true
+          localai_chat_sso_issuer: https://idp.example.org/realms/acme
+          localai_chat_sso_client_id: local-ai-chat
+          localai_chat_sso_group_mapping: {ai-users: [chat-users]}
+          localai_chat_sso_mfa: idp
+          localai_chat_sso_provisioning: jit+pull
+          localai_chat_sso_sync_adapter: keycloak
+          localai_chat_sso_sync_interval_minutes: 30
+          localai_chat_sso_extra: {scopes: [openid, email]}
+          localai_chat_sso_client_secret: "{{ vault_contract_admin_password }}"
+          localai_chat_sso_replace_secrets: true
+      - role: common
+        args:
+          localai_cve_alert_enabled: false
+          localai_cve_alert_min_severity: critical
+          localai_cve_alert_digest: false
+          localai_cve_alert_max_per_day: 12
+          localai_cve_alert_include_models: false
+          localai_smtp_alert_recipients: [soc@example.org]
+          localai_admins: [{username: bob, password: x, email: bob@example.org}]
     negative_cases:
+      - {role: uninstall, args: {localai_uninstall_components: [chat]}}
+      - {role: uninstall, args: {localai_uninstall_confirm: srv1, localai_uninstall_components: [chatbot]}}
+      - {role: uninstall, args: {localai_uninstall_confirm: srv1, localai_uninstall_keep_data: sometimes}}
       - {role: common, args: {localai_runtimes: [bogus]}}
       - {role: common, args: {localai_web_tls_mode: selfsigned}}
       - {role: common, args: {localai_tuning_profile: extreme}}
+      - {role: common, args: {localai_chat_frontend: chatgpt}}
+      - {role: common, args: {localai_chat_port: https}}
+      - {role: common, args: {localai_chat_enabled: maybe}}
+      - {role: config, args: {localai_chat_settings: {container_engine: lxc}}}
+      - {role: config, args: {localai_chat_settings: {theme: dark}}}
+      - {role: common, args: {localai_chat_mfa: always}}
+      - {role: common, args: {localai_admin_mfa: sometimes}}
+      - {role: common, args: {localai_smtp_security: ssl}}
+      - {role: common, args: {localai_smtp_port: smtp}}
+      - {role: common, args: {localai_cve_alert_min_severity: severe}}
+      - {role: config, args: {localai_security_scan_schedule: hourly}}
+      - {role: config, args: {localai_web_default_language: klingon}}
+      - {role: common, args: {localai_ntp_client: ntpd}}
+      - {role: config, args: {localai_updates_notify: true}}
+      - {role: config, args: {localai_component_check: {tool_source: ftp}}}
+      - {role: config, args: {localai_component_pins: [llama_cpp]}}
+      - {role: config, args: {localai_updates_min_free_mb: lots}}
+      - {role: config, args: {localai_updates_mode: nightly}}
+      - {role: config, args: {localai_updates_reboot: always}}
+      - {role: config, args: {localai_updates_hold_kernel: perhaps}}
+      - {role: common, args: {localai_time_display: local}}
+      - {role: common, args: {localai_ntp_enabled: sometimes}}
+      - {role: common, args: {localai_ntp_servers: {primary: ntp1.example.org}}}
+      - {role: config, args: {localai_chat_default_language: fr_FR}}
+      - {role: common, args: {localai_cve_alert_max_per_day: many}}
+      - {role: common, args: {localai_cve_alert_enabled: auto}}
+      - {role: common, args: {localai_cve_alert_digest: weekly}}
+      - {role: chat, args: {localai_chat_sso_enabled: maybe}}
+      - {role: chat, args: {localai_chat_sso_mfa: totp}}
+      - {role: chat, args: {localai_chat_sso_provisioning: scim}}
+      - {role: chat, args: {localai_chat_sso_sync_adapter: azure}}
+      - {role: chat, args: {localai_chat_sso_extra: scopes}}
+      - {role: chat, args: {localai_chat_sso_replace_secrets: sometimes}}
+      - {role: chat, args: {localai_chat_users: [{username: alice, first_name: A, last_name: M}]}}
+      - {role: chat, args: {localai_chat_users: [{email: a@example.org, first_name: A, last_name: M}]}}
+      - {role: chat, args: {localai_chat_users: [{username: alice, email: a@example.org, first_name: A, last_name: M, mfa_required: perhaps}]}}
+      - {role: chat, args: {localai_chat_users: [{username: alice, email: a@example.org, first_name: A, last_name: M, role: admin}]}}
+      - {role: chat, args: {localai_chat_groups: [{allowed_models: [qwen]}]}}
       - {role: common, args: {localai_models: [{alias: no-id}]}}
       - {role: common, args: {localai_models: [{id: x, runtime: tgi}]}}
       - {role: config, args: {localai_server: {bind_addr: 127.0.0.1}}}
@@ -57,6 +139,21 @@
                   | zip(specs[item].keys() | select('in', hostvars[inventory_hostname]) | map('extract', hostvars[inventory_hostname]) | list)) }}
       loop: "{{ roles_with_specs }}"
 
+    - name: Load the argument specs of the per-run roles
+      ansible.builtin.set_fact:
+        specs: >-
+          {{ specs | combine({item: (lookup('ansible.builtin.file', roles_dir ~ '/' ~ item ~ '/meta/argument_specs.yml')
+                                     | from_yaml).argument_specs.main.options}) }}
+      loop: "{{ run_spec_roles }}"
+
+    - name: Validate the positive cases (each must be accepted)
+      ansible.builtin.validate_argument_spec:
+        argument_spec: "{{ specs[item.role] }}"
+        provided_arguments: "{{ item.args }}"
+      loop: "{{ positive_cases }}"
+      loop_control:
+        label: "{{ item.role }}: {{ item.args | to_json }}"
+
     - name: Validate the negative cases (each must be rejected)
       ansible.builtin.validate_argument_spec:
         argument_spec: "{{ specs[item.role] }}"
@@ -77,6 +174,49 @@
       loop_control:
         label: "{{ item.item.role }}: {{ item.item.args | to_json }}"
 
+    - name: Load the inline !vault test value
+      ansible.builtin.include_vars:
+        file: inline-secret.yml
+
+    - name: Secret from a vault file is accepted by the preflight
+      ansible.builtin.include_role:
+        name: localai.infra.preflight
+        tasks_from: secrets
+      vars:
+        localai_web_admin_password: "{{ vault_contract_admin_password }}"
+        localai_chat_sso_client_secret: "{{ vault_contract_admin_password }}"
+        localai_chat_users: "{{ contract_inline_users }}"
+
+    - name: Plaintext secrets are refused by the preflight
+      block:
+        - name: Run the secret check with a plaintext password
+          ansible.builtin.include_role:
+            name: localai.infra.preflight
+            tasks_from: secrets
+          vars:
+            localai_smtp_password: "plaintext-in-inventory"
+            localai_admins: [{username: bob, password: "also-plaintext"}]
+            localai_chat_sso_client_secret: "sso-plaintext"
+
+        - name: Record that the plaintext secret was accepted (a defect)
+          ansible.builtin.set_fact:
+            plaintext_accepted: true
+      rescue:
+        - name: Record the refusal
+          ansible.builtin.set_fact:
+            plaintext_refused: "{{ ansible_failed_result.msg | default('') }}"
+
+    - name: Check the secret policy verdicts
+      ansible.builtin.assert:
+        that:
+          - not (plaintext_accepted | default(false))
+          - plaintext_refused is search('localai_smtp_password')
+          - plaintext_refused is search('localai_admins\\[bob\\].password')
+          - plaintext_refused is search('localai_chat_sso_client_secret')
+          - plaintext_refused is not search('plaintext-in-inventory')
+          - plaintext_refused is not search('sso-plaintext')
+        fail_msg: "secret policy: {{ plaintext_refused | default('accepted') }}"
+
     - name: Render config.yaml from the example inventory
       ansible.builtin.include_role:
         name: localai.infra.config
@@ -90,6 +230,24 @@
         tasks_from: render
       vars:
         localai_config_render_dest: "{{ out }}/config-full.yaml"
+        localai_security_scan_schedule: "off"
+        localai_web_default_language: fr
+        localai_chat_default_language: de
+        localai_timezone: Europe/Paris
+        localai_ntp_enabled: true
+        localai_ntp_servers: [ntp1.example.org, 10.0.0.1]
+        localai_ntp_client: chrony
+        localai_time_display: browser
+        localai_updates_mode: all
+        localai_updates_schedule: "04:30"
+        localai_updates_hold: [docker-ce]
+        localai_updates_reboot: when-required
+        localai_updates_reboot_window: "04:00-05:00"
+        localai_updates_notify: errors
+        localai_updates_random_delay_minutes: 30
+        localai_updates_restart_services: false
+        localai_model_revisions: {qwen3-8b-gguf: "0123456789abcdef0123456789abcdef01234567"}
+        localai_component_check: {enabled: true, tool_source: pypi, cache_hours: 6}
         localai_runtimes: [vllm, llama.cpp, ollama]
         localai_models:
           - {id: qwen3-8b-gguf, runtime: llama.cpp, quantization: Q4_K_M, context_length: 16384, alias: qwen}
@@ -116,6 +274,19 @@
           loki_retention: 2160h
         localai_security: {require_token: true, allow_pickle: [], allow_remote_code: [], enforce_min_versions: true, token_bytes: 48}
         localai_clients: {base_url: "https://ai.example.org:8443", default_model: qwen, max_context_tokens: 65536}
+        localai_chat_enabled: true
+        localai_chat_frontend: openwebui
+        localai_chat_port: 8444
+        localai_chat_mfa: required
+        localai_chat_settings: {history_retention_days: 30, default_models: [qwen], container_engine: podman, session_idle_minutes: 30}
+
+    - name: Render config.yaml with the chat disabled
+      ansible.builtin.include_role:
+        name: localai.infra.config
+        tasks_from: render
+      vars:
+        localai_config_render_dest: "{{ out }}/config-nochat.yaml"
+        localai_chat_enabled: false
 
     - name: Render config.yaml with a value only the tool's schema can reject
       ansible.builtin.include_role:
@@ -125,11 +296,161 @@
         localai_config_render_dest: "{{ out }}/config-invalid.yaml"
         localai_server: {bind_address: not-an-ip}
         localai_monitoring: {prometheus_retention: 30 days}
+        localai_model_revisions: {qwen3-8b-gguf: main}
+        localai_component_pins: {caddy: {version: "2.10.0"}}
+
+    - name: Render config.yaml with a chat port the schema refuses (the console's 9443)
+      ansible.builtin.include_role:
+        name: localai.infra.config
+        tasks_from: render
+      vars:
+        localai_config_render_dest: "{{ out }}/config-chatclash.yaml"
+        localai_chat_port: 9443
+
+    - name: Render the AI policy and API front settings (valid)
+      ansible.builtin.include_role:
+        name: localai.infra.config
+        tasks_from: render_ai
+      vars:
+        localai_config_render_dir: "{{ out }}/ai-valid"
+        localai_model_presets:
+          "qwen3-8b-gguf": {temperature: 0.6, top_p: 0.95, max_tokens: 4096, enforce: [temperature]}
+          "llama-*": {temperature: 0.2, system_prompt: "Answer briefly."}
+        localai_api_routing: {disabled_models: [old-model]}
+        localai_api_limits:
+          per_token: {requests_per_minute: 120, tokens_per_minute: 200000, max_concurrent: 4}
+          groups: {interns: {requests_per_minute: 20}}
+          max_output_tokens: 8192
+          models: {qwen3-8b-gguf: {max_concurrent: 2, queue_length: 10, queue_timeout_seconds: 60}}
+        localai_model_aliases: {"gpt-4o*": qwen3-8b-gguf, "claude-*": qwen3-8b-gguf}
+        localai_api_front_settings: {max_concurrent_streams: 4}
+
+    - name: Render the AI policy and API front settings (values only the tool rejects)
+      ansible.builtin.include_role:
+        name: localai.infra.config
+        tasks_from: render_ai
+      vars:
+        localai_config_render_dir: "{{ out }}/ai-invalid"
+        localai_model_presets: {"qwen3-8b-gguf": {temperature: 5}}
+        localai_api_limits: {per_token: {requests_per_minute: -1}}
+        localai_model_aliases: {"gpt-*": "qwen*"}
+
+    - name: Validate the AI files with the tool's schema
+      ansible.builtin.command:
+        argv: ["{{ tool_python }}", "{{ checker }}", "{{ item.cmd }}", "{{ out }}/{{ item.file }}"]
+      loop:
+        - {cmd: validate-policy, file: ai-valid/ai-policy.yaml}
+        - {cmd: validate-api-front, file: ai-valid/api-front.yaml}
+        - {cmd: validate-policy, file: ai-invalid/ai-policy.yaml}
+        - {cmd: validate-api-front, file: ai-invalid/api-front.yaml}
+      register: ai_schema
+      changed_when: false
+      failed_when: false
+
+    - name: Compile typed runtime parameters with the tool (valid, then out of range)
+      ansible.builtin.command:
+        argv: ["{{ tool_python }}", "{{ checker }}", compile-params]
+        stdin: "{{ item | to_json }}"
+      loop:
+        - {params: {llama.cpp: {ctx_size: 8192, parallel: 4}, ollama: {keep_alive: 10m}}, settings: {llama_cpp: {models_max: 2, extra_args: [--threads, "8"]}}}
+        - {params: {llama.cpp: {ctx_size: -5}}}
+        - {params: {tgi: {x: 1}}}
+      register: params_out
+      changed_when: false
+      failed_when: false
+
+    - name: Check the AI verdicts
+      vars:
+        policy: "{{ (ai_schema.results[0].stdout | from_json).effective }}"
+        api: "{{ (ai_schema.results[1].stdout | from_json).effective }}"
+        compiled: "{{ (params_out.results[0].stdout | from_json).runtimes }}"
+      ansible.builtin.assert:
+        that:
+          - ai_schema.results[0].rc == 0 and ai_schema.results[1].rc == 0
+          - ai_schema.results[2].rc == 5 and ai_schema.results[3].rc == 5
+          - ai_schema.results[2].stdout is search('temperature')
+          - policy.presets['qwen3-8b-gguf'].temperature == 0.6
+          - policy.limits.groups.interns.requests_per_minute == 20
+          - policy.routing.disabled_models == ['old-model']
+          - api.model_map['claude-*'] == 'qwen3-8b-gguf' and api.max_concurrent_streams == 4
+          - params_out.results[0].rc == 0
+          - compiled.llama_cpp.models_max == 2
+          - "'--ctx-size' in compiled.llama_cpp.extra_args and '--threads' in compiled.llama_cpp.extra_args"
+          - compiled.ollama.keep_alive == '10m'
+          - params_out.results[1].rc == 5 and params_out.results[2].rc == 5
+        fail_msg: "{{ ai_schema.results | map(attribute='stdout') | list }} / {{ params_out.results | map(attribute='stdout') | list }}"
+
+    - name: Start an empty preflight check list
+      ansible.builtin.set_fact:
+        localai_preflight_checks: []
+
+    - name: Check each time zone against the zoneinfo of this machine
+      ansible.builtin.include_role:
+        name: localai.infra.preflight
+        tasks_from: timezone
+      vars:
+        localai_timezone: "{{ zone }}"
+      loop: [Europe/Paris, UTC, Mars/Olympus_Mons, ../../etc/passwd, Europe]
+      loop_control:
+        loop_var: zone
+
+    # set_fact accumulates the checks over the loop (one per zone, in order).
+    - name: Check the time zone verdicts (known zones pass, others and traversal fail)
+      ansible.builtin.assert:
+        that:
+          - localai_preflight_checks | map(attribute='status') | list == ['pass', 'pass', 'fail', 'fail', 'fail']
+        fail_msg: "{{ localai_preflight_checks | to_json }}"
+
+    - name: Render the SSO settings of each case
+      ansible.builtin.include_role:
+        name: localai.infra.chat
+        tasks_from: render_sso
+      vars:
+        localai_chat_sso_render_dest: "{{ out }}/sso-{{ sso_case.name }}.yaml"
+        localai_chat_sso_enabled: "{{ sso_case.vars.enabled | default(false) }}"
+        localai_chat_sso_issuer: "{{ sso_case.vars.issuer | default(none) }}"
+        localai_chat_sso_client_id: "{{ sso_case.vars.client_id | default(none) }}"
+        localai_chat_sso_allow_local_login: "{{ sso_case.vars.allow_local_login | default(true) }}"
+        localai_chat_sso_provisioning: "{{ sso_case.vars.provisioning | default(none) }}"
+        localai_chat_sso_sync_adapter: "{{ sso_case.vars.sync_adapter | default(none) }}"
+        localai_chat_sso_sync_client_id: "{{ sso_case.vars.sync_client_id | default(none) }}"
+        localai_chat_sso_group_mapping: "{{ sso_case.vars.group_mapping | default(none) }}"
+      loop:
+        - {name: default, vars: {}}
+        - name: valid
+          vars: {enabled: true, issuer: "https://sso.example.org/realms/acme", client_id: local-ai-chat,
+                 provisioning: jit+pull, sync_adapter: keycloak, sync_client_id: local-ai-sync,
+                 group_mapping: {ai-users: [chat-users]}}
+        - {name: no-issuer, vars: {enabled: true, client_id: local-ai-chat}}
+        - {name: http-issuer, vars: {enabled: true, issuer: "http://sso.example.org/realms/acme", client_id: c}}
+        - {name: no-break-glass, vars: {enabled: true, issuer: "https://sso.example.org/realms/acme", client_id: c, allow_local_login: false}}
+      loop_control:
+        loop_var: sso_case
+        label: "{{ sso_case.name }}"
+
+    - name: Validate the SSO settings with the tool's schema
+      ansible.builtin.command:
+        argv: ["{{ tool_python }}", "{{ checker }}", validate-sso, "{{ out }}/sso-{{ item }}.yaml"]
+      loop: [default, valid, no-issuer, http-issuer, no-break-glass]
+      register: sso_schema
+      changed_when: false
+      failed_when: false
+
+    - name: Check the SSO verdicts (valid accepted, inconsistent refused)
+      ansible.builtin.assert:
+        that:
+          - sso_schema.results[0].rc == 0 and sso_schema.results[1].rc == 0
+          - (sso_schema.results[1].stdout | from_json).effective.sync.adapter == 'keycloak'
+          - (sso_schema.results[1].stdout | from_json).effective.group_mapping['ai-users'] == ['chat-users']
+          - sso_schema.results[2].rc == 5 and sso_schema.results[2].stdout is search('issuer')
+          - sso_schema.results[3].rc == 5
+          - sso_schema.results[4].rc == 5 and sso_schema.results[4].stdout is search('break_glass')
+        fail_msg: "{{ sso_schema.results | map(attribute='stdout') | list }}"
 
     - name: Validate the rendered files with the tool's schema
       ansible.builtin.command:
         argv: ["{{ tool_python }}", "{{ checker }}", validate, "{{ out }}/{{ item }}"]
-      loop: [config-example.yaml, config-full.yaml, config-invalid.yaml]
+      loop: [config-example.yaml, config-full.yaml, config-invalid.yaml, config-nochat.yaml, config-chatclash.yaml]
       register: schema
       changed_when: false
       failed_when: false
@@ -143,10 +464,28 @@
           - verdicts['config-example.yaml'] == 0
           - verdicts['config-full.yaml'] == 0
           - verdicts['config-invalid.yaml'] == 5
+          - verdicts['config-nochat.yaml'] == 0
+          - verdicts['config-chatclash.yaml'] == 5
+          - schema.results[4].stdout is search('chat.public_port')
+          - full.chat.enabled and full.chat.frontend == 'openwebui' and full.chat.public_port == 8444
+          - full.chat.history_retention_days == 30 and full.chat.container_engine == 'podman'
+          - full.chat.mfa == 'required'
+          - not (schema.results[3].stdout | from_json).effective.chat.enabled
           - schema.results[2].stdout is search('bind_address')
           - schema.results[2].stdout is search('prometheus_retention')
+          - schema.results[2].stdout is search('model_revisions')
+          - schema.results[2].stdout is search('pins.caddy')
           - full.runtimes.default == 'vllm'
           - full.runtimes.ollama.enabled
           - full.models.selected | length == 2
           - full.monitoring.gpu_exporter == 'dcgm'
+          - full.security.scan_schedule == 'off'
+          - full.time.timezone == 'Europe/Paris' and full.time.ntp.client == 'chrony' and full.time.display == 'browser'
+          - full.time.ntp.servers == ['ntp1.example.org', '10.0.0.1']
+          - full.updates.mode == 'all' and full.updates.reboot == 'when-required' and full.updates.notify == 'errors'
+          - full.updates.hold == ['docker-ce']
+          - full.web.default_language == 'fr' and full.chat.default_language == 'de'
+          - full.updates.random_delay_minutes == 30 and not full.updates.restart_services
+          - full.components.model_revisions['qwen3-8b-gguf'] == '0123456789abcdef0123456789abcdef01234567'
+          - full.components.check.tool_source == 'pypi'
         fail_msg: "{{ verdicts }} / {{ schema.results | map(attribute='stdout') | list }}"

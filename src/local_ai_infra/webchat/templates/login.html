@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Log in") }}{% endblock %}
+{% set body_class = "narrow" %}
+{% block body %}
+<main class="card">
+  <h1>{{ _("Log in") }}</h1>
+  {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if sso.enabled %}
+  <p><a class="button sso" id="sso-login" href="/_auth/sso/start?next={{ next|urlencode }}">{{ _("Sign in with %(provider)s", provider=sso.display_name) }}</a></p>
+  {% endif %}
+  {% if show_local is not defined or show_local %}
+  {% if sso.enabled %}<p class="muted">{{ _("Or use a local account:") }}</p>{% else %}
+  <p class="muted">{{ _("Use the account your administrator created for you.") }}</p>{% endif %}
+  <form method="post" action="/_auth/login" autocomplete="on">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    {% if local_only %}<input type="hidden" name="local" value="1">{% endif %}
+    <label>{{ _("User name or e-mail") }} <input name="username" value="{{ username or '' }}" autocomplete="username" autocapitalize="none" spellcheck="false" required{% if not sso.enabled %} autofocus{% endif %}></label>
+    <label>{{ _("Password") }} <input type="password" name="password" autocomplete="current-password" required></label>
+    <button type="submit">{{ _("Log in") }}</button>
+  </form>
+  <p class="muted small">{{ _("First time here? Open the invitation link you received.") }}
+    <a href="/_auth/guide">{{ _("Help") }}</a></p>
+  {% else %}
+  <p class="muted small"><a href="/_auth/login?local=1&amp;next={{ next|urlencode }}">{{ _("Local account (administrators only)") }}</a> &middot; <a href="/_auth/guide">{{ _("Help") }}</a></p>
+  {% endif %}
+</main>
+{% endblock %}

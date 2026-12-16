@@ -1,0 +1,49 @@
+---
+# Chat groups and accounts through `local-ai chat groups|users add`. The chat front end is
+# installed by `local-ai install` (role server, localai_chat_* of role common). Groups and
+# accounts are created once: existing ones are never modified by Ansible (models, groups,
+# names, passwords, 2FA are then managed in the console, /admin/chat-users).
+#
+# Groups: {name, allowed_models, mfa_required}.
+# Users: {username, email, first_name, last_name, groups, allowed_models, mfa_required,
+# password}. The password (Ansible Vault) is written 0600 to a temporary file passed with
+# --password-file and removed right after; without a password the tool e-mails an
+# invitation (--invite, needs SMTP). Personal API tokens are NOT managed here: they belong
+# to the user and are shown once.
+localai_chat_groups: []
+localai_chat_users: []
+
+# Optional single sign-on for chat users (OIDC, e.g. Keycloak; docs/administration/sso.md
+# section 4), applied with `local-ai chat sso set` (validated by the tool, only the values
+# that differ). Local accounts stay the default (enabled: false). null = not declared: the
+# value set in the console (/admin/sso) or the tool default is kept.
+localai_chat_sso_enabled: false
+localai_chat_sso_issuer: null              # https://sso.example.org/realms/acme
+localai_chat_sso_client_id: null
+localai_chat_sso_display_name: null        # login button label
+localai_chat_sso_base_url: null            # public URL of the chat (redirect URI base)
+localai_chat_sso_group_mapping: null       # {IdP group or role: [local groups]}
+localai_chat_sso_default_groups: null
+localai_chat_sso_allow_local_login: true
+localai_chat_sso_break_glass_users: null   # needed with allow_local_login: false
+localai_chat_sso_mfa: ""                 # idp-or-local | idp | local
+localai_chat_sso_required_acr: null
+localai_chat_sso_provisioning: ""        # jit | jit+pull
+localai_chat_sso_sync_adapter: ""        # none | keycloak (jit+pull)
+localai_chat_sso_sync_client_id: null
+localai_chat_sso_sync_admin_url: null
+localai_chat_sso_sync_realm: null
+localai_chat_sso_sync_interval_minutes: null
+localai_chat_sso_sync_max_disable_ratio: null
+localai_chat_sso_logout_rp_initiated: null
+localai_chat_sso_logout_backchannel: null
+localai_chat_sso_ca_file: null             # private CA of the IdP (absolute path on the host)
+# Any other key of chat.sso (scopes, claims, client_auth...), merged over the above.
+localai_chat_sso_extra: {}
+# Secrets: Ansible Vault only (vault_localai_chat_sso_client_secret,
+# vault_localai_chat_sso_sync_secret). Sent to the host only when it has none yet, or with
+# localai_chat_sso_replace_secrets: true (rotation). The sync secret only with
+# provisioning jit+pull.
+localai_chat_sso_client_secret: ""
+localai_chat_sso_sync_secret: ""
+localai_chat_sso_replace_secrets: false

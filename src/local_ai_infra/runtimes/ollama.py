@@ -206,11 +206,10 @@ class Ollama(Runtime):
         # Tuning profile (OLLAMA_NUM_PARALLEL, OLLAMA_FLASH_ATTENTION, OLLAMA_KV_CACHE_TYPE...);
         # validated by check_profile, which forbids the binding/CORS/cloud variables.
         overridden = {"OLLAMA_KEEP_ALIVE", "OLLAMA_MAX_LOADED_MODELS"}
-        extra = [
-            f'Environment="{k}={v}"'
-            for k, v in sorted(self.profile_env.items())
-            if k not in overridden
-        ]
+        # Operator variables (runtimes.ollama.env, console parameter editor) win over the
+        # tuning profile.
+        merged = {**self.profile_env, **cfg.env}
+        extra = [f'Environment="{k}={v}"' for k, v in sorted(merged.items()) if k not in overridden]
         if extra:
             text = text.replace(
                 "NoNewPrivileges=yes\n", "\n".join(extra) + "\nNoNewPrivileges=yes\n"

@@ -131,6 +131,17 @@ def test_cli_bad_tls_mode(harness: Harness) -> None:
     assert result.exit_code == ExitCode.USAGE
 
 
+def test_cli_chat_options(harness: Harness) -> None:
+    harness.first_run_script()
+    result = _invoke(harness.make_ctx(), "install", "--chat", "openwebui", "--chat-port", "8444")
+    assert result.exit_code == 0, result.output
+    assert "plan_chat:openwebui:8444" in harness.fakes.calls
+    result = _invoke(harness.make_ctx(), "install", "--chat", "bogus")
+    assert result.exit_code == ExitCode.USAGE
+    result = _invoke(harness.make_ctx(), "install", "--no-chat", "--chat-port", "8444")
+    assert result.exit_code == ExitCode.USAGE
+
+
 def test_cli_rollback_list_and_run(harness: Harness) -> None:
     op_id = _install(harness)
     result = _invoke(harness.make_ctx(), "rollback", "--list")

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Recovery codes") }}{% endblock %}
+{% block content %}
+<h1>{{ _("Second factor activated") }}</h1>
+<section class="card card-danger" aria-labelledby="h-codes">
+  <h2 id="h-codes"><span aria-hidden="true">&#9888;</span> {{ _("Save your recovery codes now") }}</h2>
+  <p>{{ _("Each code signs you in once if you lose your device. They are shown <strong>only once</strong>; only hashes are stored.") }}</p>
+  <pre class="secret"><code id="codes">{% for c in codes %}{{ c }}
+{% endfor %}</code></pre>
+  <button class="btn primary" type="button" data-copy="codes">{{ _("Copy codes") }}</button>
+</section>
+<p><a class="btn" href="{{ next_url }}">{{ _("Continue") }}</a></p>
+{% endblock %}

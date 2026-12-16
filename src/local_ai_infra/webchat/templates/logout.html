@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Log out") }}{% endblock %}
+{% set body_class = "narrow" %}
+{% block body %}
+<main class="card">
+  <h1>{{ _("Log out?") }}</h1>
+  <form method="post" action="/_auth/logout">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <button type="submit">{{ _("Log out") }}</button>
+  </form>
+</main>
+{% endblock %}

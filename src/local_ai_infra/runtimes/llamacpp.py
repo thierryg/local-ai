@@ -67,6 +67,18 @@ ALLOWED_EXTRA_FLAGS = frozenset(
         "--no-models-autoload", "--jinja", "--load-mode", "-lm", "--numa", "--cache-ram",
         "--split-mode", "-sm", "--tensor-split", "-ts", "--main-gpu", "-mg", "--timeout",
         "--threads-http", "--no-slots", "--kv-unified", "--cont-batching", "--no-cont-batching",
+        # Console parameter editor (runtimes/params.py), verified against tools/server/README.md
+        # and common/arg.cpp of b12977 on 2026-12-15 (--draft-max/--draft-min were removed
+        # upstream: --spec-draft-n-max/--spec-draft-n-min).
+        "--cache-reuse", "--chat-template", "--context-shift", "--no-context-shift",
+        "--draft-p-min", "--embedding", "--embeddings", "--fit", "-fit", "--fit-target", "-fitt",
+        "--gpu-layers", "--gpu-layers-draft", "--n-gpu-layers-draft", "-ngld", "--model-draft",
+        "-md", "--spec-draft-model", "--spec-draft-n-max", "--spec-draft-n-min",
+        "--spec-draft-ngl", "--spec-draft-p-min", "--spec-type", "--n-predict", "--predict", "-n",
+        "--no-jinja", "--no-kv-unified", "-kvu", "--pooling", "--reasoning", "-rea",
+        "--reasoning-budget", "--reasoning-effort", "--reasoning-format", "--rerank",
+        "--reranking", "--rope-freq-base", "--rope-freq-scale", "--rope-scale", "--rope-scaling",
+        "--yarn-orig-ctx", "--slot-prompt-similarity", "-sps", "--swa-full", "-cb", "-tb", "-to",
     }
 )  # fmt: skip
 

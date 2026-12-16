@@ -169,6 +169,13 @@ sudo local-ai uninstall [--purge-config] [--purge-models]
 - release binaries under `/opt/local-ai`, which it reports;
 - the service account, packages and container images.
 
+The web chat alone: `sudo local-ai uninstall --component chat [--keep-data]` (`--keep-data`
+keeps the history and session key; accounts in `/etc/local-ai/chat/users.json` are always
+kept). `chat.enabled` is set to `false` in `config.yaml` in the same transaction (only that line;
+comments, other keys and the file mode are kept), so a later `install` does not reinstall the
+chat; a `config.yaml` edited since local-ai wrote it is left alone (the plan says so) unless
+`--force`.
+
 See [installation.md](../installation/installation.md#uninstall).
 
 With Ansible (in progress), run `ansible-playbook playbooks/uninstall.yml -l HOST -e

@@ -1,17 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Inventory{% endblock %}
+{% block title %}{{ _("Inventory") }}{% endblock %}
 {% block content %}
+{%- set verdicts = {"ready": _("ready"), "ready_with_warnings": _("ready with warnings"), "not_ready": _("not ready")} -%}
 <div class="pagehead cardhead">
   <div>
-    <h1>Machine inventory</h1>
-    <p class="muted">Hardware, operating system and local-ai configuration of this server.
-    {% if record.collected_at %}Collected {{ record.collected_at }} UTC ({{ age }}).{% else %}Not collected yet.{% endif %}
-    {% if refresh_minutes %}Refreshed automatically every {{ refresh_minutes }} min and at service start.{% else %}Automatic refresh is off (web.inventory_refresh_minutes = 0).{% endif %}</p>
+    <h1>{{ _("Machine inventory") }}</h1>
+    <p class="muted">{{ _("Hardware, operating system and local-ai configuration of this server.") }}
+    {% if record.collected_at %}{{ _("Collected %(when)s (%(age)s).", when=record.collected_at|time_tag, age=age) }}{% else %}{{ _("Not collected yet.") }}{% endif %}
+    {% if refresh_minutes %}{{ _("Refreshed automatically every %(minutes)s min and at service start.", minutes=refresh_minutes) }}{% else %}{{ _("Automatic refresh is off (%(setting)s).", setting=m.code("web.inventory_refresh_minutes = 0")) }}{% endif %}</p>
   </div>
   <div class="actions">
-    {{ m.action_form("/admin/inventory/refresh", csrf, "Refresh now", {}, cls="btn primary") }}
-    {% if record.inventory %}<a class="btn" href="/admin/inventory/download.json" download>Download inventory (JSON)</a>
-    <a class="btn" href="/admin/inventory/download.md" download>Download report (Markdown)</a>{% endif %}
+    {{ m.action_form("/admin/inventory/refresh", csrf, _("Refresh now"), {}, cls="btn primary") }}
+    {% if record.inventory %}<a class="btn" href="/admin/inventory/download.json" download>{{ _("Download inventory (JSON)") }}</a>
+    <a class="btn" href="/admin/inventory/download.md" download>{{ _("Download report (Markdown)") }}</a>{% endif %}
   </div>
 </div>
 {% if job %}
@@ -21,34 +22,35 @@
 {% endif %}
 {% if record.error %}{{ m.notice("error", record.error) }}{% endif %}
 {% if recent_changes %}
+{%- set sev_label = {"critical": _("Critical"), "warning": _("Warning"), "info": _("Info")} -%}
 <section class="card card-danger" aria-labelledby="h-chg">
-  <h2 id="h-chg">Changes detected at the last refresh</h2>
-  <ul class="plain">{% for c in recent_changes %}<li>{{ m.status({"critical": "crit", "warning": "warn"}.get(c.severity, "info"), c.severity|capitalize) }} {{ c.summary }}</li>{% endfor %}</ul>
+  <h2 id="h-chg">{{ _("Changes detected at the last refresh") }}</h2>
+  <ul class="plain">{% for c in recent_changes %}<li>{{ m.status({"critical": "crit", "warning": "warn"}.get(c.severity, "info"), sev_label.get(c.severity, c.severity|capitalize)) }} {{ c.summary }}</li>{% endfor %}</ul>
 </section>
 {% endif %}
 
-<nav class="tabs" aria-label="Inventory sections">
-  <a href="#summary">Summary</a>{% for key, title in sections %} <a href="#sec-{{ key }}">{{ title }}</a>{% endfor %} <a href="#readiness">Readiness</a> <a href="#live">Live</a>
+<nav class="tabs" aria-label="{{ _("Inventory sections") }}">
+  <a href="#summary">{{ _("Summary") }}</a>{% for key, title in sections %} <a href="#sec-{{ key }}">{{ _(title) }}</a>{% endfor %} <a href="#readiness">{{ _("Readiness") }}</a> <a href="#live">{{ _("Live") }}</a>
 </nav>
 
 <section class="card" id="summary" aria-labelledby="h-sum">
-  <h2 id="h-sum">Summary</h2>
-  <dl class="kv">{% for label, v in summary %}<dt>{{ label }}</dt><dd>{% if label == "Readiness" and readiness.verdict %}{{ m.check_status({"ready": "pass", "ready_with_warnings": "warn", "not_ready": "fail"}.get(readiness.verdict, "info")) }} {% endif %}{{ v }}</dd>{% endfor %}</dl>
+  <h2 id="h-sum">{{ _("Summary") }}</h2>
+  <dl class="kv">{% for label, v in summary %}<dt>{{ _(label) }}</dt><dd>{% if label|lower == "readiness" and readiness.verdict %}{{ m.check_status({"ready": "pass", "ready_with_warnings": "warn", "not_ready": "fail"}.get(readiness.verdict, "info")) }} {% endif %}{{ v }}</dd>{% endfor %}</dl>
 </section>
 
 {% for key, title in sections %}
 <section class="card" id="sec-{{ key }}" aria-labelledby="h-{{ key }}">
-  <h2 id="h-{{ key }}">{{ title }}</h2>
+  <h2 id="h-{{ key }}">{{ _(title) }}</h2>
   {% set data = inv.get(key) %}
   {% if data is none or data == {} or data == [] %}
-    <p class="muted">Not collected yet{% if record.collected_at %} by this version of the inventory{% endif %}: click <strong>Refresh now</strong>.</p>
+    <p class="muted">{% if record.collected_at %}{{ _("Not collected yet by this version of the inventory: click <strong>Refresh now</strong>.") }}{% else %}{{ _("Not collected yet: click <strong>Refresh now</strong>.") }}{% endif %}</p>
   {% elif key == "accelerators" %}
     {% for label, items in accel_groups %}
-      <h3>{{ label }} ({{ items|length }})</h3>
+      <h3>{{ _(label) }} ({{ items|length }})</h3>
       {% for a in items %}
       <article class="sub">
-        <h4>{{ a.model or "unknown model" }} <span class="muted small">{{ a.vendor }}{% if a.pci_address %} · {{ a.pci_address }}{% endif %}</span>
-          {% if a.usable_for_inference %}{{ m.status("ok", "Usable for inference") }}{% elif a.kind != "dpu" %}{{ m.status("warn", "Not usable for inference") }}{% endif %}</h4>
+        <h4>{{ a.model or _("unknown model") }} <span class="muted small">{{ a.vendor }}{% if a.pci_address %} · {{ a.pci_address }}{% endif %}</span>
+          {% if a.usable_for_inference %}{{ m.status("ok", _("Usable for inference")) }}{% elif a.kind != "dpu" %}{{ m.status("warn", _("Not usable for inference")) }}{% endif %}</h4>
         {{ m.kv_table(a) }}
       </article>
       {% endfor %}
@@ -60,36 +62,36 @@
 {% endfor %}
 
 <section class="card" id="readiness" aria-labelledby="h-ready">
-  <h2 id="h-ready">Readiness &amp; recommendations</h2>
+  <h2 id="h-ready">{{ _("Readiness & recommendations") }}</h2>
   {% if readiness %}
-  <p>Verdict: {{ m.check_status({"ready": "pass", "ready_with_warnings": "warn", "not_ready": "fail"}.get(readiness.verdict, "info")) }} <strong>{{ (readiness.verdict or "unknown")|replace("_", " ") }}</strong></p>
+  <p>{{ _("Verdict:") }} {{ m.check_status({"ready": "pass", "ready_with_warnings": "warn", "not_ready": "fail"}.get(readiness.verdict, "info")) }} <strong>{{ verdicts.get(readiness.verdict, (readiness.verdict or _("unknown"))|replace("_", " ")) }}</strong></p>
   <div class="table-wrap"><table class="compact">
-    <thead><tr><th scope="col">Result</th><th scope="col">Check</th><th scope="col">Detail</th><th scope="col">Remediation</th></tr></thead>
+    <thead><tr><th scope="col">{{ _("Result") }}</th><th scope="col">{{ _("Check") }}</th><th scope="col">{{ _("Detail") }}</th><th scope="col">{{ _("Remediation") }}</th></tr></thead>
     <tbody>{% for c in readiness.get("checks", []) %}
       <tr><td>{{ m.check_status(c.status) }}</td><td>{{ c.title or c.id }}</td><td>{{ c.detail }}</td><td>{{ c.remediation or "" }}</td></tr>
     {% endfor %}</tbody>
   </table></div>
   {% set rec = readiness.get("recommendation") or {} %}
   {% if rec %}
-  <h3>Recommendation <span class="badge warn">estimates, not guarantees</span></h3>
+  <h3>{{ _("Recommendation") }} <span class="badge warn">{{ _("estimates, not guarantees") }}</span></h3>
   <dl class="kv">
-    <dt>Runtime</dt><dd><strong>{{ rec.runtime }}</strong>{% if rec.alternatives %} <span class="muted">(alternatives: {{ rec.alternatives|join(", ") }})</span>{% endif %}</dd>
-    <dt>llama.cpp backend</dt><dd>{{ rec.llama_cpp_backend }}</dd>
-    <dt>Device</dt><dd>{{ rec.device }}</dd>
-    <dt>Memory budget</dt><dd>{{ rec.memory_budget_bytes|bytes }}</dd>
-    <dt>Largest model class</dt><dd>{{ rec.model_class }}{% if rec.offload_class %} <span class="muted">(with offload: {{ rec.offload_class }})</span>{% endif %}</dd>
-    <dt>Context</dt><dd>{{ rec.context_hint }}</dd>
-    <dt>Concurrency</dt><dd>{{ rec.concurrency_hint }}</dd>
-    <dt>Rationale</dt><dd>{{ rec.rationale }}</dd>
-    {% if rec.notes %}<dt>Notes</dt><dd><ul>{% for n in rec.notes %}<li>{{ n }}</li>{% endfor %}</ul></dd>{% endif %}
+    <dt>{{ _("Runtime") }}</dt><dd><strong>{{ rec.runtime }}</strong>{% if rec.alternatives %} <span class="muted">{{ _("(alternatives: %(list)s)", list=rec.alternatives|join(", ")) }}</span>{% endif %}</dd>
+    <dt>{{ _("llama.cpp backend") }}</dt><dd>{{ rec.llama_cpp_backend }}</dd>
+    <dt>{{ _("Device") }}</dt><dd>{{ rec.device }}</dd>
+    <dt>{{ _("Memory budget") }}</dt><dd>{{ rec.memory_budget_bytes|bytes }}</dd>
+    <dt>{{ _("Largest model class") }}</dt><dd>{{ rec.model_class }}{% if rec.offload_class %} <span class="muted">{{ _("(with offload: %(name)s)", name=rec.offload_class) }}</span>{% endif %}</dd>
+    <dt>{{ _("Context") }}</dt><dd>{{ rec.context_hint }}</dd>
+    <dt>{{ _("Concurrency") }}</dt><dd>{{ rec.concurrency_hint }}</dd>
+    <dt>{{ _("Rationale") }}</dt><dd>{{ rec.rationale }}</dd>
+    {% if rec.notes %}<dt>{{ _("Notes") }}</dt><dd><ul>{% for n in rec.notes %}<li>{{ n }}</li>{% endfor %}</ul></dd>{% endif %}
   </dl>
   <p class="muted small">{{ rec.disclaimer }}</p>
   {% endif %}
-  {% else %}<p class="muted">Not evaluated yet: click <strong>Refresh now</strong>.</p>{% endif %}
+  {% else %}<p class="muted">{{ _("Not evaluated yet: click <strong>Refresh now</strong>.") }}</p>{% endif %}
 </section>
 
 <section class="card" id="live" aria-labelledby="h-live">
-  <div class="cardhead"><h2 id="h-live">Live values</h2>{{ m.poll_select(live_default) }}</div>
+  <div class="cardhead"><h2 id="h-live">{{ _("Live values") }}</h2>{{ m.poll_select(live_default) }}</div>
   <div data-poll="/admin/partials/live">{% include "_live.html" %}</div>
 </section>
 {% endblock %}

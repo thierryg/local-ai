@@ -1,0 +1,103 @@
+---
+# CVE alert e-mails (docs/administration/smtp.md): policy and extra recipients in section
+# alerts of /etc/local-ai/smtp.yaml with `local-ai security alerts set` (the smtp section is
+# kept), and the alert address of each existing administrator with
+# `local-ai security alerts admin-email`. Only the differences are applied (idempotent).
+- name: Check that this tool version provides `local-ai security alerts`
+  ansible.builtin.command:
+    argv: ["{{ localai_cli }}", security, alerts, --help]
+  environment: "{{ localai_cli_environment }}"
+  register: localai_alerts_help
+  changed_when: false
+  check_mode: false
+  failed_when: localai_alerts_help.rc not in [0, 2]
+  tags: [localai_alerts]
+
+- name: Report a tool without CVE alert e-mails
+  ansible.builtin.debug:
+    msg: >-
+      the installed local-ai ({{ localai_tool_installed_version | default('?') }}) has no
+      `security alerts` command: CVE alert settings not applied (upgrade the tool, role tool)
+  when: localai_alerts_help.rc != 0
+  tags: [localai_alerts]
+
+- name: Apply the CVE alert settings
+  when: localai_alerts_help.rc == 0
+  tags: [localai_alerts]
+  block:
+    - name: Read the CVE alert settings
+      ansible.builtin.command:
+        argv: ["{{ localai_cli }}", --json, --no-color, security, alerts, show]
+        stdin: ""
+      environment: "{{ localai_cli_environment }}"
+      register: localai_alerts_show
+      changed_when: false
+      check_mode: false
+      become: true
+
+    - name: Compute the CVE alert policy changes
+      ansible.builtin.set_fact:
+        localai_alerts_args: >-
+          {{ {'enabled': localai_cve_alert_enabled,
+              'min_severity': localai_cve_alert_min_severity,
+              'digest': localai_cve_alert_digest,
+              'max_per_day': localai_cve_alert_max_per_day,
+              'include_models': localai_cve_alert_include_models,
+              'recipients': localai_smtp_alert_recipients if localai_smtp_alert_recipients | length > 0 else none}
+             | localai.infra.alert_set_args((localai_alerts_show.stdout | localai.infra.cli_json).alerts | default({})) }}
+
+    - name: Run local-ai security alerts set
+      ansible.builtin.command:
+        argv: >-
+          {{ [localai_cli, '--json', '--yes', '--no-color', 'security', 'alerts', 'set']
+             + (['--dry-run'] if ansible_check_mode else []) + localai_alerts_args }}
+        stdin: ""
+      environment: "{{ localai_cli_environment }}"
+      register: localai_alerts_set
+      check_mode: false
+      changed_when: localai_alerts_set.rc == 0 and not ansible_check_mode
+      failed_when: localai_alerts_set.rc != 0
+      when: localai_alerts_args | length > 0
+      become: true
+
+    - name: List the console administrators
+      ansible.builtin.command:
+        argv: ["{{ localai_cli }}", --json, --no-color, web, status]
+        stdin: ""
+      environment: "{{ localai_cli_environment }}"
+      register: localai_alerts_web
+      changed_when: false
+      check_mode: false
+      when: localai_admins | selectattr('email', 'defined') | list | length > 0
+      become: true
+
+    # The tool lists every recipient (administrators' addresses + extra ones): an address
+    # already there is not set again. Existing administrators only (users.yml creates them).
+    - name: Compute the administrators' alert addresses to set
+      ansible.builtin.set_fact:
+        localai_alerts_admin_emails: >-
+          {{ localai_alerts_selected | map(attribute='username')
+             | zip(localai_alerts_selected | map(attribute='email')) | list }}
+      vars:
+        localai_alerts_selected: >-
+          {{ localai_admins | selectattr('email', 'defined') | selectattr('email', 'truthy')
+             | selectattr('username', 'in', (localai_alerts_web.stdout | default('{}') | localai.infra.cli_json).admins | default([]))
+             | rejectattr('email', 'in', (localai_alerts_show.stdout | localai.infra.cli_json).recipients | default([]))
+             | list }}
+      no_log: true
+
+    - name: Run local-ai security alerts admin-email
+      ansible.builtin.command:
+        argv: >-
+          {{ [localai_cli, '--json', '--yes', '--no-color'] + (['--dry-run'] if ansible_check_mode else [])
+             + ['security', 'alerts', 'admin-email', item.0, item.1] }}
+        stdin: ""
+      environment: "{{ localai_cli_environment }}"
+      loop: "{{ localai_alerts_admin_emails }}"
+      loop_control:
+        label: "{{ item.0 }}"
+      register: localai_alerts_email
+      check_mode: false
+      changed_when: localai_alerts_email.rc == 0 and not ansible_check_mode
+      failed_when: localai_alerts_email.rc != 0
+      become: true

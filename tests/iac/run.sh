@@ -83,6 +83,7 @@ static() {
     step "ansible-lint (production profile, collection + playbooks)" \
         bash -c "cd '$REPO/ansible' && ansible-lint --nocolor"
     step "ansible-lint (production profile, molecule + contract)" \
+        env ANSIBLE_VAULT_PASSWORD_FILE="$HERE/vault-test-password" \
         bash -c "cd '$HERE' && ansible-lint --nocolor -c .ansible-lint molecule/*/*.yml contract/*.yml"
     local playbook
     for playbook in "$REPO"/ansible/playbooks/*.yml; do
@@ -94,12 +95,13 @@ static() {
     step "contract (argument specs, negative cases, template vs tool schema)" \
         env ANSIBLE_CONFIG="$REPO/ansible/ansible.cfg" \
         LOCALAI_CONTRACT_OUT="$CACHE/contract" LOCALAI_TOOL_PYTHON="$CACHE/toolvenv/bin/python" \
-        ansible-playbook -i "$REPO/ansible/inventories/example/hosts.yml" "$HERE/contract/contract.yml"
+        ansible-playbook --vault-password-file "$HERE/vault-test-password" \
+        -i "$REPO/ansible/inventories/example/hosts.yml" "$HERE/contract/contract.yml"
     step "variable reference up to date" python "$HERE/gen_vars_doc.py" --check
 }
 
 no_secret_in() {  # the test secrets of the scenarios must never be printed
-    ! grep -lE 'Molecule-Admin-Passphrase-7f3c9a|hf_moleculeFakeToken9d2e1b' "$@"
+    ! grep -lE 'Molecule-Admin-Passphrase-7f3c9a|hf_moleculeFakeToken9d2e1b|Molecule-Chat-Passphrase-4b8e2d|Molecule-Smtp-Secret-3c7a1f|Molecule-Admin2-Passphrase-0c4e71|Molecule-Nvd-Key-5a9d03' "$@"
 }
 
 molecule_tests() {
@@ -112,7 +114,7 @@ molecule_tests() {
         step "no secret in molecule output ($scenario)" no_secret_in "$CACHE/logs/molecule_test_-s_${scenario}.log"
     done
     if [[ -d "$CACHE/reports" ]]; then
-        step "no secret in reports" bash -c "! grep -rlE 'Molecule-Admin-Passphrase-7f3c9a|hf_moleculeFakeToken9d2e1b' '$CACHE/reports'"
+        step "no secret in reports" bash -c "! grep -rlE 'Molecule-Admin-Passphrase-7f3c9a|hf_moleculeFakeToken9d2e1b|Molecule-Chat-Passphrase-4b8e2d|Molecule-Smtp-Secret-3c7a1f|Molecule-Admin2-Passphrase-0c4e71|Molecule-Nvd-Key-5a9d03' '$CACHE/reports'"
     fi
     cleanup_containers
 }

@@ -1,0 +1,61 @@
+{
+  "@meta": {
+    "language": "ru",
+    "review_status": "machine-translated, needs native review"
+  },
+  "%(num)d new vulnerability%(detail)s on %(host)s": [
+    "%(num)d новая уязвимость%(detail)s на %(host)s",
+    "%(num)d новые уязвимости%(detail)s на %(host)s",
+    "%(num)d новых уязвимостей%(detail)s на %(host)s"
+  ],
+  "... and %(num)d more.": [
+    "... и ещё %(num)d.",
+    "... и ещё %(num)d.",
+    "... и ещё %(num)d."
+  ],
+  "; %(num)d known exploited (CISA KEV): patch it first": [
+    "; %(num)d заведомо эксплуатируется (CISA KEV): устраните её в первую очередь",
+    "; %(num)d заведомо эксплуатируются (CISA KEV): устраните их в первую очередь",
+    "; %(num)d заведомо эксплуатируются (CISA KEV): устраните их в первую очередь"
+  ],
+  "Advice": "Рекомендация",
+  "Advice:": "Рекомендация:",
+  "An account was created for you on the local-ai chat (%(url)s). Your user name is: %(username)s": "Для вас создана учётная запись в чате local-ai (%(url)s). Ваше имя пользователя: %(username)s",
+  "An administrator reset the two-factor authentication of the account %(username)s (for example after a lost device).": "Администратор сбросил двухфакторную аутентификацию учётной записи %(username)s (например, после потери устройства).",
+  "An administrator started a password reset for the account %(username)s.": "Администратор запустил сброс пароля для учётной записи %(username)s.",
+  "At your next sign-in on %(url)s you may have to enroll an authenticator again.": "При следующем входе на %(url)s, возможно, потребуется снова подключить приложение-аутентификатор.",
+  "Choose a new password with this link (valid %(hours)s hours, usable once):": "Задайте новый пароль по этой ссылке (действует %(hours)s ч, одноразовая):",
+  "Choose your password with this link (valid %(hours)s hours, usable once):": "Задайте свой пароль по этой ссылке (действует %(hours)s ч, одноразовая):",
+  "Component": "Компонент",
+  "Contact your administrator if you think this is a mistake.": "Если вы считаете, что это ошибка, обратитесь к администратору.",
+  "Fixed in": "Исправлено в",
+  "Full report, SBOM and suppressions:": "Полный отчёт, SBOM и исключения:",
+  "Hello %(name)s,": "Здравствуйте, %(name)s!",
+  "ID": "ID",
+  "If you did not ask for it, contact your administrator at once.": "Если вы этого не запрашивали, немедленно обратитесь к администратору.",
+  "If you did not ask for it, contact your administrator.": "Если вы этого не запрашивали, обратитесь к администратору.",
+  "If you did not expect this message, ignore it: nothing happens without the link.": "Если вы не ожидали этого письма, просто проигнорируйте его: без перехода по ссылке ничего не произойдёт.",
+  "If you read it, the SMTP settings work.": "Если вы читаете это письмо, настройки SMTP работают.",
+  "Installed": "Установлено",
+  "New or changed findings: %(count)s (%(tally)s)": "Новые или изменённые результаты проверки: %(count)s (%(tally)s)",
+  "Reset your local-ai chat password": "Сброс пароля чата local-ai",
+  "Scan time (UTC): %(time)s": "Время сканирования (UTC): %(time)s",
+  "Server: %(host)s": "Сервер: %(host)s",
+  "Severity (CVSS)": "Критичность (CVSS)",
+  "Sources": "Источники",
+  "TEST:": "ТЕСТ:",
+  "THIS IS A TEST ALERT: the finding below is fake (CVE-0000-TEST).": "ЭТО ТЕСТОВОЕ ОПОВЕЩЕНИЕ: приведённый ниже результат проверки не настоящий (CVE-0000-TEST).",
+  "The account %(username)s was disabled by an administrator. Its sessions and personal API tokens no longer work.": "Учётная запись %(username)s отключена администратором. Её сеансы и личные API-токены больше не действуют.",
+  "This e-mail lists only findings that are new since the last alert; findings already reported are not repeated. Suppressed findings are never alerted.": "В этом письме перечислены только результаты проверки, появившиеся после предыдущего оповещения; уже сообщённые результаты не повторяются. Об исключённых результатах оповещения не отправляются.",
+  "This is a test message sent by the local-ai console of %(host)s.": "Это тестовое сообщение, отправленное консолью local-ai на %(host)s.",
+  "Your local-ai chat account": "Ваша учётная запись в чате local-ai",
+  "Your local-ai chat account was disabled": "Ваша учётная запись в чате local-ai отключена",
+  "Your two-factor authentication was reset": "Ваша двухфакторная аутентификация сброшена",
+  "critical": "критическая",
+  "fixed:": "исправлено:",
+  "high": "высокая",
+  "local-ai test e-mail": "Тестовое письмо local-ai",
+  "low": "низкая",
+  "medium": "средняя",
+  "no finding": "нет результатов"
+}

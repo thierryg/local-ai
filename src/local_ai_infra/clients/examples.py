@@ -21,14 +21,22 @@ from local_ai_infra.clients.base import (
     ClientAdapter,
     Endpoint,
     GeneratedFile,
+    InstallKind,
     Scope,
+    TlsRuntime,
     TokenRef,
+    TrustRef,
 )
+from local_ai_infra.clients.install import eligibility
 from local_ai_infra.clients.registry import all_adapters
 
 PLACEHOLDER_ENDPOINT = Endpoint.from_url("https://127.0.0.1:8443", 32768)
 PLACEHOLDER_MODEL = "local-model"
 PLACEHOLDER_TOKEN = TokenRef(Path("/home/YOUR_USER/.config/local-ai/token"))
+PLACEHOLDER_TRUST = TrustRef(
+    Path("/home/YOUR_USER/.config/local-ai/ca.pem"),
+    Path("/home/YOUR_USER/.config/local-ai/ca-bundle.pem"),
+)
 
 
 def example_files(adapter: ClientAdapter) -> dict[str, str]:
@@ -54,6 +62,102 @@ def _bullets(items: tuple[str, ...], empty: str = "None.") -> str:
 
 def _numbered(items: list[str]) -> str:
     return "\n".join(f"{i}. {item}" for i, item in enumerate(items, 1))
+
+
+def install_section(adapter: ClientAdapter) -> str:
+    """Official command(s) and what ``local-ai clients install NAME`` does."""
+    official = "\n".join(adapter.install) or "See the vendor documentation."
+    text = "## Install\n\nOfficial (vendor documentation):\n\n```bash\n" + official + "\n```\n\n"
+    reason = eligibility(adapter)
+    if reason is not None:
+        return (
+            text
+            + f"`local-ai clients install` does not handle this client: {reason.rstrip('.')}.\n\n"
+        )
+    rows = "\n".join(
+        f"| {m.kind.value} | `{_cell(m.display())}` | {m.version or 'latest (cannot pin)'} | "
+        f"{', '.join(m.platforms)} | {_prereq(m.kind, m.min_node, m.interpreter)} |"
+        for m in adapter.install_methods
+    )
+    return (
+        text
+        + "With local-ai (current user, never sudo; prerequisites checked first; vendor scripts "
+        "are downloaded, their SHA-256 shown, and run only after confirmation):\n\n"
+        f"```bash\nlocal-ai clients install {adapter.name}          # --dry-run to preview\n"
+        f"local-ai clients uninstall {adapter.name}        # npm / uv / pipx / brew routes\n```\n\n"
+        "Routes tried in this order (the first whose prerequisites are met is used):\n\n"
+        "| Route | Equivalent command | Version | Platforms | Prerequisites |\n"
+        "|---|---|---|---|---|\n" + rows + "\n\n"
+    )
+
+
+def _cell(text: str) -> str:
+    """Escape ``|`` inside a Markdown table cell."""
+    return text.replace("|", "\\|")
+
+
+def _prereq(kind: InstallKind, min_node: int | None, interpreter: str) -> str:
+    if kind is InstallKind.NPM:
+        return f"Node.js >= {min_node} + npm" if min_node else "Node.js + npm (no minimum declared)"
+    if kind is InstallKind.UV_TOOL:
+        return "uv"
+    if kind is InstallKind.PIPX:
+        return "pipx"
+    if kind is InstallKind.BREW:
+        return "Homebrew"
+    return f"{interpreter}, curl"
+
+
+def tls_section(adapter: ClientAdapter) -> str:
+    env = adapter.trust_env(PLACEHOLDER_TRUST)
+    if adapter.wrapper_relpath is None and not env:
+        return ""
+    head = "## Private CA (server TLS mode `internal`)\n\n"
+    if not env:
+        return (
+            head + "No CA variable is known for this client: add the server CA "
+            "(`~/.config/local-ai/ca.pem`) to the system trust store. UNVERIFIED.\n\n"
+        )
+    lines = "\n".join(f"{k}={v}" for k, v in env.items())
+    status = (
+        "documented by the vendor"
+        if adapter.tls_documented
+        else "UNVERIFIED for this client (runtime-level behavior of "
+        f"{adapter.tls_runtime.value}, not stated in the vendor documentation)"
+    )
+    note = (
+        "\nOn macOS, Go programs ignore `SSL_CERT_FILE` and use the system keychain: add the CA "
+        "to the keychain instead.\n"
+        if adapter.tls_runtime is TlsRuntime.GO
+        else ""
+    )
+    return (
+        head + "After `local-ai clients login --fetch-ca` (or `--ca-file`), the wrapper and "
+        "`clients env`/`clients test` also export (runtime "
+        f"`{adapter.tls_runtime.value}`, {status}):\n\n```bash\n{lines}\n```\n"
+        + note
+        + (
+            "\n`ca-bundle.pem` is the system roots plus the server CA: this variable REPLACES "
+            "the default roots, so other HTTPS destinations keep working only thanks to it.\n\n"
+            if "SSL_CERT_FILE" in env
+            else "\nThis variable ADDS the server CA to the bundled roots.\n\n"
+        )
+    )
+
+
+def run_section(adapter: ClientAdapter) -> str:
+    wrapper = adapter.wrapper_relpath
+    if wrapper is None:
+        return ""
+    return (
+        "## Run\n\n```bash\n"
+        f"~/{wrapper}           # interactive session\n"
+        f"~/{wrapper} --help    # the client's own options pass through\n```\n\n"
+        f"With `~/.local/bin` on `PATH`, `{wrapper.name}` alone works. "
+        f"The wrapper reads the token file, exports the variables above and runs "
+        f"`{adapter.binary}`. Running `{adapter.binary}` directly does NOT use the local server "
+        'unless you `eval "$(local-ai clients env ' + adapter.name + ')"` first.\n\n'
+    )
 
 
 def readme(adapter: ClientAdapter) -> str:
@@ -107,6 +211,7 @@ def readme(adapter: ClientAdapter) -> str:
             + "\n\n`local-ai clients configure "
             + adapter.name
             + "` refuses to generate anything (exit code 3).\n\n"
+            + install_section(adapter)
             + "## Setup steps\n\n"
             + _numbered(adapter.setup_steps(PLACEHOLDER_ENDPOINT, PLACEHOLDER_MODEL))
             + "\n\n"
@@ -118,7 +223,6 @@ def readme(adapter: ClientAdapter) -> str:
             + _bullets(adapter.sources)
             + "\n"
         )
-    install = "\n".join(adapter.install) or "See the vendor documentation."
     verification = (
         f"```bash\nlocal-ai clients test {adapter.name} --model <served-model>\n"
         f"# runs: {shlex.join(smoke)}\n```\n\n"
@@ -131,14 +235,9 @@ def readme(adapter: ClientAdapter) -> str:
     )
     env_block = "\n".join(env) if env else "# (no environment variable needed)"
     return (
-        title
-        + header
-        + "## Install (official)\n\n```bash\n"
-        + install
-        + "\n```\n\n"
-        + "## Adaptation steps\n\n"
-        "1. Store your API token in `~/.config/local-ai/token` (one line, mode 0600) or pass "
-        "`--token-file`.\n"
+        title + header + install_section(adapter) + "## Adaptation steps\n\n"
+        "1. `local-ai clients login --server https://<host>:8443` stores your personal token "
+        "in `~/.config/local-ai/token` (mode 0600; or pass `--token-file`).\n"
         "2. `local-ai clients check-backend` must show the "
         f"`{adapter.required_api.value}` protocol as served.\n"
         f"3. `local-ai clients configure {adapter.name} --model <served-model> --print` to "
@@ -173,7 +272,10 @@ def readme(adapter: ClientAdapter) -> str:
         + adapter.name
         + "`)\n\n```bash\n"
         + env_block
-        + "\n```\n\n## Verification\n\n"
+        + "\n```\n\n"
+        + run_section(adapter)
+        + tls_section(adapter)
+        + "## Verification\n\n"
         + verification
         + "\n\n## Limitations\n\n"
         + _bullets(adapter.limitations)
@@ -199,6 +301,9 @@ def index() -> str:
         "| Client | Category | Protocol used | Support level (model API) | Smoke test |\n"
         "|---|---|---|---|---|\n"
         f"{rows}\n\n"
+        "`local-ai clients install --all` installs every terminal CLI client whose support level "
+        "is native or experimental with its official method; the others are listed as skipped "
+        "with the reason. End-user workflow: `docs/users/cli-quickstart.md`.\n\n"
         "Roo Code is not listed: the project was archived and shut down on 2026-05-15.\n"
     )
 

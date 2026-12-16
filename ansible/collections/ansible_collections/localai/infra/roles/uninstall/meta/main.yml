@@ -3,7 +3,7 @@ galaxy_info:
   role_name: uninstall
   namespace: localai
   author: The local-ai-infra contributors
-  description: Confirmed removal (journal rollback, Ansible-owned files, optional data purge)
+  description: Confirmed removal (components via local-ai uninstall, journal rollback, Ansible-owned files, optional purge)
   license: MIT
   min_ansible_version: "2.18"
   platforms:

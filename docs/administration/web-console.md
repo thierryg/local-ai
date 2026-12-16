@@ -134,13 +134,38 @@ storage and to restore file ownership after a rollback.
 
 ## Pages
 
+The sidebar is grouped (Overview, Inference, Hardware, Access, Operations, Observability,
+Security, Settings); groups collapse and remember their state, and the sidebar becomes a
+menu on narrow screens. A theme switch (system / light / dark) sits in the top bar.
+
 Dashboard (live numbers, hardware changes, security card, TLS certificates card),
 Inventory, Models, Runtimes (actions, logs, whitelisted configuration with diff and
 backup), GPU, Usage, Clients, Security, Certificates, Jobs, System (logs, journal, audit),
-Settings.
+Settings, and the AI pages (AI overview, Runtime parameters, Model presets, Routing &
+limits, Playground, Benchmarks, GPU live & tuning, Memory planner, Configuration
+history): see [ai-console.md](ai-console.md) and the parameter inventory in
+[console-coverage.md](console-coverage.md).
+
+Console modules add their sidebar entries with
+`local_ai_infra.webadmin.navigation.register_nav(key, label, href, section=..., order=...)`
+(sections: `overview`, `inference`, `hardware`, `access`, `operations`, `observability`,
+`security`, `settings`).
 
 Live values refresh every 2/5/15 s or never (selector stored in the browser); polling
 pauses when the tab is hidden.
+
+### Language
+
+The top bar has a language selector (native names, works without JavaScript: a small POST
+form with the CSRF token, back to the same page). The choice is stored in your account
+(`language` in `/etc/local-ai/web/admins.json`) and also applies to the e-mails sent to
+you (CVE alerts, test e-mails); **Settings** has the same choice plus **Automatic** (the
+browser's `Accept-Language`, then `web.default_language`) and shows the server defaults
+(`web.default_language`, `chat.default_language`), set by the installer or with
+`local-ai config set` (IaC: `localai_web_default_language`, `localai_chat_default_language`).
+The login page uses a `lang` cookie. Times are shown in the server's display time zone (UTC
+value in the tooltip). The JSON API, the CLI, logs and job records stay English. Adding a
+language and the translation rules: [i18n.md](i18n.md).
 
 ### Inventory
 
@@ -289,6 +314,11 @@ admin-scope bearer token (`Authorization: Bearer lai_...`). Mutating calls requi
 `security/latest`, `certificates`; POST `certificates/check`, `models/install`, `runtimes/<name>/<action>`,
 `runtimes/<name>/switch`, `tokens`, `tokens/<id>/revoke`, `inventory/refresh`,
 `security/scan`, `security/sbom`; GET `security/sbom/<id>/download`.
+
+AI pages: `/admin/api/ai/...` (overview, runtime parameters, presets, routing, history,
+export/import, playground, benchmarks, planner, hardware/tuning); listed in
+[ai-console.md](ai-console.md#json-api). Configuration changes accept `"dry_run": true`
+(diff only) besides `"confirm": true`.
 
 ## Development
 

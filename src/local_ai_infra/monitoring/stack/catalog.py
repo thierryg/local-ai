@@ -112,4 +112,8 @@ def load_catalog(path: Path | None = None) -> dict[str, ComponentSpec]:
             catalog[key] = ComponentSpec(key=key, **raw)
         except TypeError as exc:
             raise ConfigError(f"{source}: component {key}: {exc}") from exc
+    if path is None:  # pins written by a component update (components.pins of config.yaml)
+        from local_ai_infra.components.pins import overlay_monitoring  # noqa: PLC0415
+
+        catalog = overlay_monitoring(catalog)
     return catalog

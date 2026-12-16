@@ -1,0 +1,8 @@
+Listing...
+libc-bin/stable-security 2.41-12+deb13u6 amd64 [upgradable from: 2.41-12+deb13u5]
+libc6/stable-security 2.41-12+deb13u6 amd64 [upgradable from: 2.41-12+deb13u5]
+libssl3t64/stable-security 3.5.10-1~deb13u1 amd64 [upgradable from: 3.5.9-1~deb13u1]
+libzstd1/stable-security 1.5.7+dfsg-1+deb13u1 amd64 [upgradable from: 1.5.7+dfsg-1]
+login.defs/stable-security 1:4.17.4-2+deb13u1 all [upgradable from: 1:4.17.4-2]
+openssl-provider-legacy/stable-security 3.5.10-1~deb13u1 amd64 [upgradable from: 3.5.9-1~deb13u1]
+passwd/stable-security 1:4.17.4-2+deb13u1 amd64 [upgradable from: 1:4.17.4-2]

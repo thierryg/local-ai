@@ -1,0 +1,45 @@
+# Managed by local-ai-infra ("local-ai install"). Do not edit; see
+# docs/administration/component-updates.md. Read-only check of the official release sources
+# (Hugging Face, Ollama registry, GitHub releases, container registries, PyPI): refreshes
+# /var/lib/local-ai/components/check-cache.json and e-mails the administrators about
+# security-relevant updates. Installs nothing.
+[Unit]
+Description=local-ai model and component update check
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Same account as the web console, which runs the same check on demand ("Check now").
+User=local-ai
+Group=local-ai
+ExecStart=/opt/local-ai/venv/bin/python -m local_ai_infra.cli.main --no-color components check --notify
+TimeoutStartSec=30min
+Nice=10
+IOSchedulingClass=idle
+Environment=PYTHONDONTWRITEBYTECODE=1
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@mount @swap @reboot @raw-io @debug @obsolete @cpu-emulation
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0027
+# Check cache and e-mail state, audit log.
+ReadWritePaths=/var/lib/local-ai/components /var/lib/local-ai/web /var/log/local-ai

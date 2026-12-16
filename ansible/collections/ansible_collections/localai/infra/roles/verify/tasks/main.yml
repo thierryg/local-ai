@@ -28,6 +28,14 @@
   ansible.builtin.include_tasks: web.yml
   tags: [localai_verify]
 
+- name: Web chat login gate, API front smoke test, SMTP relay
+  ansible.builtin.include_tasks: chat.yml
+  tags: [localai_verify]
+
+- name: Time zone and NTP synchronization
+  ansible.builtin.include_tasks: time.yml
+  tags: [localai_verify]
+
 - name: Reports and verdict
   ansible.builtin.include_tasks: report.yml
   tags: [localai_verify]

@@ -1,0 +1,35 @@
+# Managed by local-ai-infra ("local-ai install"). Do not edit; see
+# docs/administration/component-updates.md. Applies ONE model/component update requested
+# from the console (privilege bridge): re-checks the official source, verifies the reviewed
+# fingerprint, then runs the safe-apply workflow (pin in config.yaml + history, install,
+# restart, health checks, automatic rollback).
+[Unit]
+Description=local-ai model and component update (console request)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/opt/local-ai/venv/bin/python -m local_ai_infra.cli.main --json --yes components apply-request
+TimeoutStartSec=6h
+Environment=PYTHONDONTWRITEBYTECODE=1
+NoNewPrivileges=yes
+# Installs binaries under /opt, pulls container images (podman/docker storage), rewrites
+# units under /etc/systemd/system and restarts services: ProtectSystem=full (not strict).
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+StateDirectory=local-ai-components
+StateDirectoryMode=0755
+UMask=0022

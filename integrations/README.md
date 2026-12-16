@@ -27,4 +27,6 @@
 | [chatgpt](chatgpt/README.md) | hosted-assistant | - | **not-supported** | no |
 | [gemini-app](gemini-app/README.md) | hosted-assistant | - | **not-supported** | no |
 
+`local-ai clients install --all` installs every terminal CLI client whose support level is native or experimental with its official method; the others are listed as skipped with the reason. End-user workflow: `docs/users/cli-quickstart.md`.
+
 Roo Code is not listed: the project was archived and shut down on 2026-05-15.

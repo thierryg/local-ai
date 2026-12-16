@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}{{ current.display_title if current else _("New conversation") }}{% endblock %}
+{% set body_class = "chat" %}
+{% block body %}
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <a class="button new" href="/">+ {{ _("New conversation") }}</a>
+    {% if history_enabled %}
+    <form method="get" action="/" class="search" role="search">
+      <input type="search" name="q" value="{{ query }}" placeholder="{{ _("Search titles and messages") }}" aria-label="{{ _("Search conversations") }}">
+    </form>
+    <div class="conversations" id="conversations">
+      {% for day, items in groups %}
+      <h3 class="day" data-day="{{ day }}">{{ day|day }}</h3>
+      <ul>
+        {% for c in items %}
+        <li{% if current and c.id == current.id %} class="active"{% endif %} data-updated="{{ c.updated_iso }}">
+          <a href="/c/{{ c.id }}" title="{{ c.display_title }}"><span class="title">{{ c.display_title }}</span>
+            <span class="times small muted">{{ _("started %(when)s", when=c.created_iso|time_tag) }},
+              {{ _("last %(when)s", when=c.updated_iso|time_tag) }}</span></a>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted small">{% if query %}{{ _("No conversation matches.") }}{% else %}{{ _("No conversation yet.") }}{% endif %}</p>
+      {% endfor %}
+    </div>
+    <details class="danger-zone">
+      <summary>{{ _("Delete all my history") }}</summary>
+      <form method="post" action="/history/delete">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        <label class="check"><input type="checkbox" name="confirm" value="yes" required> {{ _("I understand that every conversation is deleted for good") }}</label>
+        <button type="submit" class="danger">{{ _("Delete everything") }}</button>
+      </form>
+    </details>
+    <p class="muted small">{% if limits.retention %}{{ ngettext("Conversations are kept on the server for %(num)d day after their last message.", "Conversations are kept on the server for %(num)d days after their last message.", limits.retention) }}{% else %}{{ _("Conversations are kept on the server.") }}{% endif %}</p>
+    {% else %}
+    <p class="muted small">{{ _("History is disabled on this server: a conversation lives only in this page and is gone when you leave it.") }}</p>
+    {% endif %}
+  </aside>
+
+  <main class="conversation">
+    {% if current %}
+    <div class="conv-head">
+      <form method="post" action="/c/{{ current.id }}/rename" class="rename">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        <input name="title" value="{{ current.title }}" placeholder="{{ current.display_title }}" maxlength="120" aria-label="{{ _("Conversation title") }}">
+        <button type="submit" class="small">{{ _("Rename") }}</button>
+      </form>
+      <span class="small muted">{{ _("started %(when)s", when=current.created_iso|time_tag) }}</span>
+      <span class="actions">
+        <a href="/c/{{ current.id }}/export.md" class="small" title="{{ _("Download the conversation as Markdown") }}">Markdown</a>
+        <a href="/c/{{ current.id }}/export.json" class="small" title="{{ _("Download the conversation as JSON") }}">JSON</a>
+        <form method="post" action="/c/{{ current.id }}/delete" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf }}">
+          <button type="submit" class="danger small">{{ _("Delete") }}</button>
+        </form>
+      </span>
+    </div>
+    {% endif %}
+
+    <div class="messages" id="messages" aria-live="polite">
+      {% for m in messages %}
+      <article class="msg {{ m.role }}{% if m.error %} failed{% endif %}">
+        <header>{{ _("You") if m.role == "user" else (m.model or _("Assistant")) }}
+          <button type="button" class="copy small" data-copy-message>{{ _("Copy") }}</button></header>
+        <div class="body">{{ m.content | md }}</div>
+        {% if m.stopped %}<p class="muted small">{{ _("Stopped.") }}</p>{% endif %}
+        {% if m.error %}<p class="error small">{{ m.error }}</p>{% endif %}
+      </article>
+      {% else %}
+      <p class="empty muted" id="empty">{{ _("Ask anything. Answers come from the models served on this machine; nothing leaves it.") }}</p>
+      {% endfor %}
+    </div>
+
+    {% if model_error %}<p class="error" role="alert">{{ _("Models unavailable: %(error)s", error=model_error) }}</p>{% endif %}
+    <form id="composer" class="composer" data-conversation="{{ current.id if current else '' }}">
+      <div class="row">
+        <label class="model">{{ _("Model") }}
+          <select name="model" id="model" required>
+            {% for m in models %}<option value="{{ m }}"{% if m == selected %} selected{% endif %}>{{ m }}</option>{% endfor %}
+          </select>
+        </label>
+        <span class="muted small" id="status" role="status"></span>
+      </div>
+      <textarea name="content" id="content" rows="3" maxlength="{{ limits.message }}" placeholder="{{ _("Message (Enter to send, Shift+Enter for a new line)") }}" required></textarea>
+      <div class="row end">
+        <button type="button" id="stop" class="danger" hidden>{{ _("Stop") }}</button>
+        <button type="submit" id="send"{% if not models %} disabled{% endif %}>{{ _("Send") }}</button>
+      </div>
+      <noscript><p class="error">{{ _("The chat needs JavaScript to stream answers.") }}</p></noscript>
+    </form>
+  </main>
+</div>
+{% endblock %}

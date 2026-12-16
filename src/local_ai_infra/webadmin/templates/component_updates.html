@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Models & components") }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ _("Models & components") }}</h1>
+<p class="muted">{{ _("Updates of the models, runtimes, chat front ends, monitoring stack, TLS front and the local-ai tool. An update is a new pin with integrity data read from the official source; nothing is installed before you review and confirm it. Long form: %(doc)s.", doc="docs/administration/component-updates.md") }}</p></div>
+{{ m.unavailable(error) }}
+<section class="card" aria-labelledby="h-summary">
+  <h2 id="h-summary">{{ _("Summary") }}</h2>
+  <p>
+    {% if summary.checked_at %}{{ _("Last check:") }} {{ summary.checked_at|time_tag }}{% else %}{{ m.status("unknown", _("Never checked")) }}{% endif %}
+    · {{ _("%(n)s update(s) available", n=summary.total or 0) }}
+    {% if summary.security %}· {{ m.status("crit", _("%(n)s security-relevant", n=summary.security)) }}{% endif %}
+    {% if summary.license_changes %}· {{ m.status("warn", _("%(n)s license change(s)", n=summary.license_changes)) }}{% endif %}
+    {% if summary.errors %}· {{ m.status("warn", _("%(n)s source(s) unreachable", n=summary.errors)) }}{% endif %}
+  </p>
+  <form method="post" action="/admin/components/check" class="inline">
+    {{ m.csrf_field(csrf) }}
+    <button class="btn" type="submit">{{ _("Check now") }}</button>
+  </form>
+  <p class="muted small">{{ _("A daily read-only check (%(unit)s) refreshes this page and e-mails the administrators about security-relevant updates when SMTP is configured. CLI: %(cli)s.", unit="local-ai-component-check.timer", cli="local-ai components check") }}</p>
+</section>
+<nav class="tabs" aria-label="{{ _('Component kinds') }}">
+  {% for t in tabs %}
+  <a class="tab" href="/admin/components?tab={{ t.key }}" {% if t.key == tab %}aria-selected="true"{% endif %}>{{ t.label }}{% if t.updates %} ({{ t.updates }}){% endif %}</a>
+  {% endfor %}
+</nav>
+{% for t in tabs if t.key == tab %}
+<section class="card" aria-labelledby="h-tab">
+  <h2 id="h-tab">{{ t.label }}</h2>
+  {% if not t.rows %}
+  <p class="muted">{% if tab == "models" %}{{ _("No model is installed.") }}{% else %}{{ _("Nothing to show.") }}{% endif %}</p>
+  {% else %}
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">{{ _("Component") }}</th><th scope="col">{{ _("Current pin") }}</th><th scope="col">{{ _("Newest candidate") }}</th><th scope="col">{{ _("Date") }}</th><th scope="col">{{ _("State") }}</th><th scope="col">{{ _("Action") }}</th></tr></thead>
+    <tbody>
+    {% for it in t.rows %}
+    <tr>
+      <th scope="row">{{ it.name }}<br><span class="muted small"><code>{{ it.id }}</code></span></th>
+      <td><code title="{{ it.current.version or '' }}">{{ it.current_short }}</code>
+        <br><span class="muted small">{{ {"packaged": _("packaged pin"), "config": _("pinned in config.yaml"), "lock": _("models.lock"), "host": _("installed on the host"), "installed": _("installed")}.get(it.current.source, it.current.source) }}{% if not it.current.installed %} · {{ _("not installed") }}{% endif %}</span></td>
+      <td>{% if it.latest %}<code title="{{ it.latest.version }}">{{ it.latest_short }}</code>
+          {% if it.security %}{{ m.status("crit", _("Security")) }}{% endif %}
+          {% if it.license_changed %}{{ m.status("warn", _("License changed")) }}{% endif %}
+          {% if it.latest.breaking %}{{ m.status("warn", _("Breaking changes")) }}{% endif %}
+          {% if not it.latest.integrity.verified %}{{ m.status("warn", _("No integrity data")) }}{% endif %}
+        {% else %}-{% endif %}</td>
+      <td>{% if it.latest and it.latest.published %}{{ it.latest.published|time_tag(true) }}{% else %}-{% endif %}</td>
+      <td>{% if it.error %}{{ m.status("unknown", _("unknown")) }}<br><span class="muted small">{{ _("last check failed: %(error)s", error=it.error) }}{% if it.checked_at %}; {{ _("last checked") }} {{ it.checked_at|time_tag }}{% endif %}</span>
+          {% elif not it.checked_at %}{{ m.status("unknown", _("not checked yet")) }}
+          {% elif it.latest %}{{ m.status("warn", _("Update available")) }}
+          {% else %}{{ m.status("ok", _("Up to date")) }}{% endif %}</td>
+      <td>{% if it.latest %}
+            {% if it.apply_mode == "advisory" %}<a class="btn" href="/admin/components/review?id={{ it.id|urlencode }}">{{ _("Details") }}</a>
+            {% else %}<a class="btn primary" href="/admin/components/review?id={{ it.id|urlencode }}">{{ _("Update") }}</a>{% endif %}
+          {% endif %}
+          {% if it.current.source == "config" or tab == "models" %}
+          {{ m.action_form("/admin/components/rollback", csrf, _("Roll back"), {"id": it.id}) }}
+          {% endif %}</td>
+    </tr>
+    {% for c in it.candidates %}
+    <tr class="sub"><td colspan="6">
+      <details>
+        <summary>{{ _("Changelog, provenance and integrity of %(version)s", version=c.short) }}{% if c.prerelease %} ({{ _("pre-release") }}){% endif %}</summary>
+        {% if c.cves %}<p>{{ _("Security fixes mentioned:") }} {% for cve in c.cves %}<code>{{ cve }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+        {% if c.breaking %}<p>{{ _("Breaking-change hints:") }}</p><ul>{% for b in c.breaking %}<li>{{ b }}</li>{% endfor %}</ul>{% endif %}
+        {% if c.license_changed %}{{ m.notice("warn", _("License: %(old)s -> %(new)s (explicit acceptance required)", old=c.license_old or "-", new=c.license_new or "-")) }}{% endif %}
+        {% if c.size is not none %}<p>{{ _("Download:") }} {{ c.size|bytes }}{% if c.size_delta is not none %} · {{ _("size change:") }} {{ "+" if c.size_delta >= 0 else "-" }}{{ (c.size_delta|abs)|bytes }}{% endif %}</p>{% endif %}
+        {% if c.files_changed %}<p>{{ _("Files changed:") }} {% for f in c.files_changed %}<code>{{ f }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+        <h3>{{ _("Changelog") }}</h3>
+        {% if c.changelog_html %}<div class="markdown">{{ c.changelog_html }}</div>{% else %}<p class="muted">{{ _("No release notes text.") }}</p>{% endif %}
+        {% if c.changelog_url %}<p><a href="{{ c.changelog_url }}" rel="noopener noreferrer" target="_blank">{{ _("Release notes at the source") }}</a></p>{% endif %}
+        {% if c.readme_diff %}<h3>{{ _("Model card changes") }}</h3><pre class="small">{{ c.readme_diff }}</pre>{% endif %}
+        <h3>{{ _("Provenance and integrity") }}</h3>
+        <p>{{ _("Integrity data:") }} <code>{{ c.integrity.kind }}</code> · {% if c.integrity.verified %}{{ m.status("ok", _("every file has a digest from the official source")) }}{% else %}{{ m.status("warn", _("missing for: %(files)s", files=c.integrity.missing|join(", "))) }}{% endif %}</p>
+        {% if c.integrity.signatures %}<p class="muted small">{{ c.integrity.signatures }}</p>{% endif %}
+        <ul class="small">{% for u in c.provenance %}<li><a href="{{ u }}" rel="noopener noreferrer" target="_blank">{{ u }}</a></li>{% endfor %}</ul>
+        {% if c.integrity["values"] %}<table class="compact small"><tbody>{% for name, digest in c.integrity["values"].items() %}<tr><td><code>{{ name }}</code></td><td><code>{{ digest }}</code></td></tr>{% endfor %}</tbody></table>{% endif %}
+        {% for note in c.integrity.notes %}<p class="muted small">{{ note }}</p>{% endfor %}
+      </details>
+    </td></tr>
+    {% endfor %}
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}

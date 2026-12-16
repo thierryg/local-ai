@@ -73,10 +73,69 @@ localai_web_tls_mode: internal
 localai_web_acme_email: ""
 localai_web_tls_cert: ""
 localai_web_tls_key: ""
+# provided mode, alternative to the host paths above: the PEM contents from the vault
+# (vault_localai_web_tls_key). Role config writes them under localai_ansible_secrets_dir
+# (key 0600, chain 0644) and the paths below are passed to the tool.
+localai_web_tls_cert_content: ""
+localai_web_tls_key_content: ""
+localai_web_tls_cert_path: >-
+  {{ (localai_ansible_secrets_dir ~ '/tls-cert.pem') if localai_web_tls_cert_content | length > 0 else localai_web_tls_cert }}
+localai_web_tls_key_path: >-
+  {{ (localai_ansible_secrets_dir ~ '/tls-key.pem') if localai_web_tls_key_content | length > 0 else localai_web_tls_key }}
 localai_web_admin_user: ""
 # Secret (Ansible Vault). Written 0600 to localai_admin_password_file by role config and
 # passed as --admin-password-file (never on a command line).
 localai_web_admin_password: ""
+# Additional console administrators, created when absent with `local-ai web set-password`
+# (role webconsole, tag localai_users): [{username, password}], passwords from the vault.
+localai_admins: []
+
+# NVD API key of `local-ai security scan` (vault). Written 0600 to localai_nvd_api_key_file.
+localai_nvd_api_key: ""
+localai_nvd_api_key_file: "{{ localai_etc_dir }}/security/nvd-api-key"
+
+# Credential policy (docs/deployment/ansible.md section 4): every non-empty secret variable
+# must come from the vault (equal to a vault_* variable, or an inline !vault value).
+# enforce = preflight fails, warn = preflight warns (migration only).
+localai_secret_policy: enforce
+
+# Web chat for end users (docs/architecture/web-chat.md). Needs the console (its Caddy
+# publishes the chat). Roles: config (chat: section), server (`install --chat/--no-chat`),
+# chat (chat accounts). The chat is installed only when localai_web_enabled is true too.
+localai_chat_enabled: true
+localai_chat_frontend: builtin
+localai_chat_port: 443
+# Two-factor (TOTP) policies: off | optional | required; "" = tool default (optional).
+localai_chat_mfa: ""
+localai_admin_mfa: ""
+
+# Outgoing mail of the console (e-mailed chat invitations and password resets). Empty host
+# = no SMTP (links are shown to the admin). Roles: config (password file), server
+# (`install --smtp-*`). The password (Ansible Vault) is written 0600 and passed by file.
+localai_smtp_host: ""
+localai_smtp_port: null
+localai_smtp_security: starttls
+localai_smtp_user: ""
+localai_smtp_from: ""
+localai_smtp_password: ""
+localai_smtp_password_file: "{{ localai_ansible_secrets_dir }}/smtp-password"
+# CVE alert e-mails after each vulnerability scan (section alerts of /etc/local-ai/smtp.yaml,
+# applied with `local-ai security alerts set`; playbook alerts.yml). Recipients: the console
+# administrators with an e-mail (localai_admins[].email) plus localai_smtp_alert_recipients.
+# An empty list leaves the recipients set in the console alone.
+localai_smtp_alert_recipients: []
+# Time (section time of config.yaml, applied by the tool: timezone and NTP client before the
+# services start). null = not managed (the installer's choice or the console's is kept).
+localai_timezone: null           # IANA zone, e.g. Europe/Paris (checked on the host)
+localai_ntp_enabled: null
+localai_ntp_servers: null        # [ntp1.example.org, ...]; null = distribution defaults
+localai_ntp_client: ""         # auto | chrony | timesyncd
+localai_time_display: ""       # server | browser (zone of the times shown in the consoles)
+localai_cve_alert_enabled: null        # null = on when SMTP is enabled; true; false
+localai_cve_alert_min_severity: high   # critical | high | medium | low
+localai_cve_alert_digest: true         # one e-mail per scan (false: one per finding)
+localai_cve_alert_max_per_day: 6       # 1-100
+localai_cve_alert_include_models: true
 
 # Host and runtime tuning. Roles: server (`install --tuning-profile ...`), tuning (`tune apply`).
 localai_tuning_enabled: true

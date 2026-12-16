@@ -1,0 +1,55 @@
+{
+  "@meta": {
+    "language": "id",
+    "review_status": "machine-translated, needs native review"
+  },
+  "%(num)d new vulnerability%(detail)s on %(host)s": [
+    "%(num)d kerentanan baru%(detail)s di %(host)s"
+  ],
+  "... and %(num)d more.": [
+    "... dan %(num)d lainnya."
+  ],
+  "; %(num)d known exploited (CISA KEV): patch it first": [
+    "; %(num)d diketahui telah dieksploitasi (CISA KEV): tambal lebih dulu"
+  ],
+  "Advice": "Saran",
+  "Advice:": "Saran:",
+  "An account was created for you on the local-ai chat (%(url)s). Your user name is: %(username)s": "Akun telah dibuat untuk Anda di chat local-ai (%(url)s). Nama pengguna Anda: %(username)s",
+  "An administrator reset the two-factor authentication of the account %(username)s (for example after a lost device).": "Seorang administrator mengatur ulang autentikasi dua faktor akun %(username)s (misalnya setelah perangkat hilang).",
+  "An administrator started a password reset for the account %(username)s.": "Seorang administrator memulai pengaturan ulang kata sandi untuk akun %(username)s.",
+  "At your next sign-in on %(url)s you may have to enroll an authenticator again.": "Saat login berikutnya di %(url)s, Anda mungkin perlu mendaftarkan aplikasi autentikator lagi.",
+  "Choose a new password with this link (valid %(hours)s hours, usable once):": "Pilih kata sandi baru melalui tautan ini (berlaku %(hours)s jam, hanya dapat digunakan sekali):",
+  "Choose your password with this link (valid %(hours)s hours, usable once):": "Pilih kata sandi Anda melalui tautan ini (berlaku %(hours)s jam, hanya dapat digunakan sekali):",
+  "Component": "Komponen",
+  "Contact your administrator if you think this is a mistake.": "Hubungi administrator Anda jika menurut Anda ini adalah kesalahan.",
+  "Fixed in": "Diperbaiki di",
+  "Full report, SBOM and suppressions:": "Laporan lengkap, SBOM, dan pengecualian:",
+  "Hello %(name)s,": "Halo %(name)s,",
+  "ID": "ID",
+  "If you did not ask for it, contact your administrator at once.": "Jika Anda tidak memintanya, segera hubungi administrator Anda.",
+  "If you did not ask for it, contact your administrator.": "Jika Anda tidak memintanya, hubungi administrator Anda.",
+  "If you did not expect this message, ignore it: nothing happens without the link.": "Jika Anda tidak mengharapkan pesan ini, abaikan saja: tidak ada yang terjadi tanpa tautan tersebut.",
+  "If you read it, the SMTP settings work.": "Jika Anda dapat membaca pesan ini, pengaturan SMTP berfungsi.",
+  "Installed": "Terpasang",
+  "New or changed findings: %(count)s (%(tally)s)": "Temuan baru atau berubah: %(count)s (%(tally)s)",
+  "Reset your local-ai chat password": "Atur ulang kata sandi chat local-ai Anda",
+  "Scan time (UTC): %(time)s": "Waktu pemindaian (UTC): %(time)s",
+  "Server: %(host)s": "Server: %(host)s",
+  "Severity (CVSS)": "Tingkat keparahan (CVSS)",
+  "Sources": "Sumber",
+  "TEST:": "UJI:",
+  "THIS IS A TEST ALERT: the finding below is fake (CVE-0000-TEST).": "INI ADALAH PERINGATAN UJI: temuan di bawah ini palsu (CVE-0000-TEST).",
+  "The account %(username)s was disabled by an administrator. Its sessions and personal API tokens no longer work.": "Akun %(username)s telah dinonaktifkan oleh administrator. Sesi dan token API pribadinya tidak lagi berfungsi.",
+  "This e-mail lists only findings that are new since the last alert; findings already reported are not repeated. Suppressed findings are never alerted.": "Email ini hanya mencantumkan temuan yang baru sejak peringatan terakhir; temuan yang sudah dilaporkan tidak diulang. Temuan yang dikecualikan tidak pernah diperingatkan.",
+  "This is a test message sent by the local-ai console of %(host)s.": "Ini adalah pesan uji yang dikirim oleh konsol local-ai di %(host)s.",
+  "Your local-ai chat account": "Akun chat local-ai Anda",
+  "Your local-ai chat account was disabled": "Akun chat local-ai Anda telah dinonaktifkan",
+  "Your two-factor authentication was reset": "Autentikasi dua faktor Anda telah diatur ulang",
+  "critical": "kritis",
+  "fixed:": "diperbaiki:",
+  "high": "tinggi",
+  "local-ai test e-mail": "email uji local-ai",
+  "low": "rendah",
+  "medium": "sedang",
+  "no finding": "tidak ada temuan"
+}

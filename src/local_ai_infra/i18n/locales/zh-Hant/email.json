@@ -1,0 +1,55 @@
+{
+  "@meta": {
+    "language": "zh-Hant",
+    "review_status": "machine-translated, needs native review"
+  },
+  "%(num)d new vulnerability%(detail)s on %(host)s": [
+    "%(host)s 上有 %(num)d 個新弱點%(detail)s"
+  ],
+  "... and %(num)d more.": [
+    "……以及另外 %(num)d 個。"
+  ],
+  "; %(num)d known exploited (CISA KEV): patch it first": [
+    "；%(num)d 個已知遭利用（CISA KEV）：請優先修補"
+  ],
+  "Advice": "建議",
+  "Advice:": "建議：",
+  "An account was created for you on the local-ai chat (%(url)s). Your user name is: %(username)s": "已在 local-ai 聊天（%(url)s）上為您建立帳號。您的使用者名稱是：%(username)s",
+  "An administrator reset the two-factor authentication of the account %(username)s (for example after a lost device).": "管理員已重設帳號 %(username)s 的雙重驗證（例如在裝置遺失後）。",
+  "An administrator started a password reset for the account %(username)s.": "管理員已為帳號 %(username)s 啟動密碼重設。",
+  "At your next sign-in on %(url)s you may have to enroll an authenticator again.": "下次在 %(url)s 登入時，您可能需要重新註冊驗證器。",
+  "Choose a new password with this link (valid %(hours)s hours, usable once):": "請透過此連結設定新密碼（有效期 %(hours)s 小時，僅能使用一次）：",
+  "Choose your password with this link (valid %(hours)s hours, usable once):": "請透過此連結設定您的密碼（有效期 %(hours)s 小時，僅能使用一次）：",
+  "Component": "元件",
+  "Contact your administrator if you think this is a mistake.": "若您認為這是錯誤，請聯絡您的管理員。",
+  "Fixed in": "修正版本",
+  "Full report, SBOM and suppressions:": "完整報告、SBOM 與排除項目：",
+  "Hello %(name)s,": "%(name)s 您好：",
+  "ID": "ID",
+  "If you did not ask for it, contact your administrator at once.": "若這不是您提出的要求，請立即聯絡您的管理員。",
+  "If you did not ask for it, contact your administrator.": "若這不是您提出的要求，請聯絡您的管理員。",
+  "If you did not expect this message, ignore it: nothing happens without the link.": "若您未預期收到此郵件，請忽略它：沒有連結就不會發生任何事。",
+  "If you read it, the SMTP settings work.": "若您讀到這封郵件，表示 SMTP 設定正常運作。",
+  "Installed": "已安裝版本",
+  "New or changed findings: %(count)s (%(tally)s)": "新增或變更的檢測結果：%(count)s（%(tally)s）",
+  "Reset your local-ai chat password": "重設您的 local-ai 聊天密碼",
+  "Scan time (UTC): %(time)s": "掃描時間（UTC）：%(time)s",
+  "Server: %(host)s": "伺服器：%(host)s",
+  "Severity (CVSS)": "嚴重性（CVSS）",
+  "Sources": "來源",
+  "TEST:": "測試：",
+  "THIS IS A TEST ALERT: the finding below is fake (CVE-0000-TEST).": "這是測試警示：下方的檢測結果為虛構（CVE-0000-TEST）。",
+  "The account %(username)s was disabled by an administrator. Its sessions and personal API tokens no longer work.": "帳號 %(username)s 已被管理員停用。其工作階段與個人 API 權杖已失效。",
+  "This e-mail lists only findings that are new since the last alert; findings already reported are not repeated. Suppressed findings are never alerted.": "此電子郵件僅列出自上次警示以來新增的檢測結果；已回報的檢測結果不會重複列出。已排除的檢測結果絕不發出警示。",
+  "This is a test message sent by the local-ai console of %(host)s.": "這是由 %(host)s 的 local-ai 管理控制台寄送的測試郵件。",
+  "Your local-ai chat account": "您的 local-ai 聊天帳號",
+  "Your local-ai chat account was disabled": "您的 local-ai 聊天帳號已被停用",
+  "Your two-factor authentication was reset": "您的雙重驗證已被重設",
+  "critical": "嚴重",
+  "fixed:": "已修正：",
+  "high": "高",
+  "local-ai test e-mail": "local-ai 測試電子郵件",
+  "low": "低",
+  "medium": "中",
+  "no finding": "沒有檢測結果"
+}

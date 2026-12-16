@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Identity provider (SSO)") }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ _("Identity provider (SSO)") }}</h1>
+<p class="muted">{{ _("Single sign-on of the chat users with an OpenID Connect identity provider (Keycloak, ...). Off by default: local accounts keep working unless you turn local login off (break-glass accounts excepted). Long form: %(doc)s.", doc=m.code("docs/administration/sso.md")) }}</p></div>
+{{ m.unavailable(error) }}
+<div class="grid">
+<section class="card" aria-labelledby="h-reg">
+  <h2 id="h-reg">{{ _("Register the chat at the IdP") }}</h2>
+  <dl class="kv">
+    <dt>{{ _("Status") }}</dt><dd>{% if s.enabled %}{{ m.status("ok", _("Enabled")) }}{% else %}{{ m.status("off", _("Disabled")) }}{% endif %} &middot; {{ ngettext("%(num)d SSO account", "%(num)d SSO accounts", sso_users) }}</dd>
+    <dt>{{ _("Redirect URI") }}</dt><dd>{% if redirect_uri %}<code id="sso-redirect">{{ redirect_uri }}</code> <button class="btn small" type="button" data-copy="sso-redirect">{{ _("Copy") }}</button>{% else %}<span class="muted">{{ _("set the public base URL") }}</span>{% endif %}</dd>
+    <dt>{{ _("Post-logout redirect URI") }}</dt><dd>{% if post_logout_redirect_uri %}<code>{{ post_logout_redirect_uri }}</code>{% else %}-{% endif %}</dd>
+    <dt>{{ _("Back-channel logout URL") }}</dt><dd>{% if backchannel_logout_uri %}<code>{{ backchannel_logout_uri }}</code>{% else %}-{% endif %}</dd>
+    <dt>{{ _("Client secret") }}</dt><dd>{{ m.status("ok", _("set")) if client_secret.set else m.status("warn", _("not set")) }} <code>{{ client_secret.path }}</code>{% if client_secret.mode %} ({{ client_secret.mode }}){% endif %}</dd>
+    <dt>{{ _("Sync secret") }}</dt><dd>{{ m.status("ok", _("set")) if sync_secret.set else m.status("off", _("not set")) }} <code>{{ sync_secret.path }}</code></dd>
+    <dt>{{ _("Settings file") }}</dt><dd><code>{{ settings_file }}</code></dd>
+  </dl>
+  <div class="actions">
+    <form method="post" action="/admin/sso/test" class="inline">{{ m.csrf_field(csrf) }}<button class="btn" type="submit">{{ _("Test discovery") }}</button></form>
+    {% if s.provisioning == "jit+pull" %}<form method="post" action="/admin/sso/sync" class="inline">{{ m.csrf_field(csrf) }}<button class="btn" type="submit">{{ _("Synchronize now") }}</button></form>{% endif %}
+  </div>
+  {% if test %}
+  <h3>{{ _("Discovery test") }}</h3>
+  {% if test.ok %}
+  {{ m.notice("ok", _("Discovery and keys fetched.")) }}
+  <dl class="kv">
+    <dt>{{ _("Issuer") }}</dt><dd><code>{{ test.issuer }}</code></dd>
+    <dt>{{ _("Authorization") }}</dt><dd><code>{{ test.authorization_endpoint }}</code></dd>
+    <dt>{{ _("Token") }}</dt><dd><code>{{ test.token_endpoint }}</code></dd>
+    <dt>JWKS</dt><dd><code>{{ test.jwks_uri }}</code></dd>
+    <dt>{{ _("Userinfo") }}</dt><dd><code>{{ test.userinfo_endpoint or "-" }}</code></dd>
+    <dt>{{ _("End session") }}</dt><dd><code>{{ test.end_session_endpoint or "-" }}</code></dd>
+    <dt>{{ _("Algorithms (IdP)") }}</dt><dd>{{ test.id_token_signing_alg_values_supported|join(", ") or "-" }}</dd>
+    <dt>{{ _("Algorithms used") }}</dt><dd>{{ test.algorithms_used|join(", ") }}</dd>
+    <dt>PKCE</dt><dd>{{ test.code_challenge_methods_supported|join(", ") or _("not announced") }}</dd>
+    <dt>{{ _("Back-channel logout") }}</dt><dd>{% if test.backchannel_logout_supported is none %}{{ _("not announced") }}{% elif test.backchannel_logout_supported %}{{ _("yes") }}{% else %}{{ _("no") }}{% endif %}</dd>
+    <dt>{{ _("Keys") }}</dt><dd>{% for k in test['keys'] %}<code>{{ k.kid or "-" }}</code> {{ k.kty }}{% if k.crv %}/{{ k.crv }}{% endif %} {{ k.alg or "" }} {{ k.use or "" }}<br>{% endfor %}</dd>
+    <dt>{{ _("Client secret") }}</dt><dd>{{ _("set") if test.client_secret_set else _("NOT set") }}</dd>
+  </dl>
+  {% else %}{{ m.notice("error", _("Discovery failed: %(reason)s - %(message)s", reason=test.error, message=test.message)) }}{% endif %}
+  {% endif %}
+</section>
+
+<section class="card" aria-labelledby="h-sync">
+  <h2 id="h-sync">{{ _("Last synchronization") }}</h2>
+  {% if last_sync %}
+  <dl class="kv">
+    <dt>{{ _("Result") }}</dt><dd>{{ m.status("ok", _("ok")) if last_sync.ok else m.status("crit", _("failed")) }} {{ last_sync.error or "" }}</dd>
+    <dt>{{ _("When") }}</dt><dd>{{ last_sync.started|time_tag }} &rarr; {{ last_sync.finished|time_tag }} ({{ last_sync.trigger }})</dd>
+    <dt>{{ _("Checked") }}</dt><dd>{{ ngettext("%(num)d account", "%(num)d accounts", last_sync.checked) }}</dd>
+    <dt>{{ _("Changes") }}</dt><dd>{% for c in last_sync.changes %}<code>{{ c.user }}</code> {{ c.change }}{% if c.reason %} ({{ c.reason }}){% endif %}{% if c.fields %} {{ c.fields|join(", ") }}{% endif %}<br>{% else %}{{ _("none") }}{% endfor %}</dd>
+    <dt>{{ _("Errors") }}</dt><dd>{% for e in last_sync.errors %}<code>{{ e.user }}</code> {{ e.reason }}<br>{% else %}{{ _("none") }}{% endfor %}</dd>
+  </dl>
+  {% else %}<p class="muted">{% if s.provisioning != "jit+pull" %}{{ _("No synchronization yet (provisioning is just-in-time only).") }}{% else %}{{ _("No synchronization yet.") }}{% endif %}</p>{% endif %}
+</section>
+</div>
+
+<section class="card" aria-labelledby="h-settings">
+  <h2 id="h-settings">{{ _("Settings") }}</h2>
+  <form method="post" action="/admin/sso" class="form">
+    {{ m.csrf_field(csrf) }}
+    <label><input type="checkbox" name="enabled" value="1"{% if s.enabled %} checked{% endif %}> {{ _("Enable single sign-on") }}</label>
+    <fieldset><legend>{{ _("Provider and client") }}</legend>
+    <label for="o-iss">{{ _("Issuer") }} <span class="muted small">{{ _("(exact; e.g. %(example)s)", example=m.code("https://idp.example.org/realms/acme")) }}</span></label><input id="o-iss" name="issuer" value="{{ s.issuer }}" maxlength="512">
+    <label for="o-cid">{{ _("Client ID") }}</label><input id="o-cid" name="client_id" value="{{ s.client_id }}" maxlength="255" autocomplete="off">
+    <label for="o-auth">{{ _("Client authentication") }}</label>
+    <select id="o-auth" name="client_auth">{% for v, label in [("client_secret_basic", _("Client secret (HTTP Basic)")), ("client_secret_post", _("Client secret (form)")), ("none", _("None (public client, PKCE only)"))] %}<option value="{{ v }}"{% if s.client_auth == v %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <label for="o-secret">{{ _("Client secret") }} <span class="muted small">{{ _("(set; leave empty to keep it; never displayed)") if client_secret.set else _("(not set; leave empty to keep it; never displayed)") }}</span></label>
+    <input id="o-secret" type="password" name="client_secret" autocomplete="new-password" maxlength="4096">
+    {% if client_secret.set %}<label><input type="checkbox" name="clear_client_secret" value="1"> {{ _("Clear the stored client secret") }}</label>{% endif %}
+    <label for="o-sfile">{{ _("Client secret file") }}</label><input id="o-sfile" name="client_secret_file" value="{{ s.client_secret_file }}" maxlength="4096">
+    <label for="o-scopes">{{ _("Scopes") }}</label><input id="o-scopes" name="scopes" value="{{ s.scopes|join(' ') }}" maxlength="1000">
+    <label for="o-name">{{ _("Button label") }} <span class="muted small">{{ _("(\"Sign in with ...\")") }}</span></label><input id="o-name" name="display_name" value="{{ s.display_name }}" maxlength="64">
+    <label for="o-base">{{ _("Public base URL") }} <span class="muted small">{{ _("(empty: the chat URL; must match the redirect URI registered at the IdP)") }}</span></label><input id="o-base" name="base_url" value="{{ s.base_url }}" maxlength="512">
+    </fieldset>
+    <fieldset><legend>{{ _("Claims and groups") }}</legend>
+    <label for="o-cu">{{ _("User name claim") }}</label><input id="o-cu" name="username_claim" value="{{ s.username_claim }}" maxlength="256">
+    <label for="o-ce">{{ _("E-mail claim") }}</label><input id="o-ce" name="email_claim" value="{{ s.email_claim }}" maxlength="256">
+    <label for="o-cg">{{ _("Given name claim") }}</label><input id="o-cg" name="given_name_claim" value="{{ s.given_name_claim }}" maxlength="256">
+    <label for="o-cf">{{ _("Family name claim") }}</label><input id="o-cf" name="family_name_claim" value="{{ s.family_name_claim }}" maxlength="256">
+    <label for="o-cgr">{{ _("Groups claim") }}</label><input id="o-cgr" name="groups_claim" value="{{ s.groups_claim }}" maxlength="256">
+    <label for="o-cro">{{ _("Roles claim") }} <span class="muted small">{{ _("(dotted path, e.g. %(example)s; mapped as %(mapped)s)", example=m.code("realm_access.roles"), mapped=m.code("role:NAME")) }}</span></label><input id="o-cro" name="roles_claim" value="{{ s.roles_claim }}" maxlength="256">
+    <label><input type="checkbox" name="require_email_verified" value="1"{% if s.require_email_verified %} checked{% endif %}> {{ _("Require %(claim)s", claim=m.code("email_verified")) }}</label>
+    <label for="o-map">{{ _("Group mapping") }} <span class="muted small">{{ _("(one per line: %(group)s or %(role)s)", group=m.code("idp-group = local-group ..."), role=m.code("role:name = local-group")) }}</span></label>
+    <textarea id="o-map" name="group_mapping" rows="6" maxlength="20000">{{ mapping }}</textarea>
+    <label for="o-def">{{ _("Default local groups") }} <span class="muted small">{{ _("(every SSO user)") }}</span></label><input id="o-def" name="default_groups" value="{{ s.default_groups|join(' ') }}" maxlength="2000">
+    <label><input type="checkbox" name="allow_unmapped" value="1"{% if s.allow_unmapped %} checked{% endif %}> {{ _("Allow users with no mapped group") }}</label>
+    <label><input type="checkbox" name="link_existing_by_email" value="1"{% if s.link_existing_by_email %} checked{% endif %}> {{ _("Link an existing local account with the same verified e-mail automatically") }}</label>
+    </fieldset>
+    <fieldset><legend>{{ _("Local login") }}</legend>
+    <label><input type="checkbox" name="allow_local_login" value="1"{% if s.allow_local_login %} checked{% endif %}> {{ _("Allow local user name + password login (default)") }}</label>
+    <label for="o-bg">{{ _("Break-glass accounts") }} <span class="muted small">{{ _("(local user names or e-mails still allowed when local login is off)") }}</span></label><input id="o-bg" name="break_glass_users" value="{{ s.break_glass_users|join(' ') }}" maxlength="2000">
+    </fieldset>
+    <fieldset><legend>{{ _("Second factor") }}</legend>
+    <label for="o-mfa">MFA</label>
+    <select id="o-mfa" name="mfa">{% for v, label in [("idp-or-local", _("Trust the IdP when it asserts MFA, else local TOTP policy")), ("idp", _("Delegate to the IdP (never a local TOTP)")), ("local", _("Always the local TOTP policy"))] %}<option value="{{ v }}"{% if s.mfa == v %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <label for="o-acr">{{ _("ACR values meaning MFA") }}</label><input id="o-acr" name="required_acr" value="{{ s.required_acr|join(' ') }}" maxlength="2000">
+    <label for="o-amr">{{ _("AMR values meaning MFA") }}</label><input id="o-amr" name="mfa_amr" value="{{ s.mfa_amr|join(' ') }}" maxlength="2000">
+    <label><input type="checkbox" name="request_acr_values" value="1"{% if s.request_acr_values %} checked{% endif %}> {{ _("Send %(parameter)s in the request", parameter=m.code("acr_values")) }}</label>
+    </fieldset>
+    <fieldset><legend>{{ _("Provisioning and synchronization") }}</legend>
+    <label for="o-prov">{{ _("Provisioning") }}</label>
+    <select id="o-prov" name="provisioning">{% for v, label in [("jit", _("Just in time (at each sign-in)")), ("jit+pull", _("Just in time + periodic pull synchronization"))] %}<option value="{{ v }}"{% if s.provisioning == v %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <label for="o-ad">{{ _("Sync adapter") }}</label>
+    <select id="o-ad" name="sync.adapter">{% for v in ["none", "keycloak"] %}<option value="{{ v }}"{% if s.sync.adapter == v %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+    <label for="o-scid">{{ _("Sync client ID") }} <span class="muted small">{{ _("(service account)") }}</span></label><input id="o-scid" name="sync.client_id" value="{{ s.sync.client_id }}" maxlength="255" autocomplete="off">
+    <label for="o-ssec">{{ _("Sync client secret") }} <span class="muted small">{{ _("(set; write-only)") if sync_secret.set else _("(not set; write-only)") }}</span></label><input id="o-ssec" type="password" name="sync_secret" autocomplete="new-password" maxlength="4096">
+    {% if sync_secret.set %}<label><input type="checkbox" name="clear_sync_secret" value="1"> {{ _("Clear the stored sync secret") }}</label>{% endif %}
+    <label for="o-ssf">{{ _("Sync secret file") }}</label><input id="o-ssf" name="sync.client_secret_file" value="{{ s.sync.client_secret_file }}" maxlength="4096">
+    <label for="o-sau">{{ _("Admin API URL") }} <span class="muted small">{{ _("(empty: derived from the issuer)") }}</span></label><input id="o-sau" name="sync.admin_url" value="{{ s.sync.admin_url }}" maxlength="512">
+    <label for="o-sre">{{ _("Realm") }} <span class="muted small">{{ _("(empty: derived)") }}</span></label><input id="o-sre" name="sync.realm" value="{{ s.sync.realm }}" maxlength="255">
+    <label for="o-sin">{{ _("Interval (minutes)") }}</label><input id="o-sin" name="sync.interval_minutes" type="number" min="5" max="1440" value="{{ s.sync.interval_minutes }}">
+    <label for="o-sma">{{ _("Safety: largest share of accounts one run may disable") }}</label><input id="o-sma" name="sync.max_disable_ratio" type="number" min="0.01" max="1" step="0.01" value="{{ s.sync.max_disable_ratio }}">
+    </fieldset>
+    <fieldset><legend>{{ _("Logout, HTTP and TLS") }}</legend>
+    <label><input type="checkbox" name="logout.rp_initiated" value="1"{% if s.logout.rp_initiated %} checked{% endif %}> {{ _("Sign out from the IdP too (RP-initiated logout)") }}</label>
+    <label><input type="checkbox" name="logout.backchannel" value="1"{% if s.logout.backchannel %} checked{% endif %}> {{ _("Accept back-channel logout") }}</label>
+    <label><input type="checkbox" name="userinfo" value="1"{% if s.userinfo %} checked{% endif %}> {{ _("Also read the userinfo endpoint") }}</label>
+    <label for="o-ca">{{ _("CA file") }} <span class="muted small">{{ _("(PEM, IdP behind a private PKI)") }}</span></label><input id="o-ca" name="ca_file" value="{{ s.ca_file or '' }}" maxlength="4096">
+    <label for="o-to">{{ _("HTTP timeout (seconds)") }}</label><input id="o-to" name="http_timeout_seconds" type="number" min="1" max="120" step="1" value="{{ s.http_timeout_seconds }}">
+    <label for="o-skew">{{ _("Clock skew (seconds)") }}</label><input id="o-skew" name="clock_skew_seconds" type="number" min="0" max="600" value="{{ s.clock_skew_seconds }}">
+    <label for="o-re">{{ _("Re-authentication window (seconds)") }}</label><input id="o-re" name="reauth_max_age_seconds" type="number" min="60" max="86400" value="{{ s.reauth_max_age_seconds }}">
+    <label for="o-lt">{{ _("Sign-in timeout (seconds)") }}</label><input id="o-lt" name="login_timeout_seconds" type="number" min="60" max="3600" value="{{ s.login_timeout_seconds }}">
+    <label for="o-alg">{{ _("Allowed algorithms") }}</label><input id="o-alg" name="allowed_algs" value="{{ s.allowed_algs|join(' ') }}" maxlength="200">
+    <label><input type="checkbox" name="allow_insecure_loopback" value="1"{% if s.allow_insecure_loopback %} checked{% endif %}> {{ _("Development: accept http:// for a loopback IdP") }}</label>
+    </fieldset>
+    <button class="btn primary" type="submit">{{ _("Save") }}</button>
+  </form>
+  <p class="muted small">{{ _("CLI: %(set)s, %(other)s.", set=m.code("sudo local-ai chat sso set issuer=... client_id=... enabled=true --client-secret-file FILE"), other=m.code("local-ai chat sso status|test|sync")) }}</p>
+</section>
+
+<section class="card" aria-labelledby="h-preview">
+  <h2 id="h-preview">{{ _("Preview the mapping") }}</h2>
+  <p class="muted small">{{ _("Paste a sample ID-token payload (JSON) or a JWT. The signature is NOT checked and the sample is neither stored nor logged.") }}</p>
+  <form method="post" action="/admin/sso/preview" class="form">
+    {{ m.csrf_field(csrf) }}
+    <textarea name="sample" rows="6" maxlength="65536" spellcheck="false" autocomplete="off"></textarea>
+    <button class="btn" type="submit">{{ _("Preview") }}</button>
+  </form>
+  {% if preview %}
+  {% if preview.error %}{{ m.notice("error", preview.error) }}{% else %}
+  {% if preview.refused %}{{ m.notice("error", _("Refused (%(reason)s): %(message)s", reason=preview.refused, message=preview.message)) }}{% else %}{{ m.notice("ok", _("This user may sign in.")) }}{% endif %}
+  <dl class="kv">
+    <dt>{{ _("User name") }}</dt><dd><code>{{ preview.username }}</code></dd>
+    <dt>{{ _("E-mail") }}</dt><dd>{{ preview.email or "-" }} ({{ _("verified") if preview.email_verified else _("not verified") }})</dd>
+    <dt>{{ _("Name") }}</dt><dd>{{ preview.first_name }} {{ preview.last_name }}</dd>
+    <dt>{{ _("IdP groups / roles") }}</dt><dd>{% for g in preview.external_groups %}<code>{{ g }}</code> {% else %}{{ _("none") }}{% endfor %}</dd>
+    <dt>{{ _("Local groups") }}</dt><dd>{% for g in preview.groups %}<code>{{ g }}</code> {% else %}{{ _("none") }}{% endfor %}{% if preview.missing_groups %} &middot; {{ m.status("warn", _("missing locally: %(groups)s", groups=preview.missing_groups|join(", "))) }}{% endif %}</dd>
+    <dt>{{ _("MFA asserted") }}</dt><dd>{{ _("yes") if preview.mfa_asserted else _("no") }} (<code>acr</code> {{ preview.acr or "-" }}, <code>amr</code> {{ preview.amr|join(", ") or "-" }})</dd>
+    <dt>{{ _("Claims present") }}</dt><dd class="small">{{ preview.claims|join(", ") }}</dd>
+  </dl>
+  {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

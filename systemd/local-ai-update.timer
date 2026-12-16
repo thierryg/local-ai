@@ -1,0 +1,16 @@
+# Managed by local-ai-infra. Do not edit: set updates.schedule / updates.random_delay_minutes
+# (config.yaml or console /admin/updates). Single scheduler of the OS updates: the native
+# timers (dnf-automatic*, dnf5-automatic, os-update) are disabled while it is installed and
+# restored on uninstall; on Debian/Ubuntu apt-daily-upgrade no longer installs.
+[Unit]
+Description=local-ai automatic OS updates (daily)
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+RandomizedDelaySec=60min
+AccuracySec=1min
+Persistent=true
+Unit=local-ai-update.service
+
+[Install]
+WantedBy=timers.target

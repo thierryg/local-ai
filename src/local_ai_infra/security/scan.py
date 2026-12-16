@@ -77,6 +77,8 @@ class ScanReport:
     fail_on: str = "high"
     notes: list[str] = field(default_factory=list)
     path: Path | None = None
+    alert: dict[str, Any] | None = None
+    """Outcome of the CVE alert e-mail sent after the scan (``notify.cve``); not persisted."""
 
     @property
     def active(self) -> list[Finding]:
@@ -110,6 +112,7 @@ class ScanReport:
             "sbom": self.sbom.to_dict() if self.sbom else None,
             "notes": self.notes,
             "path": str(self.path) if self.path else None,
+            "alert": self.alert,
         }
 
 
@@ -759,4 +762,15 @@ def scan_vulnerabilities(
     )
     vdr = cyclonedx.render(inv, created_at=created_at, findings=listed)
     report.path = store.save_scan(ctx.paths, report.to_dict(), vdr)
+    report.alert = _alert_new_findings(ctx, report)
     return report
+
+
+def _alert_new_findings(ctx: AppContext, report: ScanReport) -> dict[str, Any] | None:
+    """E-mail the administrators about NEW findings (``notify.cve``), whatever started the
+    scan (console job, CLI, timer). Best effort: never fails the scan."""
+    try:
+        from local_ai_infra.notify.cve import after_scan  # noqa: PLC0415 - optional, lazy
+    except ImportError:  # pragma: no cover - partial installation
+        return None
+    return after_scan(ctx, report.to_dict()).to_dict()

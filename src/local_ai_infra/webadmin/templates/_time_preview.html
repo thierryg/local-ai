@@ -1,0 +1,5 @@
+{%- if preview -%}
+<p class="small">{{ _("Local time in %(zone)s: %(time)s %(abbr)s (UTC%(offset)s)", zone=preview.name, time=preview.local_time, abbr=preview.abbreviation, offset=preview.utc_offset) }}{% if preview.dst %} &middot; {{ _("daylight saving time") }}{% endif %}</p>
+{%- else -%}
+<p class="small muted">{{ _("Choose a time zone to preview its local time.") }}</p>
+{%- endif -%}

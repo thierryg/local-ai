@@ -20,6 +20,7 @@ component is above **Unit tested**: no real installation has been run on a host 
 | [observability.md](observability.md) | Metrics and log pipelines |
 | [security.md](security.md) | Trust boundaries, tokens, TLS, model supply chain, CVE sources, login and model switch |
 | [data-model.md](data-model.md) | Entity-relationship model of catalog, lock file, managed files, journal and settings |
+| [web-chat.md](web-chat.md) | Web chat ("prompt web"): accounts, 2FA, SSO, three front ends, API gateway identity, IaC |
 | [sequences.md](sequences.md) | Installation, catalog refresh, client onboarding, Ansible deployment; readiness and tuning flows |
 
 ## 2. Layered reference architecture
@@ -111,6 +112,67 @@ flowchart LR
 
 Ansible orchestrates the CLI; it does not replace it (`ansible/playbooks/deploy.yml` runs
 `local-ai install` through the `localai.infra.server` role).
+
+### 3.1 Configuration store
+
+The managed files `/etc/local-ai/{config,ai-policy,api-front}.yaml` are written only through
+one workflow (`configstore.py`), shared by the admin console (AI pages), `local-ai config` and
+the Ansible `config` role (`config apply --file` or `config record`): validate the whole
+configuration → diff → transaction → restart affected units → health check and `/v1/models`
+probe → automatic rollback. Every version is kept in `/var/lib/local-ai/config-history` with
+actor, source and reason; `iac.yaml` marks keys owned by IaC (the console warns before editing
+them). The API front hot-reloads `ai-policy.yaml` (generation presets, routing switches,
+in-process quotas returning 429 with `Retry-After`) and applies it after routing and before the
+upstream call. Operator guide: [ai-console.md](../administration/ai-console.md); coverage of
+every parameter: [console-coverage.md](../administration/console-coverage.md).
+
+### 3.2 Web chat
+
+End users chat through `local-ai-chat.service` (login, 2FA, optional SSO, forward-auth) with
+one of three front ends chosen at install time (built-in, Open WebUI, LibreChat), all reaching
+models only through the API front with per-user identity. Full design:
+[web-chat.md](web-chat.md).
+
+### 3.3 Time
+
+Time (`timesync/`): read-only detection of the time zone, the NTP client (chrony,
+systemd-timesyncd, ntpd, OpenNTPD) and its sync state from timedatectl, chronyc and ntpq
+output. `plan_time`/`apply_time` set the zone (timedatectl, `/etc/localtime` link as fallback)
+and write NTP servers as client drop-ins inside the installer transaction. The console changes
+them through the same privilege bridge as certificate renewal (validated request file, root
+oneshot `local-ai-time-apply.service`). Both web UIs render timestamps in
+`display_timezone(ctx)`. Operator guide: [time.md](../administration/time.md).
+
+### 3.4 Model and component updates
+
+`components/` is a registry of updatable components (installed models, llama.cpp, vLLM,
+Ollama, chat front ends, monitoring stack, Caddy, the tool) with a common interface: current,
+check, plan, apply and rollback. A daily read-only check (`local-ai-component-check.timer`)
+queries the official sources (Hugging Face, Ollama registry, GitHub releases, OCI registries,
+PyPI) and caches the results. An update writes a new pin with integrity data into
+`config.yaml` (`components.pins`, `components.model_revisions`) through the configstore
+safe-apply workflow (health checks, automatic rollback). The packaged version loaders overlay
+these pins, so the installer and IaC reproduce the update. The console reaches root only
+through `local-ai-component-update.service`, which re-checks the source and the reviewed
+fingerprint. Operator guide: [component-updates.md](../administration/component-updates.md).
+
+### 3.5 OS updates
+
+`updates/` uses each distribution's native mechanism (unattended-upgrades, dnf-automatic,
+dnf5 automatic, zypper patch; notify-only on Arch, detect-only elsewhere). The only scheduler
+is `local-ai-update.timer`, which runs `local-ai updates run` as root. That run wraps the
+native tool with:
+
+- pre-checks and package snapshots;
+- regression detection after the update;
+- safe restarts of services that use replaced libraries (inference runtimes are only reported);
+- a reboot decision guarded by in-flight inference requests;
+- a JSON history, an e-mail report and a CVE re-scan.
+
+Packages are never rolled back automatically. A regression raises an alert, a console banner
+and documented recovery steps. The console (Operations → OS updates) acts only through
+validated requests to root oneshot units, on packages from the root-owned pending list.
+Operator guide: [updates.md](../administration/updates.md).
 
 ## 4. Reused versus developed
 

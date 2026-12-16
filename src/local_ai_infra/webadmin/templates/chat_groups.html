@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Chat groups") }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ _("Chat groups") }}</h1>
+<p class="muted">{{ _("Groups give their members allowed models and may require a second factor. A user's own model list, when set, wins over the groups; a member of an unrestricted group (or of no group) may use every model.") }} <a href="/admin/chat-users">{{ _("Chat users") }}</a></p></div>
+{{ m.unavailable(error) }}
+<section class="card" aria-labelledby="h-groups">
+  <h2 id="h-groups">{{ _("Groups") }}</h2>
+  {% for g in groups %}
+  <form method="post" action="/admin/chat-groups/{{ g.name }}/update" class="row">
+    {{ m.csrf_field(csrf) }}
+    <strong>{{ g.name }}</strong> <span class="muted small">{% if g.members %}{{ ngettext("%(num)d member: %(members)s", "%(num)d members: %(members)s", g.members|length, members=g.members|join(", ")) }}{% else %}{{ _("no member") }}{% endif %}</span>
+    <label for="gd-{{ g.name }}">{{ _("Description") }}</label><input id="gd-{{ g.name }}" name="description" value="{{ g.description }}" maxlength="64">
+    <label for="gm-{{ g.name }}">{{ _("Models") }}</label><input id="gm-{{ g.name }}" name="models" value="{{ (g.allowed_models or [])|join(' ') }}" maxlength="2000">
+    <label><input type="checkbox" name="all_models" value="1"{% if g.allowed_models is none %} checked{% endif %}> {{ _("every model") }}</label>
+    <label><input type="checkbox" name="mfa_required" value="1"{% if g.mfa_required %} checked{% endif %}> {{ _("2FA required") }}</label>
+    <button class="btn" type="submit">{{ _("Save") }}</button>
+  </form>
+  {{ m.action_form("/admin/chat-groups/" ~ g.name ~ "/delete", csrf, _("Delete %(group)s", group=g.name), danger=true) }}
+  <hr>
+  {% else %}<p class="muted">{{ _("No group yet.") }}</p>{% endfor %}
+</section>
+<section class="card" aria-labelledby="h-gnew">
+  <h2 id="h-gnew">{{ _("New group") }}</h2>
+  <form method="post" action="/admin/chat-groups" class="form">
+    {{ m.csrf_field(csrf) }}
+    <label for="g-name">{{ _("Name") }} <span class="muted small">{{ _("(lowercase, max 32)") }}</span></label><input id="g-name" name="name" required maxlength="32" pattern="[a-z0-9][a-z0-9_.\-]{0,31}">
+    <label for="g-desc">{{ _("Description") }}</label><input id="g-desc" name="description" maxlength="64">
+    <label for="g-models">{{ _("Allowed models (spaces between patterns)") }}</label><input id="g-models" name="models" maxlength="2000">
+    <label><input type="checkbox" name="all_models" value="1" checked> {{ _("Every model") }}</label>
+    <label><input type="checkbox" name="mfa_required" value="1"> {{ _("Members must use a second factor") }}</label>
+    <button class="btn primary" type="submit">{{ _("Create group") }}</button>
+  </form>
+</section>
+{% endblock %}

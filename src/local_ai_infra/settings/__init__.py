@@ -20,18 +20,22 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from pydantic import ValidationError
+from pydantic import ValidationError, model_validator
 
 from local_ai_infra.apifront.config import ApiFrontSettings
 from local_ai_infra.core.errors import ConfigError
 from local_ai_infra.settings.base import StrictModel
+from local_ai_infra.settings.chat import ChatSettings
 from local_ai_infra.settings.clients import ClientsSettings
+from local_ai_infra.settings.components import ComponentsSettings
 from local_ai_infra.settings.firewall import FirewallSettings
 from local_ai_infra.settings.models import ModelsSettings
 from local_ai_infra.settings.monitoring import MonitoringSettings
 from local_ai_infra.settings.runtimes import RuntimesSettings
 from local_ai_infra.settings.security import SecuritySettings
 from local_ai_infra.settings.server import ServerSettings
+from local_ai_infra.settings.time import TimeSettings
+from local_ai_infra.settings.updates import UpdatesSettings
 from local_ai_infra.settings.web import WebSettings
 
 ENV_PREFIX = "LOCAL_AI__"
@@ -47,6 +51,25 @@ class Settings(StrictModel):
     web: WebSettings = WebSettings()
     api_front: ApiFrontSettings = ApiFrontSettings()
     firewall: FirewallSettings = FirewallSettings()
+    chat: ChatSettings = ChatSettings()
+    updates: UpdatesSettings = UpdatesSettings()
+    time: TimeSettings = TimeSettings()
+    components: ComponentsSettings = ComponentsSettings()
+
+    @model_validator(mode="after")
+    def _distinct_public_ports(self) -> Settings:
+        if self.chat.enabled:
+            taken = {
+                self.server.api_port: "server.api_port",
+                self.web.public_port: "web.public_port",
+                self.web.http_port: "web.http_port",
+            }
+            if self.chat.public_port in taken:
+                raise ValueError(
+                    f"chat.public_port {self.chat.public_port} is already "
+                    f"{taken[self.chat.public_port]}"
+                )
+        return self
 
 
 def default_config_path() -> Path:

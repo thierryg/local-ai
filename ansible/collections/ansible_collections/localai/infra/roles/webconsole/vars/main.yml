@@ -1,0 +1,2 @@
+---
+localai_admins_dry_run: "{{ ansible_check_mode or (localai_install_mode | default('apply')) == 'dry-run' }}"

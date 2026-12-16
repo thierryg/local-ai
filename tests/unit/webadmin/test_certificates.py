@@ -677,7 +677,7 @@ def test_certificates_page_renders(
         "lifetime",
         "SHA-256",
         "OK",
-        "data-local",
+        "<time datetime=",  # time_tag (data-local only in browser time mode)
         "rate limits",
     ):
         assert needle in html, needle

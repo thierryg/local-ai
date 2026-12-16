@@ -24,6 +24,16 @@ The Gemini app is NOT SUPPORTED as a client of the local model: it only uses Goo
 
 `local-ai clients configure gemini-app` refuses to generate anything (exit code 3).
 
+## Install
+
+Official (vendor documentation):
+
+```bash
+See the vendor documentation.
+```
+
+`local-ai clients install` does not handle this client: support level not-supported: The Gemini app is NOT SUPPORTED as a client of the local model: it only uses Google-hosted models. It can call TOOLS of an MCP server through 'Custom apps' (personal accounts, US/English), which does not involve the local model.
+
 ## Setup steps
 
 1. **Not supported.** The Gemini app is NOT SUPPORTED as a client of the local model: it only uses Google-hosted models. It can call TOOLS of an MCP server through 'Custom apps' (personal accounts, US/English), which does not involve the local model.

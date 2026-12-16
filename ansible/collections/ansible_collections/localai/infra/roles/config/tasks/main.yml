@@ -65,12 +65,84 @@
     mode: "{{ item.mode }}"
   loop:
     - {path: "{{ localai_etc_dir }}", group: "{{ localai_service_group if localai_manage_service_account else 'root' }}", mode: "0750"}
-    - {path: "{{ localai_tokens_dir }}", group: root, mode: "0700"}
     - {path: "{{ localai_ansible_secrets_dir }}", group: root, mode: "0700"}
   loop_control:
     label: "{{ item.path }}"
   become: true
   tags: [localai_config]
+
+- name: Inspect the token directory
+  ansible.builtin.stat:
+    path: "{{ localai_tokens_dir }}"
+    get_checksum: false
+  register: localai_config_tokens_dir
+  become: true
+  tags: [localai_config]
+
+# Created like the installer does (0750 root:<service group>) and never changed afterwards:
+# the console and local-ai-chat.service (service account) write api-tokens.json and its lock
+# there once the console is installed (`local-ai install` hands the directory to them).
+- name: Create the token directory
+  ansible.builtin.file:
+    path: "{{ localai_tokens_dir }}"
+    state: directory
+    owner: root
+    group: "{{ localai_service_group if localai_manage_service_account else 'root' }}"
+    mode: "0750"
+  when: not localai_config_tokens_dir.stat.exists
+  become: true
+  tags: [localai_config]
+
+# Console-written integration secrets (SMTP password, NVD key...): 0750 directories of the
+# service account, each file 0600 (as `local-ai install` creates them).
+- name: Create the console secret directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ localai_service_user if localai_manage_service_account else 'root' }}"
+    group: "{{ localai_service_group if localai_manage_service_account else 'root' }}"
+    mode: "0750"
+  loop:
+    - "{{ localai_etc_dir }}/secrets"
+    - "{{ localai_etc_dir }}/security"
+  become: true
+  tags: [localai_config]
+
+- name: Read the current config.yaml (declared keys are merged over it)
+  ansible.builtin.slurp:
+    src: "{{ localai_config_file }}"
+  register: localai_config_current
+  failed_when: false
+  check_mode: false
+  when: localai_config_merge_existing | bool
+  become: true
+  tags: [localai_config]
+
+- name: Keep the keys the console or the installer wrote
+  ansible.builtin.set_fact:
+    localai_config_existing: >-
+      {{ (localai_config_current.content | b64decode | from_yaml)
+         if (localai_config_current.content | default('') | length > 0) else {} }}
+  when: localai_config_merge_existing | bool
+  tags: [localai_config]
+
+- name: Compile the typed runtime parameters with the installed tool
+  ansible.builtin.command:
+    argv: ["{{ localai_venv_python }}", "{{ localai_config_checker }}", compile-params]
+    stdin: "{{ {'params': localai_runtime_params, 'settings': localai_runtime_settings} | to_json }}"
+  register: localai_config_params_out
+  changed_when: false
+  check_mode: false
+  failed_when: localai_config_params_out.rc != 0
+  when: localai_runtime_params | length > 0
+  become: true
+  tags: [localai_config, localai_ai_config]
+
+- name: Use the compiled runtime sections
+  ansible.builtin.set_fact:
+    localai_runtime_compiled: "{{ (localai_config_params_out.stdout | localai.infra.cli_json).runtimes }}"
+  when: localai_runtime_params | length > 0
+  tags: [localai_config, localai_ai_config]
 
 - name: Render and validate config.yaml
   ansible.builtin.template:
@@ -97,6 +169,53 @@
   become: true
   tags: [localai_config, localai_secrets]
 
+- name: Write the SMTP password
+  ansible.builtin.copy:
+    content: "{{ localai_smtp_password }}"
+    dest: "{{ localai_smtp_password_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  when: localai_smtp_password | length > 0
+  no_log: true
+  become: true
+  tags: [localai_config, localai_secrets]
+
+- name: Write the NVD API key
+  ansible.builtin.copy:
+    content: "{{ localai_nvd_api_key }}"
+    dest: "{{ localai_nvd_api_key_file }}"
+    owner: "{{ localai_service_user if localai_manage_service_account else 'root' }}"
+    group: "{{ localai_service_group if localai_manage_service_account else 'root' }}"
+    mode: "0600"
+  when: localai_nvd_api_key | length > 0
+  no_log: true
+  become: true
+  tags: [localai_config, localai_secrets]
+
+- name: Write the provided TLS private key
+  ansible.builtin.copy:
+    content: "{{ localai_web_tls_key_content }}"
+    dest: "{{ localai_ansible_secrets_dir }}/tls-key.pem"
+    owner: root
+    group: root
+    mode: "0600"
+  when: localai_web_tls_key_content | length > 0
+  no_log: true
+  become: true
+  tags: [localai_config, localai_secrets]
+
+- name: Write the provided TLS certificate chain
+  ansible.builtin.copy:
+    content: "{{ localai_web_tls_cert_content }}"
+    dest: "{{ localai_ansible_secrets_dir }}/tls-cert.pem"
+    owner: root
+    group: root
+    mode: "0644"
+  when: localai_web_tls_cert_content | length > 0
+  become: true
+  tags: [localai_config, localai_secrets]
+
 - name: Write the Hugging Face token
   ansible.builtin.copy:
     content: "{{ localai_hf_token }}"
@@ -108,6 +227,10 @@
   no_log: true
   become: true
   tags: [localai_config, localai_secrets]
+
+- name: Manage the AI policy and the API front settings
+  ansible.builtin.include_tasks: ai.yml
+  tags: [localai_config, localai_ai_config]
 
 - name: Read the effective configuration with the tool's schema
   ansible.builtin.command:

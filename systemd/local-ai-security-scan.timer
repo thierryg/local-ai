@@ -1,0 +1,13 @@
+# Managed by local-ai-infra ("local-ai install"). Do not edit: set security.scan_schedule
+# (daily | weekly | off) in /etc/local-ai/config.yaml and run "local-ai install" again.
+[Unit]
+Description=local-ai vulnerability scan (daily)
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=2h
+Persistent=true
+Unit=local-ai-security-scan.service
+
+[Install]
+WantedBy=timers.target

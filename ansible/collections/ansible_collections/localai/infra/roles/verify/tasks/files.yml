@@ -17,12 +17,12 @@
            'status': ('skip' if not item.stat.exists and item.item.optional | default(false)
                       else 'fail' if not item.stat.exists
                       else 'pass' if (item.stat.mode == item.item.mode
-                                      and item.stat.pw_name == item.item.owner
+                                      and item.stat.pw_name in ([item.item.owner] | flatten)
                                       and (item.item.group is not defined or item.stat.gr_name == item.item.group))
                       else 'fail'),
            'detail': ('absent' if not item.stat.exists
                       else item.stat.mode ~ ' ' ~ item.stat.pw_name ~ ':' ~ item.stat.gr_name
-                           ~ ' (expected ' ~ item.item.mode ~ ' ' ~ item.item.owner ~ ':' ~ (item.item.group | default('*')) ~ ')')
+                           ~ ' (expected ' ~ item.item.mode ~ ' ' ~ ([item.item.owner] | flatten | join('|')) ~ ':' ~ (item.item.group | default('*')) ~ ')')
          }] }}
   loop: "{{ localai_verify_stats.results }}"
   loop_control:

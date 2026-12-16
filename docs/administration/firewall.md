@@ -68,9 +68,10 @@ of `config/monitoring-versions.toml`. `plan` prints it as a table you can review
 | SSH | Always allowed (`keep_ssh: true`). Ports come from `sshd -T`, else `Port`/`ListenAddress` in `sshd_config` + `Include` drop-ins, plus a socket-activated `ssh.socket` `ListenStream=`, plus the port of the current session. Fallback: 22. The **source addresses of current SSH sessions** (`SSH_CONNECTION` of the caller or its parent shell, and peers of established connections to the SSH ports) are explicitly allowed **before** any rate limit or source restriction. |
 | Web console `web.public_port` (9443) | Allowed only from `firewall.allowed_sources` when the console is installed (`expose_web: auto`). Dropped from every other source. |
 | API front `server.api_port` (8443) | Same, when `server.allow_lan` is true (`expose_api: auto`). |
+| Web chat `chat.public_port` (443) | Same as the console, when the chat is enabled and the console is installed (`expose_chat: auto`). The chat's loopback ports are never opened. |
 | `web.http_port` (80) | Open to **any** source only when `web.tls_mode: letsencrypt` (ACME HTTP-01). See §2.1. Otherwise dropped (Caddy only redirects there). |
 | ICMP / ICMPv6 | ICMPv6 neighbor/router discovery, MLD, packet-too-big, time-exceeded and parameter-problem are never dropped: IPv6 does not work without them (RFC 4890 §4.4.1). Echo follows `allow_ping`. |
-| Everything local-ai owns | Dropped from non-loopback sources: enabled runtimes (9931, 8000, 11434), API front internal 8081, web application 8090, Prometheus 9090, Alertmanager 9093, node_exporter 9100, smartctl_exporter 9633, DCGM 9400 / AMD 5000 (when installed), Loki 3100, Alloy 12345, Grafana 3000, agent 9464, plus `extra_blocked_ports` (default 50052, the default port of llama.cpp `rpc-server`, which has no authentication). |
+| Everything local-ai owns | Dropped from non-loopback sources: enabled runtimes (9931, 8000, 11434), API front internal 8081, web application 8090, Prometheus 9090, Alertmanager 9093, node_exporter 9100, smartctl_exporter 9633, DCGM 9400 / AMD 5000 (when installed), Loki 3100, Alloy 12345, Grafana 3000, agent 9464, chat service 8091 (`chat.internal_port`), third-party chat front end 8092 (`chat.frontend_port`) and LibreChat's MongoDB 8093 (when installed), plus `extra_blocked_ports` (default 50052, the default port of llama.cpp `rpc-server`, which has no authentication). |
 
 **Fail-closed exposure.** `allowed_sources` is empty by default, so nothing is exposed. A
 component that should be exposed without sources stays filtered, and `plan` says why. Use an
@@ -106,6 +107,7 @@ firewall:
   allowed_sources: [10.20.0.0/16, "2001:db8:20::/48"]   # empty = nothing exposed
   expose_web: auto           # auto (console installed) | yes | no
   expose_api: auto           # auto (server.allow_lan) | yes | no
+  expose_chat: auto          # auto (chat enabled + console) | yes | no
   acme_http: true
   keep_ssh: true             # false = critical confirmation
   ssh_ports: []              # empty = detected
@@ -215,7 +217,8 @@ belongs to Docker, and local-ai does not touch it.
 
 local-ai publishes its containers on loopback only:
 `--publish=127.0.0.1:<port>:8000` (vLLM, `runtimes/vllm.py`), `-p 127.0.0.1:9400:9400` (DCGM
-exporter) and `-p 127.0.0.1:5000:5000` (AMD exporter) in the units under `systemd/`. This was
+exporter) and `-p 127.0.0.1:5000:5000` (AMD exporter) in the units under `systemd/`, and the chat front ends
+(Open WebUI, LibreChat and its MongoDB) on `127.0.0.1:chat.frontend_port` (+1). This was
 verified on 2026-12-15, and no unit publishes on `0.0.0.0`. `plan` and `verify` list every
 running container that is published on all addresses (`docker|podman ps`), with this warning.
 

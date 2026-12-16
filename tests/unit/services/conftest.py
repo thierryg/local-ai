@@ -1,7 +1,8 @@
 """Installer test harness.
 
-* ``FakeModules`` replaces the lazy imports of the hardware, models, monitoring, webadmin and
-  tuning packages (owned by other teams), so these tests do not depend on their progress.
+* ``FakeModules`` replaces the lazy imports of the hardware, models, monitoring, webadmin,
+  webchat and tuning packages (owned by other teams), so these tests do not depend on their
+  progress.
 * A pinned llama.cpp release is pre-seeded in the fake root (no download).
 * HTTP health/smoke checks go to an ``httpx.MockTransport``; socket inspection is faked.
 """
@@ -25,6 +26,7 @@ from local_ai_infra.runtimes import base, devices, load_versions
 from local_ai_infra.services import installer as installer_mod
 from local_ai_infra.services.installer import Installer, InstallOptions, InstallReport
 from local_ai_infra.settings.web import WebSettings
+from local_ai_infra.webchat.frontends.base import ChatCheck, ChatPlan, PlannedChatStep
 from tests.conftest import FakeRunner
 
 UBUNTU_2404 = 'ID=ubuntu\nID_LIKE=debian\nVERSION_ID="24.04"\nPRETTY_NAME="Ubuntu 24.04.3 LTS"\n'
@@ -40,7 +42,19 @@ class FakeModules:
     monitoring_ok: bool = True
     web_ok: bool = True
     tuning_ok: bool = True
+    chat_checks: list[ChatCheck] = field(
+        default_factory=lambda: [ChatCheck("login page", ok=True, detail="HTTP 200")]
+    )
     model_dir: Path | None = None
+    host_zone: str = "UTC"
+    local_ca: Any = field(
+        default_factory=lambda: SimpleNamespace(status="skipped", path="", fingerprint=None,
+                                                detail="tls_mode is not internal")
+    )  # fmt: skip
+    time_steps: list[Any] = field(default_factory=list)
+    time_checks: list[Any] = field(default_factory=list)
+    update_changes: list[Any] = field(default_factory=list)
+    update_problems: list[str] = field(default_factory=list)
 
     def lazy(self, module: str, *names: str) -> tuple[Callable[..., Any], ...]:
         if module in self.missing:
@@ -74,6 +88,8 @@ class FakeModules:
     def _install_model(self, ctx: AppContext, model_id: str, **kwargs: Any) -> Any:
         """Mimics models.install_model: takes an id, returns a LockEntry-like object."""
         self.calls.append(f"install_model:{model_id}")
+        if kwargs.get("revision"):
+            self.calls.append(f"install_model_revision:{kwargs['revision']}")
         assert self.model_dir is not None
         name = f"{model_id.replace('/', '_')}.gguf"
         return SimpleNamespace(
@@ -117,6 +133,27 @@ class FakeModules:
     def _verify_web_console(self, ctx: AppContext, answers: Any) -> list[Any]:
         return [SimpleNamespace(name="web console", ok=self.web_ok, detail="https")]
 
+    # web chat (webchat.deploy)
+    def _plan_chat(self, ctx: AppContext, chat: Any, web: Any) -> ChatPlan:
+        self.calls.append(f"plan_chat:{chat.frontend}:{chat.public_port}")
+        assert web is not None  # the chat is only planned with Caddy (the console)
+        return ChatPlan(
+            frontend=chat.frontend,
+            steps=[
+                PlannedChatStep("unit local-ai-chat.service", f"127.0.0.1:{chat.internal_port}")
+            ],
+            units=[] if chat.frontend == "builtin" else [f"local-ai-chat-{chat.frontend}.service"],
+            data_dirs=["/var/lib/local-ai/chat"],
+        )
+
+    def _install_chat(self, ctx: AppContext, tx: Any, plan: Any, chat: Any, web: Any) -> None:
+        self.calls.append(f"install_chat:{plan.frontend}")
+        tx.write_file(ctx.paths.etc / "chat.marker", f"{plan.frontend}\n".encode(), mode=0o640)
+
+    def _verify_chat(self, ctx: AppContext, plan: Any, chat: Any) -> list[ChatCheck]:
+        self.calls.append("verify_chat")
+        return list(self.chat_checks)
+
     # tuning
     def _evaluate_optimizations(
         self, ctx: AppContext, inv: Any, settings: Any, models: Any
@@ -143,6 +180,54 @@ class FakeModules:
         return {"llama.cpp": SimpleNamespace(args=["--flash-attn", "on"], env={}, notes=[])}
 
     _HostFacts = SimpleNamespace(from_inventory_dict=lambda d: SimpleNamespace(**d))
+
+    # time zone and NTP (timesync.service)
+    def _plan_time(self, ctx: AppContext, settings: Any, **kwargs: Any) -> list[Any]:
+        self.calls.append(f"plan_time:{settings.timezone}:{','.join(settings.ntp.servers)}")
+        return list(self.time_steps)
+
+    def _apply_time(self, ctx: AppContext, tx: Any, plan: Any, **kwargs: Any) -> None:
+        self.calls.append("apply_time")
+        tx.write_file(ctx.paths.etc / "time.marker", b"applied\n", mode=0o644)
+
+    def _verify_time(self, ctx: AppContext, **kwargs: Any) -> list[Any]:
+        self.calls.append("verify_time")
+        return list(self.time_checks)
+
+    def _time_status(self, ctx: AppContext, **kwargs: Any) -> dict[str, Any]:
+        return {
+            "timezone": {"name": self.host_zone, "utc_offset": "+00:00"},
+            "ntp": {"managed": True, "client_label": "chrony", "synchronized": True},
+        }
+
+    # model/component update units (components.timer)
+    def _install_units(self, ctx: AppContext, tx: Any) -> str | None:
+        self.calls.append("install_units")
+        return "enabled"
+
+    # public copy of Caddy's local CA (services.localca)
+    def _export_for_console(self, ctx: AppContext) -> Any:
+        self.calls.append("export_for_console")
+        if isinstance(self.local_ca, Exception):
+            raise self.local_ca
+        return self.local_ca
+
+    # automatic OS updates (updates.config)
+    def _plan_updates(self, ctx: AppContext, policy: Any, **kwargs: Any) -> list[Any]:
+        self.calls.append(f"plan_updates:{policy.mode}:{policy.schedule}:{policy.reboot}")
+        return list(self.update_changes)
+
+    def _apply_updates_config(self, ctx: AppContext, tx: Any, plan: Any) -> list[str]:
+        self.calls.append("apply_updates_config")
+        return []
+
+    def _verify_updates(self, ctx: AppContext, policy: Any) -> list[str]:
+        self.calls.append("verify_updates")
+        return list(self.update_problems)
+
+    def _save_overlay(self, ctx: AppContext, tx: Any, settings: Any) -> bool:
+        self.calls.append(f"save_overlay:{settings.mode}")
+        return True
 
 
 @dataclass

@@ -7,6 +7,9 @@ strict: true
 offline: true
 kinds:
   - yaml: "**/molecule/*/molecule.yml"
+  # TEST-ONLY vault files and inline-vault vars: variables, not playbooks.
+  - vars: "**/vault-test.yml"
+  - vars: "**/contract/inline-secret.yml"
   - playbook: "**/molecule/*/*.yml"
   - playbook: "**/contract/*.yml"
 # Same justification as ansible/.ansible-lint: one collection-wide `localai_` prefix.

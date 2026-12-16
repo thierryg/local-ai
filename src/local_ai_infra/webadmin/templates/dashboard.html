@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Dashboard{% endblock %}
+{% block title %}{{ _("Dashboard") }}{% endblock %}
 {% block content %}
 <div class="pagehead">
-  <h1>Dashboard</h1>
-  <p class="muted">Live key numbers. History, rates and alert rules live in {% if grafana %}<a href="{{ grafana }}dashboards?query=local-ai" target="_blank" rel="noopener noreferrer">Grafana</a>{% else %}Grafana{% endif %}.</p>
+  <h1>{{ _("Dashboard") }}</h1>
+  <p class="muted">{% if grafana %}{{ _("Live key numbers. History, rates and alert rules live in <a href=\"%(url)s\" target=\"_blank\" rel=\"noopener noreferrer\">Grafana</a>.", url=grafana ~ "dashboards?query=local-ai") }}{% else %}{{ _("Live key numbers. History, rates and alert rules live in Grafana.") }}{% endif %}</p>
 </div>
 <div class="cardhead"><span></span>{{ m.poll_select(10) }}</div>
 <div id="live" data-poll="/admin/partials/dashboard">

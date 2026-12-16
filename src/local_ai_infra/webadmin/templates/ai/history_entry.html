@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Configuration v%(version)s", version=entry.version) }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ _("Configuration version %(version)s", version=entry.version) }}</h1>
+<p><a href="/admin/ai/history">&larr; {{ _("History") }}</a></p></div>
+<section class="card"><dl class="kv">
+  <dt>{{ _("When") }}</dt><dd>{{ entry.time|time_tag }}</dd><dt>{{ _("Who") }}</dt><dd>{{ entry.actor }} <span class="badge">{{ entry.source or "console" }}</span></dd>
+  <dt>{{ _("Change") }}</dt><dd>{{ entry.summary }} ({{ entry.kind }})</dd><dt>{{ _("Reason") }}</dt><dd>{{ entry.reason or "-" }}</dd>
+  <dt>{{ _("Status") }}</dt><dd>{{ m.status("ok", _("Applied")) if entry.status == "applied" else m.status("crit", _("Rolled back")) }}{% if entry.error %} · {{ entry.error }}{% endif %}</dd>
+  {% if entry.job %}<dt>{{ _("Job") }}</dt><dd><a href="/admin/jobs/{{ entry.job }}">{{ entry.job }}</a></dd>{% endif %}
+  <dt>{{ _("Files") }}</dt><dd>{{ files|join(", ") }}</dd>
+</dl></section>
+{% for title, text in [(_("Diff of this change"), entry.diff), (_("Rollback preview: current files → this version"), vs_current)] %}
+<section class="card"><h2>{{ title }}</h2>
+{% if text %}<pre class="diff" tabindex="0">{% for line in text.splitlines() %}<span class="{{ 'd-add' if line.startswith('+') and not line.startswith('+++') else ('d-del' if line.startswith('-') and not line.startswith('---') else ('d-hunk' if line.startswith('@@') else '')) }}">{{ line }}</span>
+{% endfor %}</pre>{% else %}<p class="muted">{{ _("No difference.") }}</p>{% endif %}</section>
+{% endfor %}
+{% if vs_current and entry.status == "applied" %}
+<form method="post" action="/admin/ai/history/{{ entry.version }}/rollback" class="card form">
+  {{ m.csrf_field(csrf) }}
+  <div class="field"><label for="reason">{{ _("Reason") }}</label><input id="reason" name="reason" maxlength="500" placeholder="{{ _("why roll back") }}"></div>
+  <button class="btn primary" type="submit">{{ _("Prepare rollback to v%(version)s", version=entry.version) }}</button>
+</form>
+{% endif %}
+{% endblock %}

@@ -25,6 +25,12 @@ localai_monitoring:
 localai_security:
   require_token: true
 
+# Additional console administrators (created once; passwords from the vault).
+localai_admins:
+  - username: bob
+    password: "{{ vault_localai_admin_password_bob | default('') }}"
+    email: bob@example.org   # CVE alert e-mails (playbook alerts.yml)
+
 # Web console behind Caddy: internal CA on a private network; on a public name use
 # localai_web_tls_mode: letsencrypt with localai_web_domain and localai_web_acme_email.
 localai_web_enabled: true
@@ -32,8 +38,58 @@ localai_web_tls_mode: internal
 localai_web_port: 9443
 localai_web_admin_user: admin
 
+# Web chat for end users, published by the console's Caddy on its own HTTPS port.
+# builtin needs nothing else; openwebui / librechat need podman or docker on the host.
+localai_chat_enabled: true
+localai_chat_frontend: builtin
+localai_chat_port: 443
+localai_chat_mfa: optional
+localai_admin_mfa: required
+localai_chat_settings:
+  history_retention_days: 90
+  link_ttl_hours: 48
+  personal_tokens: true
+  personal_token_max_per_user: 3
+  personal_token_max_days: 90
+# Initial groups and accounts (created once; then managed in the console). Without a
+# password the user receives an e-mailed invitation (needs the SMTP relay below).
+localai_chat_groups:
+  - name: staff
+    allowed_models: [qwen3-8b-gguf]
+localai_chat_users:
+  - username: alice
+    email: alice.martin@example.org
+    first_name: Alice
+    last_name: Martin
+    groups: [staff]
+    password: "{{ vault_localai_chat_password_alice | default('') }}"
+  - username: bob
+    email: bob.durand@example.org
+    first_name: Bob
+    last_name: Durand
+    groups: [staff]
+    mfa_required: true
+
+# Console outgoing mail (invitations, password resets). Password from the vault.
+localai_smtp_host: smtp.example.org
+localai_smtp_security: starttls
+localai_smtp_user: local-ai
+localai_smtp_from: ai@example.org
+
 localai_tuning_profile: balanced
 
 # Rollout: one host at a time, stop at the first failure.
 localai_deploy_serial: 1
 localai_upgrade_serial: 1
+
+# CVE alert e-mails after each vulnerability scan (playbook alerts.yml; needs SMTP).
+localai_cve_alert_min_severity: high
+localai_smtp_alert_recipients: [secops@example.org]
+
+# Optional single sign-on for chat users (OIDC, e.g. Keycloak; docs/administration/sso.md).
+# Local accounts stay the default; secrets from the vault only.
+# localai_chat_sso_enabled: true
+# localai_chat_sso_issuer: https://sso.example.org/realms/acme
+# localai_chat_sso_client_id: local-ai-chat
+# localai_chat_sso_group_mapping: {ai-users: [chat-users]}
+# localai_chat_sso_client_secret: "{{ vault_localai_chat_sso_client_secret }}"

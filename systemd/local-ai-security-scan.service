@@ -1,0 +1,48 @@
+# Managed by local-ai-infra ("local-ai install"). Do not edit; see
+# docs/security/sbom-and-vulnerabilities.md (Scheduled scan). Started by
+# local-ai-security-scan.timer (security.scan_schedule). The scan sends the CVE alert
+# e-mails itself (alerts: in /etc/local-ai/smtp.yaml).
+[Unit]
+Description=local-ai vulnerability scan
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Same account as the web console, which runs the same scan on demand: reads the
+# configuration (group), the NVD/GitHub keys and the SMTP password (0600, owner local-ai).
+User=local-ai
+Group=local-ai
+ExecStart=/opt/local-ai/venv/bin/python -m local_ai_infra.cli.main --no-color security scan
+# 14: findings at or above --fail-on (they are in the report and the alert e-mail); the run
+# itself succeeded. Any other code is a failed scan (doctor, systemctl --failed).
+SuccessExitStatus=14
+TimeoutStartSec=1h
+Nice=10
+IOSchedulingClass=idle
+Environment=PYTHONDONTWRITEBYTECODE=1
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@mount @swap @reboot @raw-io @debug @obsolete @cpu-emulation
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0027
+# Reports and alert state, feed cache, audit log.
+ReadWritePaths=/var/lib/local-ai/security -/var/cache/local-ai /var/log/local-ai

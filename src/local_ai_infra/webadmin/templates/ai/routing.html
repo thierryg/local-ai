@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Routing & limits") }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ _("Routing & limits") }}</h1>
+<p class="muted">{{ _("Public model names, the default model, which models are offered, and the API front limits. Aliases and API front settings restart %(service)s (a few seconds); model switches and quotas in %(policy)s are hot-reloaded. Limits are counted per API front process (in memory): a restart resets the counters.", service=m.code("local-ai-api"), policy=m.code("ai-policy.yaml")) }}</p></div>
+{{ m.unavailable(error) }}
+{% if front is defined %}
+<form method="post" action="/admin/ai/routing" class="form">
+  {{ m.csrf_field(csrf) }}
+  <div class="grid2">
+  <section class="card"><h2>{{ _("Models offered") }}</h2>
+    <div class="field"><label for="default_model">{{ _("Default model (clients' configuration)") }}</label>
+      <input id="default_model" name="default_model" value="{{ default_model or '' }}" maxlength="200" list="served"></div>
+    <datalist id="served">{% for s in served %}<option value="{{ s }}">{% endfor %}</datalist>
+    <fieldset><legend>{{ _("Enabled in %(endpoint)s and for requests", endpoint=m.code("/v1/models")) }}</legend>
+    {% for s in served %}<input type="hidden" name="served" value="{{ s }}">
+      <label class="check"><input type="checkbox" name="enabled" value="{{ s }}"{% if s not in disabled %} checked{% endif %}> <code>{{ s }}</code></label>
+    {% else %}<p class="muted">{{ _("No served model reported.") }}</p>{% endfor %}
+    {% for d in disabled if d not in served %}<p class="small muted">{{ _("Also disabled (not served now): %(model)s", model=m.code(d)) }}</p>{% endfor %}
+    </fieldset>
+    <div class="field"><label for="aliases">{{ _("Aliases (%(syntax)s, one per line, glob allowed)", syntax=m.code("public-name = served-model")) }}</label>
+      <textarea id="aliases" name="aliases" rows="4" maxlength="8000" spellcheck="false">{{ aliases_text }}</textarea></div>
+  </section>
+  <section class="card"><h2>{{ _("API front") }}</h2>
+    <div class="pgrid">
+    {% for key, label, val, hint in [
+        ("rate_per_minute", _("Requests per minute per token"), front.rate_per_minute, _("token bucket, 0 = off")),
+        ("rate_burst", _("Burst"), front.rate_burst, "1 – 10000"),
+        ("max_concurrent_streams", _("Concurrent streams per token"), front.max_concurrent_streams, _("0 = off")),
+        ("max_body_mib", _("Max request body (MiB)"), (front.max_body_bytes / 1048576)|round(1), "0.0625 – 1024"),
+        ("connect_timeout", _("Upstream connect timeout (s)"), front.connect_timeout, "≤ 120"),
+        ("read_timeout", _("Upstream read timeout (s)"), front.read_timeout, _("≤ 86400; long generations")),
+        ("write_timeout", _("Upstream write timeout (s)"), front.write_timeout, "≤ 3600"),
+    ] %}
+      <div class="field"><label for="f-{{ key }}">{{ label }}{% if key in front_file_keys %} <span class="badge" title="{{ _("set in api-front.yaml") }}">api-front.yaml</span>{% endif %}</label>
+      <input id="f-{{ key }}" name="front_{{ key }}" value="{{ val }}" inputmode="decimal" maxlength="20"><p class="help small">{{ hint }}</p></div>
+    {% endfor %}
+    </div>
+  </section>
+  </div>
+  <section class="card"><h2>{{ _("Quotas (ai-policy.yaml)") }}</h2>
+    <p class="muted small">{{ _("0 = unlimited. Tokens per minute count prompt (estimated) and completion tokens. A request over a quota gets %(status)s with %(header)s.", status=m.code("429"), header=m.code("Retry-After")) }}</p>
+    <div class="table-wrap"><table class="compact"><thead><tr><th scope="col">{{ _("Scope") }}</th><th scope="col">{{ _("Requests/min") }}</th><th scope="col">{{ _("Tokens/min") }}</th><th scope="col">{{ _("Concurrent") }}</th></tr></thead>
+    <tbody>
+    {% for prefix, label, rule in [("tok", _("Every API token"), limits.per_token), ("usr", _("Every chat user"), limits.per_user)] %}
+      <tr><th scope="row">{{ label }}</th>
+      <td><input aria-label="{{ _("%(scope)s: requests per minute", scope=label) }}" name="{{ prefix }}_rpm" value="{{ rule.requests_per_minute|int if rule.requests_per_minute == rule.requests_per_minute|int else rule.requests_per_minute }}" inputmode="decimal" maxlength="12"></td>
+      <td><input aria-label="{{ _("%(scope)s: tokens per minute", scope=label) }}" name="{{ prefix }}_tpm" value="{{ rule.tokens_per_minute|int }}" inputmode="decimal" maxlength="12"></td>
+      <td><input aria-label="{{ _("%(scope)s: concurrent requests", scope=label) }}" name="{{ prefix }}_concurrent" value="{{ rule.max_concurrent }}" inputmode="numeric" maxlength="6"></td></tr>
+    {% endfor %}
+    </tbody></table></div>
+    <div class="pgrid">
+      <div class="field"><label for="mit">{{ _("Max input tokens per request") }}</label><input id="mit" name="max_input_tokens" value="{{ limits.max_input_tokens }}" inputmode="numeric" maxlength="9"><p class="help small">{{ _("estimated (characters / 4); 0 = off; 413 above") }}</p></div>
+      <div class="field"><label for="mot">{{ _("Max output tokens per request") }}</label><input id="mot" name="max_output_tokens" value="{{ limits.max_output_tokens }}" inputmode="numeric" maxlength="9"><p class="help small">{{ _("caps max_tokens; 0 = off") }}</p></div>
+    </div>
+    <p class="help small">{{ _("One rule per line: %(example)s. The strictest applicable rule wins.", example=m.code("name rpm=60 tpm=20000 concurrent=2")) }}</p>
+    <div class="pgrid">
+      <div class="field"><label for="groups">{{ _("Per chat group") }}</label><textarea id="groups" name="groups" rows="4" maxlength="20000" spellcheck="false">{{ groups_text }}</textarea></div>
+      <div class="field"><label for="users">{{ _("Per chat user") }}</label><textarea id="users" name="users" rows="4" maxlength="20000" spellcheck="false">{{ users_text }}</textarea></div>
+      <div class="field"><label for="tokens">{{ _("Per API token (token id, e.g. tok_...)") }}</label><textarea id="tokens" name="tokens" rows="4" maxlength="20000" spellcheck="false">{{ tokens_text }}</textarea></div>
+      <div class="field"><label for="models">{{ _("Per model queue: %(syntax)s", syntax=m.code("model concurrent=4 queue=32 timeout=30")) }}</label><textarea id="models" name="models" rows="4" maxlength="20000" spellcheck="false">{{ models_text }}</textarea></div>
+    </div>
+  </section>
+  <div class="card actions"><div class="field"><label for="reason">{{ _("Reason") }}</label><input id="reason" name="reason" maxlength="500"></div>
+  <button class="btn primary" type="submit">{{ _("Preview change") }}</button></div>
+</form>
+{% endif %}
+{% endblock %}

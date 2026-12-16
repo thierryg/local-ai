@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ _("GPU live & tuning") }}{% endblock %}
+{% block content %}
+{% set risks = {"low": _("low"), "medium": _("medium"), "high": _("high")} %}
+{% set categories = {"os-kernel": _("OS kernel"), "memory": _("memory"), "cpu": "CPU", "gpu": "GPU", "storage": _("storage"), "network": _("network"), "runtime": _("runtime"), "model": _("model")} %}
+{% set statuses = {"applied": _("applied"), "drifted": _("drifted"), "unknown": _("status unknown"), "in effect (not by local-ai)": _("in effect (not by local-ai)"), "n/a": _("n/a"), "not applied": _("not applied")} %}
+<div class="pagehead"><h1>{{ _("GPU live & host tuning") }}</h1>
+<p class="muted">{{ _("Live per-GPU view and the host optimizations of %(tune)s (same engine). Apply and revert run as background jobs in one transaction with verification; the CLI equivalent (%(command)s) is what the Ansible collection runs.", tune=m.code("local-ai tune"), command=m.code("local-ai tune apply --profile … --include …")) }}</p>
+{{ m.poll_select(live_default) }}</div>
+<div id="ai-gpus" data-poll="/admin/ai/partials/gpus">{% include "ai/_gpus.html" %}</div>
+<section class="card"><h2>{{ _("Tuning proposals") }}</h2>
+{{ m.unavailable(tuning_error) }}
+<form method="post" action="/admin/ai/hardware/tuning/apply" data-confirm="{{ _("Apply the selected host optimizations (root changes, journaled, reversible)?") }}">
+  {{ m.csrf_field(csrf) }}
+  <div class="table-wrap"><table>
+  <thead><tr><th scope="col">{{ _("Select") }}</th><th scope="col">{{ _("Optimization") }}</th><th scope="col">{{ _("Category") }}</th><th scope="col">{{ _("Risk") }}</th><th scope="col">{{ _("State") }}</th><th scope="col">{{ _("Why / plan") }}</th></tr></thead>
+  <tbody>{% for p in proposals %}<tr>
+    <td>{% if not p.advisory and not p.already_applied %}<input type="checkbox" name="ids" value="{{ p.id }}" aria-label="{{ _("Select %(name)s", name=p.title) }}"{% if p.default_selected %} checked{% endif %}>{% endif %}</td>
+    <th scope="row">{{ p.title }}<br><code class="small muted">{{ p.id }}</code></th>
+    <td>{{ categories.get(p.category, p.category) }}</td>
+    <td>{{ m.status({"low": "ok", "medium": "warn", "high": "crit"}.get(p.risk, "unknown"), risks.get(p.risk, p.risk)) }}</td>
+    <td>{% if p.already_applied %}{{ m.status("ok", _("Applied")) }}{% elif p.advisory %}{{ m.status("info", _("Advice")) }}{% else %}{{ m.status("off", _("Not applied")) }}{% endif %}{% if p.requires_reboot %}<br><span class="badge warn">{{ _("reboot") }}</span>{% endif %}</td>
+    <td class="small">{{ p.reason }}{% if p.plan %}<details><summary>{{ _("Plan") }}</summary><ul>{% for l in p.plan %}<li><code>{{ l }}</code></li>{% endfor %}</ul></details>{% endif %}</td>
+  </tr>{% else %}<tr><td colspan="6" class="muted">{{ _("No proposal (inventory missing or nothing applicable).") }}</td></tr>{% endfor %}</tbody></table></div>
+  {% if proposals %}<div class="actions"><button class="btn primary" type="submit">{{ _("Apply selected") }}</button></div>{% endif %}
+</form>
+{% if status %}<h3>{{ _("Applied optimizations") }}</h3>
+<form method="post" action="/admin/ai/hardware/tuning/revert" data-confirm="{{ _("Revert the selected optimizations?") }}">
+  {{ m.csrf_field(csrf) }}
+  <div class="table-wrap"><table class="compact"><thead><tr><th scope="col">{{ _("Revert") }}</th><th scope="col">{{ _("Optimization") }}</th><th scope="col">{{ _("Status") }}</th><th scope="col">{{ _("Detail") }}</th></tr></thead>
+  <tbody>{% for s in status %}<tr><td>{% if s.status in ("applied", "drifted") %}<input type="checkbox" name="ids" value="{{ s.id }}" aria-label="{{ _("Revert %(name)s", name=s.title) }}">{% endif %}</td><th scope="row">{{ s.title }}</th><td>{{ m.status({"applied": "ok", "drifted": "warn"}.get(s.status, "off"), statuses.get(s.status, s.status)) }}</td><td class="small">{{ s.detail }}</td></tr>{% endfor %}</tbody></table></div>
+  <div class="actions"><button class="btn" type="submit">{{ _("Revert selected") }}</button></div>
+</form>{% endif %}
+{% if skipped %}<details><summary>{{ _("Not applicable (%(count)s)", count=skipped|length) }}</summary><ul class="small">{% for s in skipped %}<li>{{ s.title }}: {{ s.reason }}</li>{% endfor %}</ul></details>{% endif %}
+</section>
+{% endblock %}

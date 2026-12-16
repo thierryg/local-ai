@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}{{ _("%(runtime)s parameters", runtime=rt) }}{% endblock %}
+{% block content %}
+{% set group_titles = {"memory": _("Memory & context"), "parallel": _("Parallelism & batching"), "gpu": _("GPU placement"), "kv": _("KV cache"), "perf": _("Performance"), "rope": _("Context extension (RoPE / YaRN)"), "template": _("Chat template, tools & reasoning"), "spec": _("Speculative decoding"), "endpoints": _("Endpoints & adapters"), "scheduler": _("Model scheduler")} %}
+<div class="pagehead"><h1>{{ _("%(runtime)s · parameters", runtime=rt) }}</h1>
+<p class="muted">{{ _('Empty = engine default. <span class="badge warn">restart</span> marks parameters applied by restarting the service; <span class="badge">unverified</span> marks values not confirmed against the pinned upstream documentation. Reference:') }} <a href="{{ catalog.doc }}" target="_blank" rel="noopener noreferrer">{{ catalog.doc }} &#8599;</a></p>
+{% for n in catalog.notes %}<p class="small muted">{{ n }}</p>{% endfor %}</div>
+{% if not enabled %}{{ m.notice("info", _("%(runtime)s is not enabled: values are stored and used when it is enabled.", runtime=rt)) }}{% endif %}
+{% if prefilled %}{{ m.notice("info", _("Values prefilled from the memory planner: review, then preview the change.")) }}{% endif %}
+{% if errors %}<div class="notice notice-error" role="alert"><span aria-hidden="true">&#10006;</span> <strong>{{ _("Invalid values:") }}</strong><ul>{% for k, v in errors.items() %}<li><a href="#p-{{ k }}">{{ k }}</a>: {{ v }}</li>{% endfor %}</ul></div>{% endif %}
+<form method="post" action="/admin/ai/runtimes/{{ rt }}" class="paramform" id="paramform">
+  {{ m.csrf_field(csrf) }}
+  <div class="tabs" role="tablist" data-tabs>
+    {% for gkey, gtitle, specs in catalog.groups() %}
+    <a role="tab" href="#g-{{ gkey }}" class="tab" data-tab="g-{{ gkey }}">{{ group_titles.get(gkey, gtitle) }}</a>
+    {% endfor %}
+    <a role="tab" href="#g-raw" class="tab" data-tab="g-raw">{{ _("Advanced") }}</a>
+  </div>
+  {% for gkey, gtitle, specs in catalog.groups() %}
+  <fieldset class="card pgroup" id="g-{{ gkey }}" data-tabpanel="g-{{ gkey }}">
+    <legend>{{ group_titles.get(gkey, gtitle) }}</legend>
+    <div class="pgrid">
+    {% for s in specs %}
+      {% set v = values.get(s.key) %}
+      <div class="field{% if s.key in errors %} invalid{% endif %}">
+        <label for="p-{{ s.key }}">{{ s.label }}
+          {% if s.unit %}<span class="muted small">({{ s.unit }})</span>{% endif %}
+          {% if s.restart %}<span class="badge warn" title="{{ _("Applied by restarting the service") }}">{{ _("restart") }}</span>{% else %}<span class="badge ok" title="{{ _("Applied without restart") }}">{{ _("live") }}</span>{% endif %}
+          {% if not s.verified %}<span class="badge" title="{{ _("Not confirmed against the pinned upstream docs") }}">{{ _("unverified") }}</span>{% endif %}
+        </label>
+        {% if s.kind == "choice" %}
+          <select id="p-{{ s.key }}" name="p_{{ s.key }}" aria-describedby="h-{{ s.key }}">
+            <option value="">{% if s.default is not none %}{{ _("default (%(value)s)", value=s.default) }}{% else %}{{ _("default") }}{% endif %}</option>
+            {% for c in s.choices %}<option value="{{ c }}"{% if v is not none and v|string == c|string %} selected{% endif %}>{{ c }}</option>{% endfor %}
+          </select>
+        {% elif s.kind in ("toggle", "flag") %}
+          <select id="p-{{ s.key }}" name="p_{{ s.key }}" aria-describedby="h-{{ s.key }}">
+            <option value="">{% if s.default is not none %}{{ _("default (%(value)s)", value=s.default) }}{% else %}{{ _("default") }}{% endif %}</option>
+            {% if s.kind == "toggle" %}
+            <option value="on"{% if v == "on" %} selected{% endif %}>{{ _("on") }}</option>
+            <option value="off"{% if v == "off" %} selected{% endif %}>{{ _("off") }}</option>
+            {% else %}<option value="true"{% if v is sameas true or v == "true" %} selected{% endif %}>{{ _("on") }}</option>{% endif %}
+          </select>
+        {% else %}
+          <input id="p-{{ s.key }}" name="p_{{ s.key }}" value="{{ '' if v is none else v }}" aria-describedby="h-{{ s.key }}"
+            {% if s.kind in ("int", "float") %}inputmode="decimal"{% endif %}
+            {% if s.default is not none %}placeholder="{{ s.default }}"{% endif %} maxlength="300" autocomplete="off">
+        {% endif %}
+        <p class="help small" id="h-{{ s.key }}">{{ s.help }}{% if s.ge is not none or s.le is not none %} <span class="muted">{{ _("Range %(low)s – %(high)s.", low=s.ge if s.ge is not none else "…", high=s.le if s.le is not none else "…") }}</span>{% endif %}
+          {% if s.flag %}<code class="muted">{{ s.flag }}</code>{% endif %}
+          {% if s.doc %}<a href="{{ s.doc }}" target="_blank" rel="noopener noreferrer" aria-label="{{ _("Documentation for %(name)s", name=s.label) }}">{{ _("doc") }} &#8599;</a>{% endif %}
+          {% set cv = current.get(s.key) %}{% if ((v if v is not none else '')|string|lower) != ((cv if cv is not none else '')|string|lower) %}<span class="badge warn">{{ _("changed (current: %(value)s)", value=cv if cv is not none else _("default")) }}</span>{% endif %}
+          {% if s.key in errors %}<strong class="err">{{ errors[s.key] }}</strong>{% endif %}</p>
+      </div>
+    {% endfor %}
+    </div>
+  </fieldset>
+  {% endfor %}
+  <fieldset class="card pgroup" id="g-raw" data-tabpanel="g-raw">
+    <legend>{{ _("Advanced: raw arguments") }}</legend>
+    {% if rt == "ollama" %}<p class="muted">{{ _("Ollama has no command-line arguments: use the typed fields.") }}</p>
+    {% else %}
+    <div class="field{% if 'raw_args' in errors %} invalid{% endif %}"><label for="p-raw">{{ _("Extra arguments (allow-listed flags only; flags owned by a typed field are refused)") }}</label>
+    <textarea id="p-raw" name="raw_args" rows="3" maxlength="4000" spellcheck="false">{{ raw_args }}</textarea>
+    {% if 'raw_args' in errors %}<p class="err">{{ errors.raw_args }}</p>{% endif %}</div>
+    {% endif %}
+  </fieldset>
+  <section class="card" aria-labelledby="imp-h">
+    <h2 id="imp-h">{{ _("Memory impact") }}</h2>
+    <div class="field inline-field"><label for="impact_model">{{ _("Model") }}</label>
+      <select id="impact_model" name="impact_model">{% for mid in impact_models %}<option{% if mid == impact_model %} selected{% endif %}>{{ mid }}</option>{% endfor %}</select>
+      <button class="btn small" type="button" hx-post="/admin/ai/partials/impact/{{ rt }}" hx-include="#paramform" hx-target="#impact" hx-swap="innerHTML">{{ _("Estimate") }}</button></div>
+    <div id="impact" aria-live="polite"><p class="muted small">{{ _("Estimate VRAM/RAM for the values above before applying.") }}</p></div>
+  </section>
+  <div class="card actions sticky-actions">
+    <div class="field"><label for="reason">{{ _("Reason") }}</label><input id="reason" name="reason" maxlength="500" value="{{ form.get('reason', '') }}" placeholder="{{ _("why this change (history)") }}"></div>
+    <button class="btn primary" type="submit">{{ _("Preview change") }}</button> <a class="btn" href="/admin/ai/runtimes">{{ _("Cancel") }}</a>
+  </div>
+</form>
+<script src="/admin/static/js/ai.js" defer></script>
+{% endblock %}

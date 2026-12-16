@@ -24,6 +24,13 @@
         - "{{ root }}/etc/local-ai/tokens/hf_token"
         - "{{ checker }}"
         - "{{ root }}/var/lib/local-ai-ansible/tool.json"
+        - "{{ root }}/etc/local-ai/ansible/chat-user-password"
+        - "{{ root }}/etc/local-ai/ansible/smtp-password"
+        - "{{ root }}/etc/local-ai/security/nvd-api-key"
+        - "{{ root }}/etc/local-ai/secrets"
+        - "{{ root }}/etc/local-ai/iac.yaml"
+        - "{{ root }}/etc/local-ai/ai-policy.yaml"
+        - "{{ root }}/etc/local-ai/api-front.yaml"
       register: st
 
     - name: Index the stats
@@ -41,7 +48,15 @@
           - s[root ~ '/etc/local-ai/ansible'].mode == '0700'
           - s[root ~ '/etc/local-ai/ansible/admin-password'].mode == '0600'
           - s[root ~ '/etc/local-ai/ansible/admin-password'].pw_name == 'root'
-          - s[root ~ '/etc/local-ai/tokens'].mode == '0700'
+          - s[root ~ '/etc/local-ai/tokens'].mode == '0750' and s[root ~ '/etc/local-ai/tokens'].gr_name == 'local-ai'
+          - not s[root ~ '/etc/local-ai/ansible/chat-user-password'].exists
+          - s[root ~ '/etc/local-ai/ansible/smtp-password'].mode == '0600'
+          - s[root ~ '/etc/local-ai/security/nvd-api-key'].mode == '0600'
+          - s[root ~ '/etc/local-ai/security/nvd-api-key'].pw_name == 'local-ai'
+          - s[root ~ '/etc/local-ai/secrets'].mode == '0750' and s[root ~ '/etc/local-ai/secrets'].pw_name == 'local-ai'
+          - s[root ~ '/etc/local-ai/iac.yaml'].exists
+          - s[root ~ '/etc/local-ai/ai-policy.yaml'].exists and s[root ~ '/etc/local-ai/ai-policy.yaml'].mode == '0640'
+          - s[root ~ '/etc/local-ai/api-front.yaml'].exists
           - s[root ~ '/etc/local-ai/tokens/hf_token'].mode == '0600'
           - s[checker].mode == '0755'
           - s[root ~ "/var/lib/local-ai-ansible/tool.json"].exists
@@ -71,6 +86,9 @@
           - eff.models.selected | map(attribute='id') | list == ['qwen3-8b-gguf']
           - eff.monitoring.prometheus_retention == '15d'
           - eff.server.bind_address == '127.0.0.1'
+          - eff.chat.enabled and eff.chat.frontend == 'builtin' and eff.chat.public_port == 8444
+          - eff.chat.mfa == 'required'
+          - "'--ctx-size' in eff.runtimes.llama_cpp.extra_args and '--parallel' in eff.runtimes.llama_cpp.extra_args"
         quiet: true
 
     - name: Run the readiness report (JSON)
@@ -130,6 +148,8 @@
           - --binary-files=text
           - --exclude=admin-password
           - --exclude=hf_token
+          - --exclude=smtp-password
+          - --exclude=nvd-api-key
           - --exclude=*.tmp
           - -f
           - "{{ item }}"
@@ -139,6 +159,8 @@
       loop:
         - "{{ root }}/etc/local-ai/ansible/admin-password"
         - "{{ root }}/etc/local-ai/tokens/hf_token"
+        - "{{ root }}/etc/local-ai/ansible/smtp-password"
+        - "{{ root }}/etc/local-ai/security/nvd-api-key"
       register: leak
       changed_when: false
       failed_when: leak.rc != 1
@@ -157,4 +179,8 @@
           - verify_report.checks | selectattr('name', 'equalto', 'config.schema') | map(attribute='status') | first == 'pass'
           - "'Molecule-Admin-Passphrase-7f3c9a' not in (verify_report | to_json)"
           - "'hf_moleculeFakeToken9d2e1b' not in (verify_report | to_json)"
+          - "'Molecule-Chat-Passphrase-4b8e2d' not in (verify_report | to_json)"
+          - "'Molecule-Smtp-Secret-3c7a1f' not in (verify_report | to_json)"
+          - "'Molecule-Admin2-Passphrase-0c4e71' not in (verify_report | to_json)"
+          - "'Molecule-Nvd-Key-5a9d03' not in (verify_report | to_json)"
         quiet: true

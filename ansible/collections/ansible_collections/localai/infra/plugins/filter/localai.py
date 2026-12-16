@@ -212,6 +212,135 @@ def prune(value: Any) -> Any:
     return value
 
 
+def chat_names(value: Any, collection: str = "users", key: str = "username") -> list[str]:
+    """Names in the output of ``local-ai --json chat users list`` (or ``groups list``).
+
+    Accepts the plausible shapes: a list of objects, ``{"<collection>": [...]}``, or
+    ``{"<collection>": {"<name>": {...}}}``; ``key`` is the name field (``username`` for
+    users, ``name`` for groups). Anything else (a parse error) gives ``[]``, so the role then
+    tries to create the entries and the tool reports the real problem."""
+    items = value.get(collection, []) if isinstance(value, dict) else value
+    if isinstance(items, dict):
+        return sorted(str(name) for name in items)
+    if not isinstance(items, list):
+        return []
+    names = []
+    for item in items:
+        if isinstance(item, dict) and item.get(key):
+            names.append(str(item[key]))
+        elif isinstance(item, str):
+            names.append(item)
+    return sorted(set(names))
+
+
+def secret_values(scalars: Any, lists: Any = None) -> dict[str, str]:
+    """Flatten the secret variables into ``{label: value}`` (non-empty values only).
+
+    ``scalars``: ``{var_name: value}``. ``lists``: ``{var_name: [{<key>: ..., password: ...}]}``
+    where each item is labelled ``var_name[<username or name>].password``."""
+    out: dict[str, str] = {}
+    for name, value in (scalars or {}).items():
+        if value not in (None, "") and str(value) != "":
+            out[str(name)] = str(value)
+    for name, items in (lists or {}).items():
+        for index, item in enumerate(items or []):
+            if not isinstance(item, dict):
+                continue
+            value = item.get("password")
+            if value in (None, "") or str(value) == "":
+                continue
+            key = item.get("username") or item.get("name") or index
+            out[f"{name}[{key}].password"] = str(value)
+    return out
+
+
+def secret_violations(secrets: Any, allowed: Any) -> list[str]:
+    """Labels of the secrets whose value is not one of ``allowed`` (the values of the
+    ``vault_*`` variables plus inline ``!vault`` values): plaintext in the inventory."""
+    permitted = {str(v) for v in (allowed or []) if v not in (None, "")}
+    return sorted(str(k) for k, v in (secrets or {}).items() if str(v) not in permitted)
+
+
+def iac_patterns(document: Any, file: str, depth: int = 2) -> list[str]:
+    """Key patterns of ``/etc/local-ai/iac.yaml`` for the keys a document declares.
+
+    ``{"runtimes": {"llama_cpp": {...}}}`` with ``depth=2`` -> ``["config.yaml:runtimes.llama_cpp"]``
+    (the console's ``IacMarkers.manages`` also covers every key below). Dots inside a key
+    (model names such as ``qwen2.5-7b``) are escaped as ``\\.``, like ``local-ai config``."""
+    out: list[str] = []
+
+    def walk(node: Any, path: list[str]) -> None:
+        if isinstance(node, dict) and node and len(path) < depth:
+            for key in sorted(node, key=str):
+                walk(node[key], [*path, str(key).replace(".", "\\.")])
+        elif path:
+            out.append(f"{file}:{'.'.join(path)}")
+
+    walk(document or {}, [])
+    return out
+
+
+def _same(left: Any, right: Any) -> bool:
+    """Equality after a JSON round trip (tuples, lists and key order do not matter)."""
+    return json.dumps(left, sort_keys=True) == json.dumps(right, sort_keys=True)
+
+
+def sso_assignments(
+    desired: Any, current: Any, nested: tuple[str, ...] = ("sync", "logout")
+) -> list[str]:
+    """``KEY=VALUE`` arguments of ``local-ai chat sso set`` for the declared keys that differ.
+
+    ``desired`` is ``localai_chat_sso`` (any key of ``chat.sso``), ``current`` the ``settings``
+    of ``local-ai --json chat sso status``. Sub-settings in ``nested`` are compared key by key
+    (``sync.realm=...``); every value is JSON, which the tool parses as YAML. Undeclared keys
+    are not returned: the console keeps them (drift policy)."""
+    out: list[str] = []
+    have = current if isinstance(current, dict) else {}
+    for key in sorted(desired or {}, key=str):
+        value = desired[key]
+        if key in nested and isinstance(value, dict):
+            sub = have.get(key) if isinstance(have.get(key), dict) else {}
+            out.extend(
+                f"{key}.{name}={json.dumps(value[name])}"
+                for name in sorted(value, key=str)
+                if name not in sub or not _same(value[name], sub[name])
+            )
+        elif key not in have or not _same(value, have[key]):
+            out.append(f"{key}={json.dumps(value)}")
+    return out
+
+
+def alert_set_args(desired: Any, current: Any) -> list[str]:
+    """Options of ``local-ai security alerts set`` that change something.
+
+    ``desired``: ``{enabled: None|bool, min_severity, digest, max_per_day, include_models,
+    recipients}`` (``recipients`` ``None`` = not managed); ``current``: ``alerts`` of
+    ``local-ai --json security alerts show``. Empty list = nothing to change."""
+    want = desired or {}
+    have = current if isinstance(current, dict) else {}
+    cve = have.get("cve") if isinstance(have.get("cve"), dict) else {}
+    out: list[str] = []
+    if "enabled" in want and want["enabled"] != cve.get("enabled"):
+        out.append("--enabled=" + {None: "auto", True: "on", False: "off"}[want["enabled"]])
+    if "min_severity" in want and want["min_severity"] != cve.get("min_severity"):
+        out.append(f"--min-severity={want['min_severity']}")
+    if "digest" in want and bool(want["digest"]) != cve.get("digest"):
+        out.append("--digest" if want["digest"] else "--per-finding")
+    if "max_per_day" in want and int(want["max_per_day"]) != cve.get("max_per_day"):
+        out.append(f"--max-per-day={int(want['max_per_day'])}")
+    if "include_models" in want and bool(want["include_models"]) != cve.get(
+        "include_model_findings"
+    ):
+        out.append("--models" if want["include_models"] else "--no-models")
+    wanted = want.get("recipients")
+    if wanted is not None:
+        have_rcpt = [str(r).lower() for r in have.get("recipients") or []]
+        if [str(r).strip().lower() for r in wanted if str(r).strip()] != have_rcpt:
+            out.append("--clear-recipients")
+            out.extend(f"--recipient={r}" for r in wanted if str(r).strip())
+    return out
+
+
 class FilterModule:
     """Ansible filter plugin entry point."""
 
@@ -223,9 +352,15 @@ class FilterModule:
             "exposure_violations": exposure_violations,
             "check_summary": check_summary,
             "prune": prune,
+            "chat_names": chat_names,
             "mount_for": mount_for,
             "runtime_endpoint": runtime_endpoint,
             "http_check": http_check,
             "missing_headers": missing_headers,
             "new_operations": new_operations,
+            "secret_values": secret_values,
+            "iac_patterns": iac_patterns,
+            "secret_violations": secret_violations,
+            "sso_assignments": sso_assignments,
+            "alert_set_args": alert_set_args,
         }

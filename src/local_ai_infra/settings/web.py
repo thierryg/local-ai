@@ -22,6 +22,7 @@ import yaml
 from pydantic import Field, ValidationError, field_validator, model_validator
 
 from local_ai_infra.core.errors import ConfigError
+from local_ai_infra.i18n.languages import AVAILABLE_LANGUAGES, DEFAULT_LANGUAGE, check_language
 from local_ai_infra.settings.base import StrictModel
 
 TlsMode = Literal["letsencrypt", "internal", "provided"]
@@ -67,6 +68,8 @@ class WebSettings(StrictModel):
     login_max_failures: int = Field(default=5, ge=3, le=20)
     lockout_base_seconds: int = Field(default=30, ge=5, le=3600)
     lockout_max_seconds: int = Field(default=900, ge=60, le=86400)
+    admin_mfa: Literal["off", "optional", "required"] = "optional"
+    """Second factor (TOTP) for console admins: ``required`` forces enrollment at next login."""
     job_workers: int = Field(default=2, ge=1, le=8)
     inventory_refresh_minutes: int = Field(default=60, ge=0, le=10080)
     """Periodic hardware inventory refresh (0 = only at service start and on demand)."""
@@ -85,6 +88,9 @@ class WebSettings(StrictModel):
     cert_auto_renew: bool = True
     """``local-ai-cert-check.timer``: when Caddy's renewal is overdue, restart Caddy so it
     retries at once (rate-limited to one attempt per day). Caddy stays the only ACME client."""
+    default_language: str = DEFAULT_LANGUAGE
+    """UI and e-mail language of administrators without a preference of their own, when the browser
+    asks for no available language (one of ``i18n.AVAILABLE_LANGUAGES``; installer choice)."""
 
     @field_validator("domain")
     @classmethod
@@ -103,6 +109,14 @@ class WebSettings(StrictModel):
                 if len(name) > 253 or not DOMAIN_RE.match(name):
                     raise ValueError(f"not a DNS name or IP address: {name!r}") from None
         return value
+
+    @field_validator("default_language")
+    @classmethod
+    def _known_language(cls, value: str) -> str:
+        code = check_language(value)
+        if code is None:
+            raise ValueError(f"a language is required (one of {', '.join(AVAILABLE_LANGUAGES)})")
+        return code
 
     @field_validator("bind")
     @classmethod

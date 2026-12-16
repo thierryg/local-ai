@@ -37,6 +37,12 @@ def uninstall(  # noqa: PLR0917 - Typer options
             "--purge-config", help="Also delete configuration, tokens and state (critical)."
         ),
     ] = False,
+    keep_data: Annotated[
+        bool,
+        typer.Option(
+            "--keep-data", help="Web chat: keep its history and front-end data (chat component)."
+        ),
+    ] = False,
     json_out: JsonOpt = False,
     dry_run: DryRunOpt = False,
 ) -> None:
@@ -44,11 +50,16 @@ def uninstall(  # noqa: PLR0917 - Typer options
 
     Only files listed in managed-files.json with an unchanged SHA-256 are removed. Models,
     configuration, tokens, backups, journal, logs and /opt binaries are kept by default.
+    The web chat's data (history, front-end databases) is deleted unless --keep-data.
     Preview with --dry-run; undo with 'local-ai rollback OP-ID'.
     """
     app_ctx = get_ctx(ctx)
     apply_local_flags(app_ctx, json_out=json_out, dry_run=dry_run)
     with handle_errors(app_ctx):
         run_uninstall(
-            app_ctx, component or ["all"], purge_models=purge_models, purge_config=purge_config
+            app_ctx,
+            component or ["all"],
+            purge_models=purge_models,
+            purge_config=purge_config,
+            keep_data=keep_data,
         )

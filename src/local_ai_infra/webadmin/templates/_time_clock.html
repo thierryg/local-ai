@@ -1,0 +1,21 @@
+{%- import "macros.html" as m -%}
+{%- if status -%}
+{%- set tz = status.timezone -%}{%- set n = status.ntp -%}
+<dl class="kv">
+  <dt>{{ _("Local time") }}</dt><dd><strong>{{ tz.local_time }}</strong> {{ tz.abbreviation }}</dd>
+  <dt>{{ _("Time zone") }}</dt><dd><code>{{ tz.name }}</code> (UTC{{ tz.utc_offset }}{% if tz.dst %}, {{ _("daylight saving time") }}{% endif %})</dd>
+  <dt>{{ _("UTC") }}</dt><dd>{{ status.utc_time|replace("T", " ")|replace("+00:00", "") }}</dd>
+  <dt>{{ _("NTP client") }}</dt><dd>{{ n.client_label or _("none") }}{% if n.unit %} <span class="muted small">({{ n.unit }})</span>{% endif %}</dd>
+  <dt>{{ _("Synchronization") }}</dt><dd>
+    {%- if n.synchronized -%}{{ m.status("ok", _("Synchronized")) }}
+    {%- elif n.synchronized is sameas false -%}{{ m.status("warn", _("Not synchronized")) }}
+    {%- else -%}{{ m.status("unknown", _("Unknown")) }}{%- endif -%}</dd>
+  <dt>{{ _("Offset") }}</dt><dd>{% if n.offset_ms is not none %}{{ m.status("warn" if n.offset_ms|abs > n.max_offset_ms else "ok", "%+.3f ms"|format(n.offset_ms)) }} <span class="muted small">({{ _("warning above %(limit)s ms", limit=n.max_offset_ms) }})</span>{% else %}-{% endif %}</dd>
+  <dt>{{ _("Source") }}</dt><dd>{{ n.source or "-" }}{% if n.stratum %} <span class="muted small">({{ _("stratum %(n)s", n=n.stratum) }})</span>{% endif %}</dd>
+  <dt>{{ _("Last synchronization") }}</dt><dd>{% if n.last_sync %}{{ time_tag(n.last_sync) if time_tag is defined else n.last_sync|ts }}{% else %}-{% endif %}</dd>
+  <dt>{{ _("Hardware clock (RTC)") }}</dt><dd>{% if status.rtc_local %}{{ m.status("warn", _("local time")) }}{% elif status.rtc_local is sameas false %}UTC{% else %}-{% endif %}</dd>
+</dl>
+{% for w in status.warnings %}{{ m.notice("warn", w) }}{% endfor %}
+{%- else -%}
+{{ m.unavailable(error or _("time status not available")) }}
+{%- endif -%}

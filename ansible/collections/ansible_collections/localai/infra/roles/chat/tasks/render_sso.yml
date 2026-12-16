@@ -1,0 +1,9 @@
+---
+# Contract / review helper: write the declared SSO settings ({sso: ...}) to a local file
+# (no host change). tests/iac/contract validates it with the tool's schema.
+- name: Render the declared SSO settings for review
+  ansible.builtin.copy:
+    content: "{{ {'sso': localai_chat_sso_document} | to_nice_yaml(indent=2, sort_keys=true) }}"
+    dest: "{{ localai_chat_sso_render_dest }}"
+    mode: "0600"
+  delegate_to: localhost

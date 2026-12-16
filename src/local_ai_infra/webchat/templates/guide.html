@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Help") }}{% endblock %}
+{% set body_class = "narrow wide-card" %}
+{% block body %}
+<main class="card guide">
+  <p class="muted small">{% if user %}<a href="{{ '/' if builtin else '/_auth/account' }}">{{ _("Back") }}</a>{% else %}<a href="/_auth/login">{{ _("Log in") }}</a>{% endif %}</p>
+  {% if guide_language is defined and guide_language %}
+  <p class="muted small">{{ _("Shown in: %(language)s", language=guide_language) }}</p>
+  {% endif %}
+  {% if guide_fallback %}
+  <p class="notice">{{ _("Some sections of this guide are not translated yet and appear in English.") }}</p>
+  {% endif %}
+  <nav class="toc" aria-label="{{ _("Contents") }}">
+    <strong>{{ _("Contents") }}</strong>
+    <ul>{% for level, anchor, text in toc %}<li class="l{{ level }}"><a href="#{{ anchor }}">{{ text }}</a></li>{% endfor %}</ul>
+  </nav>
+  {{ body }}
+</main>
+{% endblock %}

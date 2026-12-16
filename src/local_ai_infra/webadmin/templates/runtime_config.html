@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}{{ name }} configuration{% endblock %}
+{% block title %}{{ _("%(runtime)s configuration", runtime=name) }}{% endblock %}
 {% block content %}
-<div class="pagehead"><h1>{{ name }} · configuration</h1>
-<p class="muted">Only safe settings are editable here. Ports, binaries and extra arguments are changed with the installer (<code>local-ai install</code>). Changes are validated, previewed as a diff, backed up and journaled in <code>{{ path }}</code>.</p></div>
+<div class="pagehead"><h1>{{ _("%(runtime)s · configuration", runtime=name) }}</h1>
+<p class="muted">{{ _("Only safe settings are editable here. Ports, binaries and extra arguments are changed with the installer (%(command)s). Changes are validated, previewed as a diff, backed up and journaled in %(path)s.", command=m.code("local-ai install"), path=m.code(path)) }}</p></div>
 {{ m.unavailable(error) }}
 <form method="post" action="/admin/runtimes/{{ name }}/config" class="card form">
   <input type="hidden" name="csrf_token" value="{{ csrf }}">
@@ -10,16 +10,16 @@
     <div class="field">
     {% if f.kind == "bool" %}
       <input type="hidden" name="{{ f.key }}" value="false">
-      <label><input type="checkbox" name="{{ f.key }}" value="true"{% if values.get(f.key) %} checked{% endif %}> {{ f.label }}</label>
+      <label><input type="checkbox" name="{{ f.key }}" value="true"{% if values.get(f.key) %} checked{% endif %}> {{ _(f.label) }}</label>
     {% elif f.kind == "choice" %}
-      <label for="f-{{ f.key }}">{{ f.label }}</label>
+      <label for="f-{{ f.key }}">{{ _(f.label) }}</label>
       <select id="f-{{ f.key }}" name="{{ f.key }}">{% for c in f.choices %}<option{% if values.get(f.key) == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>
     {% else %}
-      <label for="f-{{ f.key }}">{{ f.label }}</label>
+      <label for="f-{{ f.key }}">{{ _(f.label) }}</label>
       <input id="f-{{ f.key }}" name="{{ f.key }}" value="{{ values.get(f.key, '') }}" {% if f.kind in ('int', 'float') %}inputmode="decimal"{% endif %} maxlength="64" required>
     {% endif %}
     </div>
   {% endfor %}
-  <div class="actions"><button class="btn primary" type="submit">Preview change</button> <a class="btn" href="/admin/runtimes">Cancel</a></div>
+  <div class="actions"><button class="btn primary" type="submit">{{ _("Preview change") }}</button> <a class="btn" href="/admin/runtimes">{{ _("Cancel") }}</a></div>
 </form>
 {% endblock %}

@@ -1,0 +1,143 @@
+/* local-ai chat: light/dark following the OS, responsive, no external fonts or assets. */
+:root {
+  --bg: #f7f7f8; --fg: #1d1d22; --muted: #62626e; --card: #ffffff; --line: #dcdce3;
+  --accent: #2557d6; --accent-fg: #ffffff; --user: #e8eefc; --danger: #b3261e; --code: #f0f0f4;
+  --notice: #fff4d6;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #151519; --fg: #e8e8ee; --muted: #a0a0ad; --card: #1f1f25; --line: #34343e;
+    --accent: #6d95ff; --accent-fg: #0d0d10; --user: #23304f; --danger: #ff7b72; --code: #26262e;
+    --notice: #3b3320;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--fg); line-height: 1.5; }
+a { color: var(--accent); }
+.muted { color: var(--muted); }
+.small { font-size: 0.85em; }
+.error { color: var(--danger); }
+.notice { background: var(--notice); padding: 0.5em 0.75em; border-radius: 6px; }
+button, .button {
+  font: inherit; background: var(--accent); color: var(--accent-fg); border: 0;
+  border-radius: 6px; padding: 0.45em 0.9em; cursor: pointer; text-decoration: none;
+  display: inline-block;
+}
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button.small, .small.button { padding: 0.2em 0.55em; }
+button.danger { background: var(--danger); }
+button.link { background: none; color: var(--accent); padding: 0; text-decoration: underline; }
+button.copy { background: var(--code); color: var(--fg); border: 1px solid var(--line); }
+input, select, textarea {
+  font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--line);
+  border-radius: 6px; padding: 0.45em 0.6em; width: 100%;
+}
+label { display: block; margin: 0.6em 0; }
+label.check { display: flex; gap: 0.5em; align-items: flex-start; }
+label.check input { width: auto; }
+form.inline { display: inline; }
+code, pre { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 0.92em; }
+pre { background: var(--code); padding: 0.75em; border-radius: 6px; overflow-x: auto; margin: 0; }
+p code, td code, li code { background: var(--code); padding: 0.05em 0.3em; border-radius: 4px; }
+
+.banner {
+  display: flex; justify-content: space-between; align-items: center; gap: 1em; flex-wrap: wrap;
+  padding: 0.5em 1em; border-bottom: 1px solid var(--line); background: var(--card);
+}
+.banner .brand a { color: var(--fg); text-decoration: none; font-weight: 600; }
+.banner .who { display: flex; gap: 1em; align-items: center; flex-wrap: wrap; }
+.banner .name { font-weight: 600; }
+
+body.narrow main.card {
+  max-width: 26rem; margin: 3rem auto; background: var(--card); padding: 1.5rem 1.75rem;
+  border: 1px solid var(--line); border-radius: 10px;
+}
+body.wide-card main.card { max-width: 52rem; }
+.profile { display: grid; grid-template-columns: max-content 1fr; gap: 0.3em 1em; }
+.profile dt { color: var(--muted); }
+.profile dd { margin: 0; }
+table.tokens { width: 100%; border-collapse: collapse; margin: 1em 0; font-size: 0.92em; }
+table.tokens th, table.tokens td { text-align: left; padding: 0.35em; border-bottom: 1px solid var(--line); }
+table.tokens tr.revoked, table.tokens tr.expired { color: var(--muted); }
+.secret { border: 1px solid var(--accent); border-radius: 8px; padding: 0.5em 1em 1em; margin: 1em 0; }
+.copyline { display: flex; gap: 0.5em; align-items: center; }
+.copyline code { word-break: break-all; background: var(--code); padding: 0.4em; border-radius: 4px; flex: 1; }
+
+body.chat { height: 100vh; display: flex; flex-direction: column; }
+.layout { flex: 1; display: grid; grid-template-columns: 17rem 1fr; min-height: 0; }
+.sidebar {
+  border-right: 1px solid var(--line); padding: 0.75em; overflow-y: auto; background: var(--card);
+}
+.sidebar .new { width: 100%; text-align: center; }
+.search { margin: 0.75em 0 0.25em; }
+.conversations { margin: 0.5em 0; }
+.conversations ul { list-style: none; padding: 0; margin: 0 0 0.5em; }
+.conversations h3.day { font-size: 0.75em; color: var(--muted); margin: 0.8em 0.5em 0.2em; }
+.conversations li a {
+  display: block; padding: 0.35em 0.5em; border-radius: 6px; color: var(--fg);
+  text-decoration: none; overflow: hidden;
+}
+.conversations li a .title { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conversations li a .times { display: block; }
+.conversations li.active a, .conversations li a:hover { background: var(--user); }
+.danger-zone summary { cursor: pointer; color: var(--danger); font-size: 0.9em; }
+.conversation { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.conv-head {
+  display: flex; gap: 0.5em; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  padding: 0.5em 1em; border-bottom: 1px solid var(--line);
+}
+.conv-head .rename { display: flex; gap: 0.4em; flex: 1; min-width: 12rem; }
+.conv-head .actions { display: flex; gap: 0.6em; align-items: center; }
+.messages { flex: 1; overflow-y: auto; padding: 1em; }
+.msg {
+  max-width: 52rem; margin: 0 auto 1em; padding: 0.6em 0.9em; border-radius: 10px;
+  background: var(--card); border: 1px solid var(--line); overflow-wrap: anywhere;
+}
+.msg.user { background: var(--user); }
+.msg.failed { border-color: var(--danger); }
+.msg header {
+  display: flex; justify-content: space-between; align-items: center; font-size: 0.8em;
+  color: var(--muted); margin-bottom: 0.3em;
+}
+.msg .body p { margin: 0.4em 0; }
+.msg .body.streaming { white-space: pre-wrap; }
+.msg .code { position: relative; margin: 0.5em 0; }
+.msg .code .lang { font-size: 0.75em; color: var(--muted); }
+.msg .code button.copy { position: absolute; right: 0.4em; top: 0.4em; }
+.msg .body.plain { white-space: pre-wrap; }
+.composer { border-top: 1px solid var(--line); padding: 0.6em 1em 0.8em; background: var(--card); }
+.composer .row { display: flex; gap: 0.75em; align-items: center; flex-wrap: wrap; }
+.composer .row.end { justify-content: flex-end; margin-top: 0.5em; }
+.composer .model { display: flex; gap: 0.5em; align-items: center; margin: 0 0 0.5em; }
+.composer .model select { width: auto; max-width: 70vw; }
+.composer textarea { resize: vertical; min-height: 4em; max-height: 40vh; }
+
+@media (max-width: 760px) {
+  .layout { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .sidebar { border-right: 0; border-bottom: 1px solid var(--line); max-height: 30vh; }
+  body.narrow main.card { margin: 1rem; }
+}
+
+.qr { max-width: 14rem; margin: 0.5em 0; background: #fff; padding: 0.5em; border-radius: 6px; }
+.qr svg { width: 100%; height: auto; display: block; }
+.guide .toc { border: 1px solid var(--line); border-radius: 8px; padding: 0.5em 1em; margin-bottom: 1em; }
+.guide .toc ul { margin: 0.3em 0; padding-left: 1.2em; }
+.guide .toc li.l2 { margin-left: 1em; font-size: 0.92em; }
+.guide h2 { margin-top: 1.5em; }
+td.agent { max-width: 16rem; overflow-wrap: anywhere; font-size: 0.85em; }
+details { margin: 0.5em 0; }
+form.grid label { margin: 0.4em 0; }
+
+/* -- languages (docs/administration/i18n.md): system fonts only, no web font download --- */
+.langform { display: inline-flex; align-items: center; gap: 0.35em; }
+.langform select { font: inherit; font-size: 0.85em; max-width: 11rem; }
+.langbar { display: flex; justify-content: flex-end; padding: 0.5em 1em; }
+html:lang(zh-Hant) body { font-family: system-ui, "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", "Noto Sans TC", sans-serif; }
+html:lang(ja) body { font-family: system-ui, "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans CJK JP", "Noto Sans JP", sans-serif; }
+html:lang(ko) body { font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Noto Sans KR", sans-serif; }
+:lang(ko) { word-break: keep-all; }
+/* Longer translations (de, ru, nl) wrap instead of overflowing. */
+button, .button, label, dt, dd, th, td, .notice, .error { overflow-wrap: anywhere; }

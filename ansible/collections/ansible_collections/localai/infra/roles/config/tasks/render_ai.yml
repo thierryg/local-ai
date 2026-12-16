@@ -1,0 +1,26 @@
+---
+# Entry point `render_ai`: write the ai-policy.yaml and api-front.yaml this role would
+# install (declared keys only, no host file merged) to localai_config_render_dir, without
+# touching any host (CI contract tests). Validate them with the role checker.
+- name: Create the output directory
+  ansible.builtin.file:
+    path: "{{ localai_config_render_dir }}"
+    state: directory
+    mode: "0700"
+
+- name: Compute the documents
+  ansible.builtin.set_fact:
+    localai_ai_policy_document: "{{ localai_ai_policy_declared | combine({'version': 1}) }}"
+    localai_api_front_document: "{{ localai_api_front_declared }}"
+
+- name: Render ai-policy.yaml for review
+  ansible.builtin.template:
+    src: ai-policy.yaml.j2
+    dest: "{{ localai_config_render_dir }}/ai-policy.yaml"
+    mode: "0600"
+
+- name: Render api-front.yaml for review
+  ansible.builtin.template:
+    src: api-front.yaml.j2
+    dest: "{{ localai_config_render_dir }}/api-front.yaml"
+    mode: "0600"

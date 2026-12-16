@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Configuration history") }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ _("Configuration history") }}</h1>
+<p class="muted">{{ _("Every change of %(config)s, %(policy)s and %(front)s from the console, the CLI (%(cli)s) or IaC (Ansible), with who, when, why and the diff. A rollback is applied like any change (health-checked, rolled back on failure).", config=m.code("config.yaml"), policy=m.code("ai-policy.yaml"), front=m.code("api-front.yaml"), cli=m.code("local-ai config")) }}</p></div>
+{% if iac.owner %}{{ m.notice("info", _("Managed by %(owner)s: %(files)s. Edits of these keys are reverted by the next %(owner)s run.", owner=iac.owner, files=iac.patterns|join(", ") or _("all files"))) }}{% endif %}
+{% if drifted %}
+<div class="notice notice-warn" role="status"><span aria-hidden="true">&#9888;</span> <strong>{{ _("Drift:") }}</strong> {{ _("%(files)s changed outside a recorded change (hand edit or an IaC run that did not record itself).", files=drifted|join(", ")) }}
+<form method="post" action="/admin/ai/history/record" class="inline">{{ m.csrf_field(csrf) }}<input type="hidden" name="reason" value="recorded drift from the console"><button class="btn small" type="submit">{{ _("Record as a new version") }}</button></form></div>
+{% endif %}
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">{{ _("Version") }}</th><th scope="col">{{ _("When") }}</th><th scope="col">{{ _("Status") }}</th><th scope="col">{{ _("Source") }}</th><th scope="col">{{ _("Who") }}</th><th scope="col">{{ _("Change") }}</th><th scope="col">{{ _("Reason") }}</th><th scope="col">{{ _("Restarted") }}</th></tr></thead>
+<tbody>
+{% for i in items %}
+<tr>
+  <th scope="row"><a href="/admin/ai/history/{{ i.version }}">{{ _("v%(version)s", version=i.version) }}</a>{% if i.version == latest %} <span class="badge ok">{{ _("current") }}</span>{% endif %}</th>
+  <td>{{ i.time|time_tag }}</td>
+  <td>{{ m.status("ok", _("Applied")) if i.status == "applied" else m.status("crit", _("Rolled back")) }}</td>
+  <td><span class="badge">{{ i.source or "console" }}</span></td>
+  <td>{{ i.actor }}</td>
+  <td>{{ i.summary }}{% if i.error %}<br><span class="small err">{{ i.error }}</span>{% endif %}</td>
+  <td class="small">{{ i.reason or "" }}</td>
+  <td class="small">{{ (i.restart or [])|join(", ") or "-" }}</td>
+</tr>
+{% else %}<tr><td colspan="8" class="muted">{{ _("No recorded change yet: the first change records the current files as version 0.") }}</td></tr>{% endfor %}
+</tbody></table></div>
+<div class="grid2">
+<section class="card"><h2>{{ _("Export") }}</h2>
+  <p class="muted small">{{ _("YAML bundle of the managed files, secrets replaced by %(redacted)s. Same format as %(export)s and the bundle the Ansible role renders for %(apply)s.", redacted=m.code("<redacted>"), export=m.code("local-ai config export"), apply=m.code("local-ai config apply --file")) }}</p>
+  <a class="btn" href="/admin/ai/config/export" download>{{ _("Download export") }}</a></section>
+<form method="post" action="/admin/ai/config/import" enctype="multipart/form-data" class="card form">
+  <h2>{{ _("Import") }}</h2>{{ m.csrf_field(csrf) }}
+  <p class="muted small">{{ _("Validated first, then shown as a diff (dry run); nothing is written until you apply. %(redacted)s values keep this host's current value.", redacted=m.code("<redacted>")) }}</p>
+  <div class="field"><label for="file">{{ _("Export file") }}</label><input id="file" type="file" name="file" accept=".yaml,.yml,application/yaml,text/yaml"></div>
+  <div class="field"><label for="bundle">{{ _("…or paste it") }}</label><textarea id="bundle" name="bundle" rows="4" maxlength="1000000" spellcheck="false"></textarea></div>
+  <div class="field"><label for="ireason">{{ _("Reason") }}</label><input id="ireason" name="reason" maxlength="500" value="import"></div>
+  <div class="actions"><button class="btn primary" type="submit">{{ _("Validate and preview") }}</button></div>
+</form>
+</div>
+{% endblock %}

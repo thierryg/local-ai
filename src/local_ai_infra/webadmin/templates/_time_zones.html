@@ -1,0 +1,10 @@
+<select id="tz-zone" name="timezone" required
+        hx-get="/admin/time/partials/preview" hx-trigger="change" hx-target="#tz-preview" hx-swap="innerHTML">
+  {%- for region, names in zones %}
+  <optgroup label="{{ region }}">
+    {%- for z in names %}<option value="{{ z }}"{% if z == selected %} selected{% endif %}>{{ z|replace("_", " ") }}</option>{% endfor %}
+  </optgroup>
+  {%- else %}
+  <option value="" disabled>{{ _("No matching time zone") }}</option>
+  {%- endfor %}
+</select>

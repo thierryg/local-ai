@@ -1,0 +1,13 @@
+       Server: 2620:2d:4000:1::41 (ntp.ubuntu.com)
+Poll interval: 34min 8s (min: 32s; max 34min 8s)
+         Leap: normal
+      Version: 4
+      Stratum: 2
+    Reference: DA45F1D0
+    Precision: 1us (-25)
+Root distance: 708us (max: 5s)
+       Offset: +4.720ms
+        Delay: 14.784ms
+       Jitter: 16.114ms
+ Packet count: 12
+    Frequency: -12,315ppm

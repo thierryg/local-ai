@@ -6,10 +6,11 @@ CSS classes (no ``style=`` attribute), so they comply with the CSP (no ``unsafe-
 
 from __future__ import annotations
 
-import datetime as dt
 from collections.abc import Sequence
 from html import escape
 from typing import Any
+
+from local_ai_infra.i18n import format_datetime, format_decimal, gettext
 
 
 def human_bytes(value: Any) -> str:
@@ -21,9 +22,9 @@ def human_bytes(value: Any) -> str:
         return str(value)
     for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
         if abs(size) < 1024 or unit == "TiB":
-            return f"{size:.0f} {unit}" if unit == "B" else f"{size:.1f} {unit}"
+            return f"{size:.0f} {unit}" if unit == "B" else f"{format_decimal(size, 1)} {unit}"
         size /= 1024
-    return f"{size:.1f} TiB"  # pragma: no cover
+    return f"{format_decimal(size, 1)} TiB"  # pragma: no cover
 
 
 def human_rate(value: Any) -> str:
@@ -34,7 +35,7 @@ def pct(value: Any, digits: int = 0) -> str:
     if value is None:
         return "-"
     try:
-        return f"{float(value):.{digits}f} %"
+        return f"{format_decimal(float(value), digits)} %"
     except (TypeError, ValueError):
         return str(value)
 
@@ -48,15 +49,17 @@ def number(value: Any) -> str:
         return str(value)
     for suffix, scale in (("T", 1e12), ("B", 1e9), ("M", 1e6), ("k", 1e3)):
         if abs(num) >= scale:
-            return f"{num / scale:.1f}{suffix}"
-    return f"{num:.0f}" if num == int(num) else f"{num:.1f}"
+            return f"{format_decimal(num / scale, 1)}{suffix}"
+    return f"{num:.0f}" if num == int(num) else format_decimal(num, 1)
 
 
 def timestamp(value: Any) -> str:
+    """Epoch seconds in the display time zone and the current language's format (for a
+    ``<time>`` element with the UTC value in its tooltip, use the ``time_tag`` filter)."""
     if value is None or value == "":
         return "-"
     if isinstance(value, (int, float)):
-        return dt.datetime.fromtimestamp(float(value), tz=dt.UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
+        return format_datetime(value)
     return str(value)
 
 
@@ -85,11 +88,12 @@ def sparkline(
     label: str = "",
 ) -> str:
     points = [v for v in values if v is not None]
-    title = escape(label or "trend")
+    title = escape(label or gettext("trend"))
     if len(points) < 2:
+        text = escape(gettext("%(label)s: collecting data", label=label or gettext("trend")))
         return (
             f'<svg class="spark" viewBox="0 0 {width} {height}" width="{width}" '
-            f'height="{height}" role="img" aria-label="{title}: collecting data"></svg>'
+            f'height="{height}" role="img" aria-label="{text}"></svg>'
         )
     top = maximum if maximum is not None else max(points) or 1.0
     top = max(top, *points, 1e-09)
@@ -98,10 +102,12 @@ def sparkline(
         f"{i * step:.1f},{height - 2 - (height - 4) * (v / top):.1f}" for i, v in enumerate(points)
     )
     last = points[-1]
+    summary = escape(gettext("%(label)s: last %(last)s, min %(min)s, max %(max)s",
+                             label=label or gettext("trend"), last=f"{last:.0f}",
+                             min=f"{min(points):.0f}", max=f"{max(points):.0f}"))  # fmt: skip
     return (
         f'<svg class="spark" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
-        f'role="img" aria-label="{title}: last {last:.0f}, min {min(points):.0f}, '
-        f'max {max(points):.0f}"><title>{title}</title>'
+        f'role="img" aria-label="{summary}"><title>{title}</title>'
         f'<polyline class="spark-line" fill="none" points="{coords}"/></svg>'
     )
 

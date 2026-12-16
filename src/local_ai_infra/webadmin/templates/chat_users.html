@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Chat users") }}{% endblock %}
+{% block content %}
+{% set language_names = dict(language_choices()) %}
+{% set server_language = chat.default_language or "en" %}
+<div class="pagehead"><h1>{{ _("Chat users") }}</h1>
+<p class="muted">{{ _("Accounts of the web chat (\"prompt web\"). They are not console administrators. One list for every front end; the API front re-checks each account at every request.") }} <a href="/admin/chat-groups">{{ _("Groups") }}</a> · <a href="/admin/credentials">{{ _("All credentials") }}</a></p></div>
+<section class="card" aria-labelledby="h-chat">
+  <h2 id="h-chat">{{ _("Web chat") }}</h2>
+  {% if chat.enabled %}
+  <dl class="kv">
+    <dt>{{ _("Public URL") }}</dt><dd><code id="chat-url">{{ chat.url }}</code> <button class="btn small" type="button" data-copy="chat-url">{{ _("Copy") }}</button></dd>
+    <dt>{{ _("Front end") }}</dt><dd>{{ chat.frontend }}</dd>
+    <dt>{{ _("Second factor policy") }}</dt><dd>{{ chat.mfa }}</dd>
+    <dt>{{ _("Single sign-on") }}</dt><dd>{% if chat.sso.enabled %}{{ m.status("ok", _("Enabled")) }} ({{ chat.sso.display_name }}{% if not chat.sso.allow_local_login %}, {{ _("local login: break-glass only") }}{% endif %}){% else %}{{ m.status("off", _("Off (local accounts only)")) }}{% endif %} <a href="/admin/sso">{{ _("SSO settings") }}</a></dd>
+    <dt>{{ _("Invitation e-mails") }}</dt><dd>{{ m.status("ok", _("SMTP configured")) if chat.smtp else m.status("warn", _("SMTP not configured")) }} <a href="/admin/smtp">{{ _("SMTP settings") }}</a></dd>
+    <dt>{{ _("Default language") }}</dt><dd><span lang="{{ server_language }}">{{ language_names.get(server_language, server_language) }}</span></dd>
+  </dl>
+  {% else %}
+  {{ m.notice("info", _("The web chat is not installed. Accounts can be prepared now; install it with %(command)s (or the installer's %(option)s option).", command=m.code("sudo local-ai chat setup"), option=m.code("--chat"))) }}
+  {% if chat.error %}{{ m.unavailable(chat.error) }}{% endif %}
+  {% endif %}
+</section>
+{{ m.unavailable(error) }}
+<section class="card" aria-labelledby="h-users">
+  <h2 id="h-users">{{ _("Accounts") }}</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">{{ _("User") }}</th><th scope="col">{{ _("E-mail") }}</th><th scope="col">{{ _("Status") }}</th><th scope="col">{{ _("Source") }}</th><th scope="col">{{ _("Groups") }}</th><th scope="col">{{ _("Models") }}</th><th scope="col">{{ _("2FA") }}</th><th scope="col">{{ _("Language") }}</th><th scope="col">{{ _("Created") }}</th><th scope="col">{{ _("Updated") }}</th><th scope="col">{{ _("Password changed") }}</th></tr></thead>
+    <tbody>
+    {% for u in users %}
+      <tr>
+        <th scope="row"><a href="/admin/chat-users/{{ u.username }}">{{ u.username }}</a><br><span class="small muted">{{ u.display_name }}</span></th>
+        <td>{{ u.email }}</td>
+        <td>{% if u.disabled %}{{ m.status("off", _("Disabled")) }}{% else %}{{ m.status("ok", _("Enabled")) }}{% endif %}
+          {% if u.invitation_pending %}<br>{{ m.status("info", _("Invitation pending")) }}{% elif u.must_change_password %}<br>{{ m.status("warn", _("Must change password")) }}{% endif %}
+          {% if u.idp_disabled %}<br>{{ m.status("warn", _("Disabled by the IdP")) }}{% endif %}</td>
+        <td>{% if u.source == "sso" %}{{ m.status("info", "SSO") }}{% if u.last_sso_login %}<br><span class="small muted">{{ _("last %(when)s", when=u.last_sso_login|time_tag) }}</span>{% endif %}{% else %}{{ _("local") }}{% endif %}</td>
+        <td>{{ u.groups|join(", ") or "-" }}</td>
+        <td>{% if u.effective_models is none %}<span class="muted">{{ _("all") }}</span>{% else %}{% for x in u.effective_models %}<code>{{ x }}</code> {% else %}<span class="muted">{{ _("none") }}</span>{% endfor %}{% endif %}</td>
+        <td>{% if u.mfa_enabled %}{{ m.status("ok", _("Enrolled")) }}{% elif u.mfa_required %}{{ m.status("warn", _("Required")) }}{% else %}<span class="muted">-</span>{% endif %}</td>
+        <td>{% if u.language %}<span lang="{{ u.language }}">{{ language_names.get(u.language, u.language) }}</span>{% else %}<span class="muted">{{ _("Automatic") }}</span>{% endif %}</td>
+        <td class="small">{{ u.created|time_tag }}<br><span class="muted">{{ _("by %(user)s", user=u.created_by) }}</span></td>
+        <td class="small">{{ u.updated|time_tag }}</td>
+        <td class="small">{{ u.password_changed|time_tag if u.password_changed else "-" }}</td>
+      </tr>
+    {% else %}<tr><td colspan="11" class="muted">{{ _("No chat user yet.") }}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+<section class="card" aria-labelledby="h-new">
+  <h2 id="h-new">{{ _("New chat user") }}</h2>
+  <form method="post" action="/admin/chat-users" class="form">
+    {{ m.csrf_field(csrf) }}
+    <label for="cu-first">{{ _("First name") }}</label><input id="cu-first" name="first_name" maxlength="64" required>
+    <label for="cu-last">{{ _("Last name") }}</label><input id="cu-last" name="last_name" maxlength="64" required>
+    <label for="cu-name">{{ _("User name") }} <span class="muted small">{{ _("(lowercase letters, digits, '_', '.', '-')") }}</span></label>
+    <input id="cu-name" name="username" required maxlength="32" pattern="[a-z_][a-z0-9_.\-]{0,31}" autocomplete="off">
+    <label for="cu-email">{{ _("E-mail") }}</label><input id="cu-email" name="email" type="email" required maxlength="254" autocomplete="off">
+    <label for="cu-language">{{ _("Language") }} <span class="muted small">{{ _("(chat and e-mails; server default: the user's browser, e-mails in the chat's default language)") }}</span></label>
+    <select id="cu-language" name="language">
+      <option value="" selected>{{ _("Server default (%(language)s)", language=language_names.get(server_language, server_language)) }}</option>
+      {% for code, name in language_choices() %}<option value="{{ code }}" lang="{{ code }}">{{ name }}</option>{% endfor %}
+    </select>
+    <label for="cu-groups">{{ _("Groups") }}</label>
+    <select id="cu-groups" name="groups" multiple size="{{ [groups|length, 4]|min or 1 }}">{% for g in groups %}<option value="{{ g }}">{{ g }}</option>{% endfor %}</select>
+    <label for="cu-models">{{ _("Allowed models") }} <span class="muted small">{{ _("(names or patterns such as %(example)s, separated by spaces; empty: the groups decide)", example=m.code("qwen3-*")) }}</span></label>
+    <input id="cu-models" name="models" value="{{ default_models }}" maxlength="2000">
+    <label><input type="checkbox" name="all_models" value="1"{% if not default_models %} checked{% endif %}> {{ _("No user-level restriction (groups or every model)") }}</label>
+    <label><input type="checkbox" name="mfa_required" value="1"> {{ _("Require a second factor (TOTP)") }}</label>
+    <fieldset>
+      <legend>{{ _("First sign-in") }}</legend>
+      <label><input type="radio" name="mode" value="invite"{% if chat.smtp %} checked{% endif %}> {{ _("Send an invitation e-mail (the user chooses the password; link valid %(hours)s h)", hours=chat.link_ttl_hours or 48) }}</label>
+      <label><input type="radio" name="mode" value="generate"{% if not chat.smtp %} checked{% endif %}> {{ _("Generate a temporary password (shown once)") }}</label>
+      <label><input type="radio" name="mode" value="password"> {{ _("Set a temporary password") }}</label>
+      <label for="cu-pw">{{ _("Temporary password") }} <span class="muted small">{{ _("(12+ characters; must be changed at first login)") }}</span></label>
+      <input id="cu-pw" type="password" name="password" autocomplete="new-password" minlength="12" maxlength="1024">
+      <label for="cu-pw2">{{ _("Repeat the temporary password") }}</label>
+      <input id="cu-pw2" type="password" name="password_confirm" autocomplete="new-password" minlength="12" maxlength="1024">
+    </fieldset>
+    <button class="btn primary" type="submit">{{ _("Create user") }}</button>
+  </form>
+  <p class="muted small">{{ _("CLI: %(command)s", command=m.code("sudo local-ai chat users add NAME --email ADDRESS --first-name F --last-name L [--group G] [--invite | --generate]")) }}</p>
+</section>
+{% endblock %}

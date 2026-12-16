@@ -21,9 +21,12 @@ from local_ai_infra.clients.base import (
     Endpoint,
     FileFormat,
     GeneratedFile,
+    InstallKind,
+    InstallMethod,
     MergeMode,
     Scope,
     SupportLevel,
+    TlsRuntime,
     TokenRef,
 )
 
@@ -38,6 +41,13 @@ PROVIDER_ID = "local-ai"
 
 #: Snippet directory for clients whose config is not file-driven or not auto-loaded.
 SNIPPETS = PurePosixPath(".config/local-ai/clients")
+
+
+def npm(
+    package: str, version: str, *, min_node: int | None = None, docs: str = ""
+) -> InstallMethod:
+    """``npm install -g`` (user prefix); ``min_node`` from npm ``engines.node`` (2026-12-15)."""
+    return InstallMethod(InstallKind.NPM, package, version, min_node=min_node, docs=docs)
 
 
 def dump_json(data: Any) -> str:
@@ -78,6 +88,24 @@ class ClaudeCode(ClientAdapter):
     version_checked = "2.1.347"
     license = "Proprietary (Anthropic Commercial Terms)"
     install = ("curl -fsSL https://claude.ai/install.sh | bash  # npm install is deprecated",)
+    # The script takes "[stable|latest|VERSION]" as $1 and installs ~/.local/bin/claude
+    # (script read 2026-12-15). Uninstall steps: code.claude.com/docs/en/setup.
+    install_methods = (
+        InstallMethod(
+            InstallKind.SCRIPT,
+            version="2.1.347",
+            script_url="https://claude.ai/install.sh",
+            script_args=("{version}",),
+            bin_dirs=(".local/bin",),
+            docs="https://code.claude.com/docs/en/setup",
+            uninstall_steps=(
+                "rm -f ~/.local/bin/claude && rm -rf ~/.local/share/claude "
+                "(native install, see the vendor setup page)",
+            ),
+        ),
+    )
+    tls_runtime = TlsRuntime.NODE
+    tls_documented = True  # NODE_EXTRA_CA_CERTS, code.claude.com/docs/en/network-config
     limitations = (
         "Anthropic does not support routing Claude Code to non-Claude models through any "
         "gateway: this setup is EXPERIMENTAL and documented by backend vendors only [1].",
@@ -152,6 +180,28 @@ class OpenCode(ClientAdapter):
     version_checked = "2.5.1"
     license = "MIT"
     install = ("curl -fsSL https://opencode.ai/v2/install | bash",)
+    # Script options "--version <v>" and "--no-modify-path"; binary in ~/.opencode/bin
+    # (script read 2026-12-15). npm "@opencode/cli" 2.5.1 and Homebrew are also official.
+    install_methods = (
+        InstallMethod(
+            InstallKind.SCRIPT,
+            version="2.5.1",
+            script_url="https://opencode.ai/v2/install",
+            script_args=("--version", "{version}"),
+            bin_dirs=(".opencode/bin",),
+            docs="https://opencode.ai/docs",
+            uninstall_steps=("rm -rf ~/.opencode (script install; see opencode.ai/docs)",),
+        ),
+        npm("@opencode/cli", "2.5.1", docs="https://opencode.ai/docs"),
+        InstallMethod(
+            InstallKind.BREW,
+            "anomalyco/tap/opencode-v2",
+            platforms=("darwin",),
+            docs="https://opencode.ai/docs",
+        ),
+    )
+    tls_runtime = TlsRuntime.NODE
+    tls_documented = True  # NODE_EXTRA_CA_CERTS, opencode.ai/docs/network
     limitations = (
         "v2 changed the config schema (providers, package, settings); v1 configs differ [12].",
         "Tools are disabled for unknown local models unless capabilities.tools is set [12].",
@@ -219,6 +269,22 @@ class Aider(ClientAdapter):
     version_checked = "0.86.2"
     license = "Apache-2.0"
     install = ("python -m pip install aider-install && aider-install",)
+    # aider.chat/docs/install.html (read 2026-12-15): aider-install runs
+    # "uv tool install --force --python python3.12 --with pip aider-chat@latest";
+    # "pipx install aider-chat" is documented for Python 3.9-3.12.
+    install_methods = (
+        InstallMethod(
+            InstallKind.UV_TOOL,
+            "aider-chat",
+            "0.86.2",
+            python="3.12",
+            docs="https://aider.chat/docs/install.html",
+        ),
+        InstallMethod(
+            InstallKind.PIPX, "aider-chat", "0.86.2", docs="https://aider.chat/docs/install.html"
+        ),
+    )
+    tls_runtime = TlsRuntime.PYTHON
     limitations = (
         "Aider uses text edit formats, not agent tool calling [18].",
         "Configuration is environment-only (OPENAI_API_BASE/OPENAI_API_KEY): no file written.",
@@ -265,6 +331,26 @@ class Codex(ClientAdapter):
     version_checked = "0.177.4"
     license = "Apache-2.0"
     install = ("npm install -g @openai/codex",)
+    install_methods = (
+        npm("@openai/codex", "0.177.4", min_node=16, docs="https://github.com/openai/codex"),
+        InstallMethod(
+            InstallKind.SCRIPT,
+            version="0.177.4",
+            script_url="https://chatgpt.com/codex/install.sh",
+            interpreter="sh",
+            script_args=("--release", "{version}"),
+            bin_dirs=(".local/bin",),
+            docs="https://github.com/openai/codex",
+            uninstall_steps=("rm -f ~/.local/bin/codex && rm -rf ~/.codex/packages",),
+        ),
+        InstallMethod(
+            InstallKind.BREW,
+            "--cask codex",
+            platforms=("darwin",),
+            docs="https://github.com/openai/codex",
+        ),
+    )
+    tls_runtime = TlsRuntime.RUST  # the npm package launches a native (Rust) binary
     limitations = (
         "The backend MUST serve POST /v1/responses: Chat Completions is no longer a "
         "selectable wire API [33].",
@@ -327,6 +413,15 @@ class QwenCode(ClientAdapter):
     version_checked = "0.30.1"
     license = "Apache-2.0"
     install = ("npm install -g @qwen-code/qwen-code@latest",)
+    install_methods = (
+        npm(
+            "@qwen-code/qwen-code",
+            "0.30.1",
+            min_node=22,
+            docs="https://github.com/QwenLM/qwen-code",
+        ),
+    )
+    tls_runtime = TlsRuntime.NODE
     limitations = (
         "A model served under a custom name loses inferred thinking/context settings: "
         "contextWindowSize is declared explicitly [44].",
@@ -392,6 +487,22 @@ class Goose(ClientAdapter):
         "curl -fsSL https://github.com/aaif-goose/goose/releases/download/stable/"
         "download_cli.sh | bash",
     )
+    # Script variables GOOSE_VERSION, GOOSE_BIN_DIR (default ~/.local/bin) and CONFIGURE=false
+    # (no interactive "goose configure"), read in the script header on 2026-12-15.
+    install_methods = (
+        InstallMethod(
+            InstallKind.SCRIPT,
+            version="1.63.0",
+            script_url=(
+                "https://github.com/aaif-goose/goose/releases/download/stable/download_cli.sh"
+            ),
+            script_env=(("GOOSE_VERSION", "v{version}"), ("CONFIGURE", "false")),
+            bin_dirs=(".local/bin",),
+            docs="https://goose-docs.ai/docs/getting-started/installation",
+            uninstall_steps=("rm -f ~/.local/bin/goose (script install)",),
+        ),
+    )
+    tls_runtime = TlsRuntime.RUST
     limitations = ("Tool calling is required: models without it can only do chat completion [29].",)
     unverified = ("Selecting a custom provider with GOOSE_PROVIDER / --provider by its file name.",)
     sources = (
@@ -458,6 +569,16 @@ class Crush(ClientAdapter):
     version_checked = "1.0.0"
     license = "FSL-1.1-MIT (source-available, not OSI-approved)"
     install = ("npm install -g @charmland/crush",)
+    install_methods = (
+        npm("@charmland/crush", "1.0.0", docs="https://github.com/charmbracelet/crush"),
+        InstallMethod(
+            InstallKind.BREW,
+            "charmbracelet/tap/crush",
+            platforms=("darwin",),
+            docs="https://github.com/charmbracelet/crush",
+        ),
+    )
+    tls_runtime = TlsRuntime.GO
     limitations = (
         "Crush 1.0 configuration is a Bash crushrc (~/.config/crush/crushrc); JSON state "
         "lives in ~/.local/share/crush/crush.json [51][56].",
@@ -517,6 +638,8 @@ class Cline(ClientAdapter):
     version_checked = "CLI 3.0.76 / extension 4.1.28"
     license = "Apache-2.0"
     install = ("npm i -g cline",)
+    install_methods = (npm("cline", "3.0.76", docs="https://github.com/cline/cline"),)
+    tls_runtime = TlsRuntime.NODE
     limitations = (
         "Provider configuration is done in the UI: no file-based format is documented, so "
         "local-ai generates nothing for Cline [19][23].",
@@ -558,6 +681,10 @@ class Continue(ClientAdapter):
     version_checked = "cn 1.5.47 / extension 2.0.0"
     license = "Apache-2.0"
     install = ("npm i -g @continuedev/cli",)
+    install_methods = (
+        npm("@continuedev/cli", "1.5.47", docs="https://docs.continue.dev/cli/install"),
+    )
+    tls_runtime = TlsRuntime.NODE
     limitations = (
         "YAML comments in an existing config.yaml are lost when merging (a backup is kept).",
         "useResponsesApi: false forces /chat/completions [25].",
@@ -620,6 +747,16 @@ class Kilo(ClientAdapter):
     version_checked = "7.8.40"
     license = "MIT"
     install = ("npm install -g @kilocode/cli",)
+    install_methods = (
+        npm("@kilocode/cli", "7.8.40", docs="https://kilo.ai/docs/cli"),
+        InstallMethod(
+            InstallKind.BREW,
+            "Kilo-Org/tap/kilo",
+            platforms=("darwin",),
+            docs="https://kilo.ai/docs/cli",
+        ),
+    )
+    tls_runtime = TlsRuntime.NODE  # fork of OpenCode
     limitations = (
         "{env:VAR} is ignored in project-level config, so only the global file is written "
         "[48][49].",
@@ -689,6 +826,7 @@ class OpenWebUI(ClientAdapter):
     version_checked = "0.14.0"
     license = "Open WebUI License (BSD-3 + branding clause), not OSI-approved"
     install = ("pip install open-webui   # or the official Docker image",)
+    tls_runtime = TlsRuntime.PYTHON
     limitations = (
         "OPENAI_API_BASE_URL(S) are ConfigVars, read once then persisted: set "
         "RESET_CONFIG_ON_START=true or ENABLE_PERSISTENT_CONFIG=false to keep env values "
@@ -1008,6 +1146,7 @@ class Zed(ClientAdapter):
     version_checked = "1.32.0"
     license = "GPL-3.0 / AGPL-3.0 / Apache-2.0 (per component)"
     install = ("curl -f https://zed.dev/install.sh | sh",)
+    tls_runtime = TlsRuntime.RUST
     limitations = (
         "Providers drive Zed Agent, Inline Assistant, commit messages and summaries only; "
         "External (ACP) agents such as Claude Agent bring their own model configuration.",

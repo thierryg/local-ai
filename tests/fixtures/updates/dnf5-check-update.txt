@@ -1,0 +1,15 @@
+Upgrades
+audit-libs.x86_64                        4.2.2-2.fc44      updates
+curl.x86_64                              8.18.0-17.fc44    updates
+dnf5.x86_64                              5.4.9.0-1.fc44    updates
+dnf5-plugins.x86_64                      5.4.9.0-1.fc44    updates
+elfutils-default-yama-scope.noarch       0.197-1.fc44      updates
+elfutils-libelf.x86_64                   0.197-1.fc44      updates
+elfutils-libs.x86_64                     0.197-1.fc44      updates
+fedora-release-common.noarch             44-19             updates
+fedora-release-container.noarch          44-19             updates
+fedora-release-identity-container.noarch 44-19             updates
+file-libs.x86_64                         5.48-2.fc44       updates
+gnutls.x86_64                            3.8.14-1.fc44     updates
+krb5-libs.x86_64                         1.22.3-1.fc44     updates
+libcap-ng.x86_64                         1.0-1.fc44        updates

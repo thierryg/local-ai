@@ -2,6 +2,19 @@
 # Template of the encrypted vault file. Create the real one with:
 #   cp vault.yml.example vault.yml && ansible-vault encrypt vault.yml
 # and run playbooks with --ask-vault-pass or --vault-password-file. vault.yml must never be
-# committed unencrypted. Values below are placeholders.
+# committed unencrypted (the preflight refuses plaintext secrets, tests/iac checks every
+# vault file is encrypted). Per-environment vault IDs, rekey and CI usage:
+# docs/deployment/ansible.md section 4. Values below are placeholders.
 vault_localai_web_admin_password: "change-me-to-a-long-random-passphrase"
 vault_localai_hf_token: "hf_placeholder"
+vault_localai_chat_password_alice: "change-me-initial-chat-passphrase"
+vault_localai_smtp_password: "change-me-smtp-relay-password"
+vault_localai_admin_password_bob: "change-me-second-admin-passphrase"
+vault_localai_nvd_api_key: "nvd-placeholder"
+# Chat single sign-on (OIDC client secret; Keycloak service account for pull sync):
+# vault_localai_chat_sso_client_secret: "change-me-oidc-client-secret"
+# vault_localai_chat_sso_sync_secret: "change-me-keycloak-sync-secret"
+# tls_mode: provided only (PEM private key; the chain may stay in the inventory):
+# vault_localai_web_tls_key: |
+#   -----BEGIN PRIVATE KEY-----
+#   ...

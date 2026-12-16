@@ -1,0 +1,40 @@
+Refreshing service 'openSUSE'.
+Loading repository data...
+Reading installed packages...
+
+
+Information for patch openSUSE-Leap-16.0-100:
+---------------------------------------------
+Repository  : repo-oss (16.0)
+Name        : openSUSE-Leap-16.0-100
+Version     : 1
+Arch        : noarch
+Vendor      : maintenance@opensuse.org
+Status      : not needed
+Category    : recommended
+Severity    : moderate
+Created On  : Thu Dec 11 11:55:01 2025
+Interactive : ---
+Summary     : Recommended update of rust1.89, rust1.90
+Description : 
+
+    This update for rust 1.89 and 1.90 supplies both to SLES 16.0.
+
+    This update ships rust1.89:
+
+    Version 1.89.0 (2025-08-07)
+    ==========================
+
+    ## Language
+
+    - Stabilize explicitly inferred const arguments (`feature(generic_arg_infer)`)
+    - Add a warn-by-default `mismatched_lifetime_syntaxes` lint.
+      This lint detects when the same lifetime is referred to by different syntax categories between function arguments and return values, which can be confusing to read, especially in unsafe code.
+      This lint supersedes the warn-by-default `elided_named_lifetimes` lint.
+    - Expand `unpredictable_function_pointer_comparisons` to also lint on function pointer comparisons in external macros
+    - Make the `dangerous_implicit_autorefs` lint deny-by-default
+    - Stabilize the avx512 target features
+    - Stabilize `kl` and `widekl` target features for x86
+    - Stabilize `sha512`, `sm3` and `sm4` target features for x86
+    - Stabilize LoongArch target features `f`, `d`, `frecipe`, `lasx`, `lbt`, `lsx`, and `lvz`
+    - Remove `i128` and `u128` from `improper_ctypes_definitions`

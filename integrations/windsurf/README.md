@@ -24,6 +24,16 @@ Windsurf / Devin Desktop is NOT SUPPORTED: its official documentation offers no 
 
 `local-ai clients configure windsurf` refuses to generate anything (exit code 3).
 
+## Install
+
+Official (vendor documentation):
+
+```bash
+See the vendor documentation.
+```
+
+`local-ai clients install` does not handle this client: support level not-supported: Windsurf / Devin Desktop is NOT SUPPORTED: its official documentation offers no custom endpoint, base URL or local model option.
+
 ## Setup steps
 
 1. **Not supported.** Windsurf / Devin Desktop is NOT SUPPORTED: its official documentation offers no custom endpoint, base URL or local model option.

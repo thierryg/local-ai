@@ -1,0 +1,5 @@
+# {{ localai_etc_dir }}/ai-policy.yaml - presets, routing and limits of the API front.
+# Sections declared in the Ansible inventory (localai_model_presets, localai_api_routing,
+# localai_api_limits) are re-applied on every run; other keys keep the console's values.
+# Validated with the installed tool's schema before being written; hot-reloaded.
+{{ localai_ai_policy_document | to_nice_yaml(indent=2, sort_keys=true) }}

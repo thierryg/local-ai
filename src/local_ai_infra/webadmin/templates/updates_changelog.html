@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Changelog") }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ _("Changelog of %(name)s", name=package) }}</h1>
+<p>{{ entry.installed or "-" }} → {{ entry.candidate }} · <a href="/admin/updates">{{ _("Back to OS updates") }}</a></p></div>
+{% if entry.held %}{{ m.notice("warn", entry.hold_reason) }}{% endif %}
+<section class="card">
+  {% if changelog %}
+    <p class="muted small">{{ _("Fetched %(when)s", when=changelog.fetched) }}{% if changelog.filtered %} · {{ _("only the entries newer than the installed version") }}{% endif %}{% if changelog.truncated %} · {{ _("truncated") }}{% endif %}</p>
+    {% if changelog.error %}{{ m.notice("warn", changelog.error) }}{% endif %}
+    {% if changelog.cves %}<p>{% for c in changelog.cves %}<a href="https://www.cve.org/CVERecord?id={{ c|urlencode }}" target="_blank" rel="noopener noreferrer">{{ c }}</a> {% endfor %}</p>{% endif %}
+    {% if changelog.text %}<pre class="log">{{ changelog.text }}</pre>{% endif %}
+  {% else %}<p class="muted">{{ _("Not fetched yet.") }}</p>{% endif %}
+  <form method="post" action="/admin/updates/changelog" class="inline">{{ m.csrf_field(csrf) }}<input type="hidden" name="package" value="{{ package }}"><button class="btn" type="submit">{{ _("Fetch the changelog") }}</button></form>
+</section>
+{% endblock %}

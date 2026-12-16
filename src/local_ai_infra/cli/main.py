@@ -16,7 +16,10 @@ from local_ai_infra import __version__
 from local_ai_infra.cli import (
     api,
     backup,
+    chat,
     clients,
+    components,
+    config,
     doctor,
     firewall,
     install,
@@ -26,8 +29,10 @@ from local_ai_infra.cli import (
     security,
     selftest,
     system,
+    time,
     tune,
     uninstall,
+    updates,
     web,
 )
 from local_ai_infra.core.console import Console, Verbosity
@@ -56,6 +61,11 @@ app.add_typer(backup.app, name="backup")
 app.add_typer(uninstall.app, name="uninstall")
 app.add_typer(doctor.app, name="doctor")
 app.add_typer(selftest.app, name="self-test")
+app.add_typer(chat.app, name="chat")
+app.add_typer(config.app, name="config")
+app.add_typer(components.app, name="components")
+app.add_typer(updates.app, name="updates")
+app.add_typer(time.app, name="time")
 
 
 def _version(value: bool) -> None:

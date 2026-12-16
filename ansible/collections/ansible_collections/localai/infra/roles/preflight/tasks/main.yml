@@ -1,4 +1,8 @@
 ---
+- name: Check that the secrets come from Ansible Vault
+  ansible.builtin.include_tasks: secrets.yml
+  tags: [localai_preflight, localai_secrets]
+
 - name: Find the mount points of the checked paths
   ansible.builtin.set_fact:
     localai_preflight_mounts: >-
@@ -24,6 +28,33 @@
           {{ 'pass' if ansible_facts['service_mgr'] | default('') == 'systemd'
              else ('fail' if localai_preflight_require_systemd | bool else 'skip') }}
         detail: "service manager: {{ ansible_facts['service_mgr'] | default('unknown') }}"
+  tags: [localai_preflight]
+
+- name: Look for a container engine (third-party chat front ends)
+  ansible.builtin.shell:
+    cmd: command -v podman || command -v docker
+  register: localai_preflight_engine
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: localai_chat_enabled | bool and localai_web_enabled | bool and localai_chat_frontend in ['openwebui', 'librechat']
+  tags: [localai_preflight]
+
+- name: Evaluate the chat front-end prerequisites
+  ansible.builtin.set_fact:
+    localai_preflight_checks: >-
+      {{ localai_preflight_checks + [{
+           'name': 'chat.container-engine',
+           'status': 'pass' if localai_preflight_engine.rc == 0 else 'fail',
+           'detail': (localai_chat_frontend ~ ' needs podman or docker: '
+                      ~ (localai_preflight_engine.stdout | default('') | trim if localai_preflight_engine.rc == 0
+                         else 'none found (install one, or localai_chat_frontend: builtin)'))}] }}
+  when: localai_preflight_engine is not skipped
+  tags: [localai_preflight]
+
+- name: Check the time zone
+  ansible.builtin.include_tasks: timezone.yml
+  when: localai_timezone | default(none) is not none and localai_timezone | length > 0
   tags: [localai_preflight]
 
 - name: Evaluate free space

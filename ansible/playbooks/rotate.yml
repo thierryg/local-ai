@@ -1,0 +1,64 @@
+---
+# Rotate secrets that are generated on the host (never in the inventory or the vault) with
+# the tool's own procedure (docs/administration/credentials.md): the old file is removed,
+# then `local-ai chat setup` generates a new value, revokes the old gateway token, rewrites
+# the front end's env file and restarts the units. Nothing is copied to the controller.
+#
+#   ansible-playbook playbooks/rotate.yml -l HOST -e localai_rotate_confirm=HOST \
+#     -e '{"localai_rotate": ["chat-session-key", "chat-gateway-token", "frontend-secrets"]}'
+#
+# chat-session-key   every chat user is signed out
+# chat-gateway-token chat unavailable a few seconds
+# frontend-secrets   Open WebUI / LibreChat secrets (sessions end; see credentials.md)
+# The installer bootstrap token is rotated from the console (Credentials, background job).
+- name: Rotate host-generated secrets
+  hosts: localai_servers
+  serial: 1
+  gather_facts: false
+  tags: [rotate]
+  vars:
+    localai_rotate: []
+    localai_rotate_files:
+      chat-session-key: ["{{ localai_etc_dir }}/chat/session.key"]
+      chat-gateway-token:
+        - "{{ localai_tokens_dir }}/chat-gateway.token"
+        - "{{ localai_tokens_dir }}/chat-gateway-openwebui.token"
+        - "{{ localai_tokens_dir }}/chat-gateway-librechat.token"
+      frontend-secrets:
+        - "{{ localai_etc_dir }}/chat/openwebui/secrets/webui-secret-key"
+        - "{{ localai_etc_dir }}/chat/librechat/secrets/jwt-secret"
+        - "{{ localai_etc_dir }}/chat/librechat/secrets/jwt-refresh-secret"
+        - "{{ localai_etc_dir }}/chat/librechat/secrets/openid-session-secret"
+  tasks:
+    - name: Load the collection defaults
+      ansible.builtin.import_role:
+        name: localai.infra.common
+
+    - name: Require an explicit confirmation and known items
+      ansible.builtin.assert:
+        that:
+          - localai_rotate_confirm | default('') == inventory_hostname
+          - localai_rotate | length > 0
+          - localai_rotate | difference(localai_rotate_files.keys() | list) | length == 0
+        fail_msg: >-
+          set localai_rotate (a list of {{ localai_rotate_files.keys() | list | join(', ') }}) and
+          localai_rotate_confirm={{ inventory_hostname }}
+        quiet: true
+
+    - name: Remove the secrets to rotate (the tool generates new ones)
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: "{{ localai_rotate | map('extract', localai_rotate_files) | flatten }}"
+      become: true
+
+    - name: Regenerate them with local-ai chat setup
+      ansible.builtin.command:
+        argv: "{{ [localai_cli, '--json', '--yes', '--no-color'] + (['--dry-run'] if ansible_check_mode else []) + ['chat', 'setup'] }}"
+        stdin: ""
+      environment: "{{ localai_cli_environment }}"
+      register: localai_rotate_out
+      check_mode: false
+      changed_when: not ansible_check_mode
+      failed_when: localai_rotate_out.rc != 0
+      become: true

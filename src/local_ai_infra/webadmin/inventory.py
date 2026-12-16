@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from local_ai_infra.core.transaction import atomic_write
+from local_ai_infra.i18n import N_, format_decimal, gettext, ngettext
 
 if TYPE_CHECKING:
     from local_ai_infra.webadmin.jobs import Job, JobHandle, JobManager
@@ -33,26 +34,33 @@ CHANGE_ALERT_SECONDS = 24 * 3600
 GIB = 1024**3
 
 # Display order of the machine sheet (sections absent from an older cache are reported as
-# "not collected yet").
+# "not collected yet"). Titles and labels are message keys (``N_``): the console translates
+# them, the Markdown report stays English.
 SECTIONS: tuple[tuple[str, str], ...] = (
-    ("platform", "Platform"),
-    ("os", "Operating system"),
-    ("cpu", "CPU"),
-    ("memory", "Memory"),
-    ("accelerators", "Accelerators"),
-    ("storage", "Storage"),
-    ("network", "Network"),
-    ("software", "Software"),
-    ("config", "local-ai configuration"),
+    ("platform", N_("Platform")),
+    ("os", N_("Operating system")),
+    ("cpu", N_("CPU")),
+    ("memory", N_("Memory")),
+    ("accelerators", N_("Accelerators")),
+    ("storage", N_("Storage")),
+    ("network", N_("Network")),
+    ("software", N_("Software")),
+    ("config", N_("local-ai configuration")),
 )
+VERDICTS = {
+    "ready": N_("ready"),
+    "ready_with_warnings": N_("ready with warnings"),
+    "not_ready": N_("not ready"),
+}
+"""Readiness verdicts (message keys)."""
 ACCELERATOR_KINDS: tuple[tuple[str, str], ...] = (
-    ("gpu", "GPU"),
-    ("npu", "NPU"),
-    ("tpu", "TPU"),
-    ("lpu", "LPU"),
-    ("dpu", "DPU"),
-    ("other", "Other"),
-    ("cpu", "CPU (inference fallback)"),
+    ("gpu", N_("GPU")),
+    ("npu", N_("NPU")),
+    ("tpu", N_("TPU")),
+    ("lpu", N_("LPU")),
+    ("dpu", N_("DPU")),
+    ("other", N_("Other")),
+    ("cpu", N_("CPU (inference fallback)")),
 )
 
 
@@ -70,16 +78,18 @@ def parse_iso(value: str | None) -> float | None:
 
 
 def age_text(seconds: float | None) -> str:
+    """Age of the inventory for the console (current request's language)."""
     if seconds is None:
-        return "unknown age"
+        return gettext("unknown age")
     seconds = max(0.0, seconds)
     if seconds < 90:
-        return f"{seconds:.0f} s ago"
+        return gettext("%(seconds)s s ago", seconds=format_decimal(seconds))
     if seconds < 5400:
-        return f"{seconds / 60:.0f} min ago"
+        return gettext("%(minutes)s min ago", minutes=format_decimal(seconds / 60))
     if seconds < 172800:
-        return f"{seconds / 3600:.1f} h ago"
-    return f"{seconds / 86400:.0f} days ago"
+        return gettext("%(hours)s h ago", hours=format_decimal(seconds / 3600, 1))
+    days = round(seconds / 86400)
+    return ngettext("%(num)d day ago", "%(num)d days ago", days)
 
 
 # -- change detection ---------------------------------------------------------------------
@@ -304,12 +314,22 @@ def accelerators_by_kind(inv: Mapping[str, Any]) -> list[tuple[str, list[Mapping
     known = {k for k, _ in ACCELERATOR_KINDS}
     others = [a for a in items if str(a.get("kind")) not in known]
     if others:
-        groups.append(("Unclassified", others))
+        groups.append((N_("Unclassified"), others))
     return groups
 
 
-def summary(record: Mapping[str, Any]) -> list[tuple[str, str]]:
-    """One-screen overview, tolerant of missing sections."""
+def _same(text: str) -> str:
+    return text
+
+
+def summary(
+    record: Mapping[str, Any], translate: Callable[[str], str] = _same
+) -> list[tuple[str, str]]:
+    """One-screen overview, tolerant of missing sections.
+
+    Labels are English message keys (the console translates them where it shows them);
+    ``translate`` (``gettext`` in the console, identity for the Markdown report) applies to
+    the words of the values."""
     inv = record.get("inventory") or {}
     rows: list[tuple[str, str]] = []
 
@@ -337,6 +357,7 @@ def summary(record: Mapping[str, Any]) -> list[tuple[str, str]]:
     kernel = first(("os", "kernel", "release"), ("os", "kernel"), ("software", "kernel"))
     cpu = inv.get("cpu") or {}
     mem = first(("memory", "total_bytes"))
+    tr = translate
     accels = [
         f"{str(a.get('kind', '?')).upper()}: {a.get('model')}"
         + (f" ({_fmt(a.get('memory_bytes'))})" if a.get("memory_bytes") else "")
@@ -346,23 +367,40 @@ def summary(record: Mapping[str, Any]) -> list[tuple[str, str]]:
     store_free = first(("storage", "model_store_free_bytes"))
     store_total = first(("storage", "model_store_total_bytes"))
     verdict = _get(record, "readiness", "verdict")
+    cpu_text = (
+        tr(N_("%(model)s (%(cores)s cores / %(threads)s threads, %(arch)s)"))
+        % {
+            "model": cpu.get("model") or tr(N_("unknown")),
+            "cores": cpu.get("physical_cores") or "?",
+            "threads": cpu.get("threads") or "?",
+            "arch": cpu.get("arch") or "?",
+        }
+        if cpu
+        else None
+    )
+    store_text = (
+        tr(N_("%(free)s free of %(total)s"))
+        % {"free": _fmt(store_free), "total": _fmt(store_total)}
+        if store_total
+        else None
+    )
+    verdict_text = (
+        tr(VERDICTS[str(verdict)]) if str(verdict) in VERDICTS else str(verdict).replace("_", " ")
+    )
     for label, value in (
-        ("Host", host),
-        ("Product", product or None),
-        ("Operating system", " / ".join(str(v) for v in (os_name, kernel) if v) or None),
+        (N_("Host"), host),
+        (N_("Product"), product or None),
+        (N_("Operating system"), " / ".join(str(v) for v in (os_name, kernel) if v) or None),
+        ("CPU", cpu_text),
+        (N_("Memory"), _fmt(mem) if mem else None),
         (
-            "CPU",
-            f"{cpu.get('model') or 'unknown'} ({cpu.get('physical_cores') or '?'} cores / "
-            f"{cpu.get('threads') or '?'} threads, {cpu.get('arch') or '?'})"
-            if cpu
-            else None,
+            N_("Accelerators"),
+            ", ".join(accels) if accels else tr(N_("none detected (CPU inference)")),
         ),
-        ("Memory", _fmt(mem) if mem else None),
-        ("Accelerators", ", ".join(accels) if accels else "none detected (CPU inference)"),
-        ("Model store", f"{_fmt(store_free)} free of {_fmt(store_total)}" if store_total else None),
-        ("Readiness", str(verdict).replace("_", " ") if verdict else None),
+        (N_("Model store"), store_text),
+        (N_("Readiness"), verdict_text if verdict else None),
     ):
-        rows.append((label, str(value) if value not in (None, "") else "not collected yet"))
+        rows.append((label, str(value) if value not in (None, "") else tr(N_("not collected yet"))))
     return rows
 
 

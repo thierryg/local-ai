@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Review update of %(name)s", name=plan.name) }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ _("Review update of %(name)s", name=plan.name) }}</h1>
+<p class="muted">{{ _("Check the pins, what restarts, the disk impact and the rollback plan before confirming.") }} <a href="/admin/components?tab={{ plan.kind }}">{{ _("Back to the list") }}</a></p></div>
+{% for b in plan.blockers %}{{ m.notice("error", b) }}{% endfor %}
+{% for w in plan.warnings %}{{ m.notice("warn", w) }}{% endfor %}
+<section class="card" aria-labelledby="h-diff">
+  <h2 id="h-diff">{{ _("Pin change") }}</h2>
+  <table class="compact">
+    <thead><tr><th scope="col"></th><th scope="col">{{ _("Current") }}</th><th scope="col">{{ _("New") }}</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">{{ _("Version") }}</th><td><code>{{ plan.current.version or "-" }}</code></td><td><code>{{ plan.candidate.version }}</code></td></tr>
+      <tr><th scope="row">{{ _("Published") }}</th><td>-</td><td>{% if plan.candidate.published %}{{ plan.candidate.published|time_tag }}{% else %}-{% endif %}</td></tr>
+      <tr><th scope="row">{{ _("Pin") }}</th><td><pre class="small">{{ current_pin|tojson(indent=1) }}</pre></td><td><pre class="small">{{ new_pin|tojson(indent=1) }}</pre></td></tr>
+    </tbody>
+  </table>
+  {% if plan.config_key %}<p class="muted small">{{ _("Recorded as %(key)s in /etc/local-ai/config.yaml (configuration history with your name and reason; reproducible with 'local-ai config export' and the Ansible role).", key="config.yaml:" ~ plan.config_key) }}</p>{% endif %}
+  {% if plan.iac_managed %}{{ m.notice("warn", _("This pin is managed by infrastructure as code: change the IaC variables, or the next IaC run reverts it.")) }}{% endif %}
+</section>
+<div class="grid">
+<section class="card" aria-labelledby="h-impact">
+  <h2 id="h-impact">{{ _("Impact") }}</h2>
+  <p><strong>{{ _("Restarts:") }}</strong> {% if plan.restarts %}{% for u in plan.restarts %}<code>{{ u }}</code>{% if not loop.last %}, {% endif %}{% endfor %}{% else %}{{ _("none") }}{% endif %}</p>
+  {% if plan.disk %}<p><strong>{{ _("Disk:") }}</strong>
+    {% if plan.disk.need is not none %}{{ _("%(need)s needed", need=plan.disk.need|bytes) }}{% endif %}
+    {% if plan.disk.free is defined %} · {{ _("%(free)s free", free=plan.disk.free|bytes) }}{% endif %}
+    {% if plan.disk.reserve is defined %} · {{ _("%(reserve)s must stay free", reserve=plan.disk.reserve|bytes) }}{% endif %}
+    {% if plan.disk.ok is defined %} {% if plan.disk.ok %}{{ m.status("ok", _("enough space")) }}{% else %}{{ m.status("crit", _("not enough space")) }}{% endif %}{% endif %}
+    {% if plan.disk.note %}<br><span class="muted small">{{ plan.disk.note }}</span>{% endif %}
+    {% if plan.disk.keeps_previous %}<br><span class="muted small">{{ _("The previous revision stays on disk until the new one is healthy (remove it later with 'local-ai models remove ID --revision OLD').") }}</span>{% endif %}</p>{% endif %}
+  <p><strong>{{ _("Steps:") }}</strong></p>
+  <ol>{% for s in plan.steps %}<li>{{ s }}</li>{% endfor %}<li>{{ _("health checks and GET /v1/models probe; automatic rollback on failure") }}</li><li>{{ _("vulnerability re-scan (refreshes the SBOM)") }}</li></ol>
+  <p><strong>{{ _("Rollback:") }}</strong> {{ plan.rollback or "-" }}</p>
+</section>
+<section class="card" aria-labelledby="h-trust">
+  <h2 id="h-trust">{{ _("Provenance and integrity") }}</h2>
+  <p><code>{{ candidate.integrity.kind }}</code> · {% if candidate.integrity.verified %}{{ m.status("ok", _("verified from the official source")) }}{% else %}{{ m.status("crit", _("no integrity data")) }}{% endif %}</p>
+  {% if candidate.integrity.signatures %}<p class="muted small">{{ candidate.integrity.signatures }}</p>{% endif %}
+  <ul class="small">{% for u in candidate.provenance %}<li><a href="{{ u }}" rel="noopener noreferrer" target="_blank">{{ u }}</a></li>{% endfor %}</ul>
+  {% if candidate.integrity["values"] %}<table class="compact small"><tbody>{% for name, digest in candidate.integrity["values"].items() %}<tr><td><code>{{ name }}</code></td><td><code>{{ digest }}</code></td></tr>{% endfor %}</tbody></table>{% endif %}
+  {% if candidate.cves %}<p>{{ _("Security fixes mentioned:") }} {% for cve in candidate.cves %}<code>{{ cve }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+</section>
+</div>
+<section class="card" aria-labelledby="h-notes">
+  <h2 id="h-notes">{{ _("Changelog") }}</h2>
+  <details open><summary>{{ candidate.title or candidate.short }}</summary>
+  {% if candidate.changelog_html %}<div class="markdown">{{ candidate.changelog_html }}</div>{% else %}<p class="muted">{{ _("No release notes text.") }}</p>{% endif %}
+  {% if candidate.changelog_url %}<p><a href="{{ candidate.changelog_url }}" rel="noopener noreferrer" target="_blank">{{ _("Release notes at the source") }}</a></p>{% endif %}
+  {% if candidate.readme_diff %}<h3>{{ _("Model card changes") }}</h3><pre class="small">{{ candidate.readme_diff }}</pre>{% endif %}
+  </details>
+</section>
+<section class="card" aria-labelledby="h-confirm">
+  <h2 id="h-confirm">{{ _("Confirm") }}</h2>
+  {% if plan.apply_mode == "advisory" %}
+  {{ m.notice("info", _("This component is upgraded by the operator, not by local-ai. The release, its notes and digests are shown for review.")) }}
+  {% elif not plan.allowed %}
+  {{ m.notice("error", _("This update cannot be applied: see the reasons above.")) }}
+  {% else %}
+  <form method="post" action="/admin/components/update" class="form">
+    {{ m.csrf_field(csrf) }}
+    <input type="hidden" name="id" value="{{ plan.component }}">
+    <input type="hidden" name="version" value="{{ plan.candidate.version }}">
+    <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
+    {% if plan.needs_license_acceptance %}
+    <label><input type="checkbox" name="accept_license" value="1" required> {{ _("I have read the new license (%(new)s, was %(old)s) and accept its terms.", new=plan.candidate.license_new or "-", old=plan.candidate.license_old or "-") }}</label>
+    {% endif %}
+    <label for="reason">{{ _("Reason (recorded in the configuration history)") }}</label>
+    <input id="reason" name="reason" maxlength="500" autocomplete="off">
+    <button class="btn primary" type="submit">{{ _("Update %(name)s", name=plan.name) }}</button>
+  </form>
+  <p class="muted small">{{ _("Runs as a job through the root service %(unit)s, which checks the official source again and refuses the update if the pin or its integrity data changed since this review.", unit="local-ai-component-update.service") }}</p>
+  {% endif %}
+</section>
+{% endblock %}

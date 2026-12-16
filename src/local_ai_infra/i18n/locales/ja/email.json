@@ -1,0 +1,55 @@
+{
+  "@meta": {
+    "language": "ja",
+    "review_status": "machine-translated, needs native review"
+  },
+  "%(num)d new vulnerability%(detail)s on %(host)s": [
+    "%(host)s で新しい脆弱性 %(num)d 件%(detail)s"
+  ],
+  "... and %(num)d more.": [
+    "... ほか %(num)d 件。"
+  ],
+  "; %(num)d known exploited (CISA KEV): patch it first": [
+    "。既知の悪用あり %(num)d 件（CISA KEV）：最優先で修正してください"
+  ],
+  "Advice": "推奨事項",
+  "Advice:": "推奨事項：",
+  "An account was created for you on the local-ai chat (%(url)s). Your user name is: %(username)s": "local-ai チャット（%(url)s）にお客様のアカウントが作成されました。ユーザー名：%(username)s",
+  "An administrator reset the two-factor authentication of the account %(username)s (for example after a lost device).": "管理者がアカウント %(username)s の 2 要素認証をリセットしました（デバイスを紛失した場合など）。",
+  "An administrator started a password reset for the account %(username)s.": "管理者がアカウント %(username)s のパスワードリセットを開始しました。",
+  "At your next sign-in on %(url)s you may have to enroll an authenticator again.": "次回 %(url)s にサインインする際、認証アプリの再登録が必要になる場合があります。",
+  "Choose a new password with this link (valid %(hours)s hours, usable once):": "次のリンクから新しいパスワードを設定してください（有効期間 %(hours)s 時間、1 回のみ使用可）：",
+  "Choose your password with this link (valid %(hours)s hours, usable once):": "次のリンクからパスワードを設定してください（有効期間 %(hours)s 時間、1 回のみ使用可）：",
+  "Component": "コンポーネント",
+  "Contact your administrator if you think this is a mistake.": "これが誤りだと思われる場合は、管理者にお問い合わせください。",
+  "Fixed in": "修正バージョン",
+  "Full report, SBOM and suppressions:": "完全なレポート、SBOM、除外設定：",
+  "Hello %(name)s,": "%(name)s 様",
+  "ID": "ID",
+  "If you did not ask for it, contact your administrator at once.": "お心当たりがない場合は、直ちに管理者にお問い合わせください。",
+  "If you did not ask for it, contact your administrator.": "お心当たりがない場合は、管理者にお問い合わせください。",
+  "If you did not expect this message, ignore it: nothing happens without the link.": "このメッセージにお心当たりがない場合は、無視してください。リンクを開かない限り何も起こりません。",
+  "If you read it, the SMTP settings work.": "このメールが届いていれば、SMTP 設定は正常に機能しています。",
+  "Installed": "インストール済み",
+  "New or changed findings: %(count)s (%(tally)s)": "新規または変更された検出結果：%(count)s 件（%(tally)s）",
+  "Reset your local-ai chat password": "local-ai チャットのパスワードのリセット",
+  "Scan time (UTC): %(time)s": "スキャン日時（UTC）：%(time)s",
+  "Server: %(host)s": "サーバー：%(host)s",
+  "Severity (CVSS)": "重大度（CVSS）",
+  "Sources": "情報源",
+  "TEST:": "テスト：",
+  "THIS IS A TEST ALERT: the finding below is fake (CVE-0000-TEST).": "これはテストアラートです。以下の検出結果は架空のものです（CVE-0000-TEST）。",
+  "The account %(username)s was disabled by an administrator. Its sessions and personal API tokens no longer work.": "アカウント %(username)s は管理者によって無効化されました。このアカウントのセッションと個人用 API トークンは使用できなくなりました。",
+  "This e-mail lists only findings that are new since the last alert; findings already reported are not repeated. Suppressed findings are never alerted.": "このメールには、前回のアラート以降に新しく検出された結果のみを記載しています。報告済みの結果は繰り返し記載しません。除外された検出結果がアラートされることはありません。",
+  "This is a test message sent by the local-ai console of %(host)s.": "これは %(host)s の local-ai コンソールから送信されたテストメッセージです。",
+  "Your local-ai chat account": "local-ai チャットのアカウント",
+  "Your local-ai chat account was disabled": "local-ai チャットのアカウントが無効化されました",
+  "Your two-factor authentication was reset": "2 要素認証がリセットされました",
+  "critical": "緊急",
+  "fixed:": "修正済み：",
+  "high": "高",
+  "local-ai test e-mail": "local-ai テストメール",
+  "low": "低",
+  "medium": "中",
+  "no finding": "検出結果なし"
+}

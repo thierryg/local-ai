@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Chat user %(user)s", user=u.username) }}{% endblock %}
+{% block content %}
+{% set language_names = dict(language_choices()) %}
+{% set server_language = chat.default_language or "en" %}
+<div class="pagehead"><h1>{{ _("Chat user %(user)s", user=u.username) }}</h1>
+<p><a href="/admin/chat-users">&larr; {{ _("All chat users") }}</a></p></div>
+<div class="grid">
+<section class="card" aria-labelledby="h-acc">
+  <h2 id="h-acc">{{ _("Account") }}</h2>
+  <dl class="kv">
+    <dt>{{ _("Name") }}</dt><dd>{{ u.display_name }}</dd>
+    <dt>{{ _("E-mail") }}</dt><dd>{{ u.email }}</dd>
+    <dt>{{ _("Status") }}</dt><dd>{% if u.disabled %}{{ m.status("off", _("Disabled")) }}{% else %}{{ m.status("ok", _("Enabled")) }}{% endif %}
+      {% if u.invitation_pending %} {{ m.status("info", _("Invitation pending")) }}{% elif u.must_change_password %} {{ m.status("warn", _("Must change password")) }}{% endif %}</dd>
+    <dt>{{ _("Language") }}</dt><dd>{% if u.language %}<span lang="{{ u.language }}">{{ language_names.get(u.language, u.language) }}</span>{% else %}{{ _("Automatic (the user's browser; e-mails in %(language)s)", language=language_names.get(server_language, server_language)) }}{% endif %}</dd>
+    <dt>{{ _("Effective models") }}</dt><dd>{% if u.effective_models is none %}{{ _("all") }}{% else %}{% for x in u.effective_models %}<code>{{ x }}</code> {% else %}{{ _("none") }}{% endfor %}{% endif %}</dd>
+    <dt>{{ _("Second factor") }}</dt><dd>{% if u.mfa_enabled %}{{ m.status("ok", _("Enrolled")) }}{% else %}{{ _("not enrolled") }}{% endif %}{% if u.mfa_required %} {{ _("(required)") }}{% endif %}</dd>
+    <dt>{{ _("Created") }}</dt><dd>{{ _("%(when)s by %(user)s", when=u.created|time_tag, user=u.created_by) }}</dd>
+    <dt>{{ _("Updated") }}</dt><dd>{{ u.updated|time_tag }}</dd>
+    <dt>{{ _("Password changed") }}</dt><dd>{{ u.password_changed|time_tag if u.password_changed else "-" }}</dd>
+    <dt>{{ _("Source") }}</dt><dd>{% if u.source == "sso" %}{{ m.status("info", _("Single sign-on")) }}{% if u.idp_disabled %} {{ m.status("warn", _("Disabled by the IdP")) }}{% endif %}{% else %}{{ _("local account") }}{% endif %}</dd>
+    {% if u.source == "sso" %}
+    <dt>{{ _("IdP issuer") }}</dt><dd><code>{{ u.sso.issuer }}</code></dd>
+    <dt>{{ _("IdP subject") }}</dt><dd><code>{{ u.sso.subject }}</code></dd>
+    <dt>{{ _("Last SSO sign-in") }}</dt><dd>{{ u.last_sso_login|time_tag if u.last_sso_login else "-" }}</dd>
+    <dt>{{ _("Last sync") }}</dt><dd>{{ u.last_sync|time_tag if u.last_sync else "-" }}</dd>
+    {% endif %}
+  </dl>
+  <div class="actions">
+  {% if u.disabled %}{{ m.action_form("/admin/chat-users/" ~ u.username ~ "/enable", csrf, _("Enable")) }}
+  {% else %}{{ m.action_form("/admin/chat-users/" ~ u.username ~ "/disable", csrf, _("Disable"), danger=true) }}{% endif %}
+  {% if u.source == "sso" %}
+  {% elif u.invitation_pending %}{{ m.action_form("/admin/chat-users/" ~ u.username ~ "/invite", csrf, _("Resend invitation")) }}
+  {% else %}{{ m.action_form("/admin/chat-users/" ~ u.username ~ "/send-reset", csrf, _("E-mail a password-reset link")) }}{% endif %}
+  {% if u.mfa_enabled %}{{ m.action_form("/admin/chat-users/" ~ u.username ~ "/reset-mfa", csrf, _("Reset 2FA (lost device)"), danger=true) }}{% endif %}
+  {{ m.action_form("/admin/chat-users/" ~ u.username ~ "/delete", csrf, _("Delete"), danger=true) }}
+  </div>
+</section>
+<section class="card" aria-labelledby="h-edit">
+  <h2 id="h-edit">{{ _("Profile and access") }}</h2>
+  <form method="post" action="/admin/chat-users/{{ u.username }}/update" class="form">
+    {{ m.csrf_field(csrf) }}
+    {% if u.source == "sso" %}<p class="muted small">{{ _("Names, e-mail and the groups mapped from the IdP are managed by the identity provider (recomputed at each sign-in and sync); groups added here that the mapping does not manage are kept.") }}</p>{% endif %}
+    <label for="e-first">{{ _("First name") }}</label><input id="e-first" name="first_name" value="{{ u.first_name }}" maxlength="64"{% if u.source == "sso" %} readonly{% endif %}>
+    <label for="e-last">{{ _("Last name") }}</label><input id="e-last" name="last_name" value="{{ u.last_name }}" maxlength="64"{% if u.source == "sso" %} readonly{% endif %}>
+    <label for="e-language">{{ _("Language") }} <span class="muted small">{{ _("(chat and e-mails)") }}</span></label>
+    <select id="e-language" name="language">
+      <option value=""{% if not u.language %} selected{% endif %}>{{ _("Server default (%(language)s)", language=language_names.get(server_language, server_language)) }}</option>
+      {% for code, name in language_choices() %}<option value="{{ code }}" lang="{{ code }}"{% if code == u.language %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+    <label for="e-groups">{{ _("Groups") }}</label>
+    <select id="e-groups" name="groups" multiple size="{{ [groups|length, 4]|min or 1 }}">{% for g in groups %}<option value="{{ g }}"{% if g in u.groups %} selected{% endif %}>{{ g }}</option>{% endfor %}</select>
+    <label for="e-models">{{ _("User-level allowed models (spaces between patterns)") }}</label>
+    <input id="e-models" name="models" value="{{ models_text }}" maxlength="2000">
+    <label><input type="checkbox" name="all_models" value="1"{% if u.allowed_models is none %} checked{% endif %}> {{ _("No user-level restriction (the groups decide)") }}</label>
+    <label><input type="checkbox" name="mfa_required" value="1"{% if u.mfa_required %} checked{% endif %}> {{ _("Require a second factor") }}</label>
+    <button class="btn primary" type="submit">{{ _("Save") }}</button>
+  </form>
+</section>
+<section class="card" aria-labelledby="h-sso">
+  <h2 id="h-sso">{{ _("Single sign-on identity") }}</h2>
+  {% if u.source == "sso" %}
+  <p class="muted small">{{ _("Unlinking turns this account back into a local account without password (send a password-reset link afterwards). Its SSO sessions end at their next request.") }}</p>
+  {{ m.action_form("/admin/chat-users/" ~ u.username ~ "/sso/unlink", csrf, _("Unlink from the IdP identity"), danger=true) }}
+  {% else %}
+  <p class="muted small">{{ _("Link this local account to an IdP identity (the user's %(claim)s, e.g. the Keycloak user ID). Its local password and pending links are removed: it signs in with single sign-on only.", claim=m.code("sub")) }}</p>
+  <form method="post" action="/admin/chat-users/{{ u.username }}/sso/link" class="form">
+    {{ m.csrf_field(csrf) }}
+    <label for="l-sub">{{ _("Subject (sub)") }}</label><input id="l-sub" name="subject" required maxlength="255" autocomplete="off">
+    <label for="l-iss">{{ _("Issuer") }} <span class="muted small">{% if chat.sso.issuer %}{{ _("(empty: %(issuer)s)", issuer=chat.sso.issuer) }}{% else %}{{ _("(empty: the configured issuer)") }}{% endif %}</span></label><input id="l-iss" name="issuer" maxlength="512">
+    <button class="btn" type="submit">{{ _("Link to SSO identity") }}</button>
+  </form>
+  {% endif %}
+</section>
+{% if u.source != "sso" %}
+<section class="card" aria-labelledby="h-pw">
+  <h2 id="h-pw">{{ _("Reset the password") }}</h2>
+  <p class="muted small">{{ _("Sets a temporary password the user must change at next login. Personal API tokens are kept.") }}</p>
+  <form method="post" action="/admin/chat-users/{{ u.username }}/password" class="form">
+    {{ m.csrf_field(csrf) }}
+    <label><input type="checkbox" name="generate" value="1" checked> {{ _("Generate one (shown once)") }}</label>
+    <label for="r-pw">{{ _("Or type it") }}</label><input id="r-pw" type="password" name="password" autocomplete="new-password" maxlength="1024">
+    <label for="r-pw2">{{ _("Repeat") }}</label><input id="r-pw2" type="password" name="password_confirm" autocomplete="new-password" maxlength="1024">
+    <button class="btn" type="submit">{{ _("Reset password") }}</button>
+  </form>
+</section>
+{% endif %}
+</div>
+{% include "_personal_tokens.html" %}
+{% endblock %}

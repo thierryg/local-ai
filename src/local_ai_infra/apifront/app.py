@@ -5,9 +5,13 @@ FastAPI's request models, validation and OpenAPI generation add nothing; they wo
 publish ``/docs`` and ``/openapi.json``. Starlette is already installed by the ``web`` extra
 (FastAPI is built on it) and uvicorn serves it. One catch-all endpoint dispatches by path.
 
-Request flow for ``/v1/*``: Host allowlist -> token -> route match -> rate limit -> body size
-and content type -> ``model`` -> routing table (+ explicit ``model_map``) -> per-token model
-allowlist -> runtime capability -> stream cap -> upstream with the runtime's own key.
+Request flow for ``/v1/*``: Host allowlist -> token -> (gateway token: chat-user identity
+header) -> route match -> rate limit -> body size and content type -> ``model`` -> routing
+table (+ explicit ``model_map``) -> per-token and per-chat-user model allowlist -> runtime
+capability -> stream cap -> upstream with the runtime's own key.
+
+Identity headers (``X-Local-AI-*`` and a gateway token's ``user_header``) are read only for
+a ``chat-gateway`` token and are never forwarded to a runtime.
 """
 
 from __future__ import annotations
@@ -33,8 +37,15 @@ from starlette.routing import Route as StarletteRoute
 from starlette.types import Receive, Scope, Send
 
 from local_ai_infra import __version__
+from local_ai_infra.apifront.ai_policy import AiPolicy, PolicyRejected
 from local_ai_infra.apifront.audit import AccessLog, AccessRecord
-from local_ai_infra.apifront.auth import ClientIdentity, TokenAuthenticator, extract_secret
+from local_ai_infra.apifront.auth import (
+    ChatGatewayUsers,
+    ClientIdentity,
+    GatewayDenied,
+    TokenAuthenticator,
+    extract_secret,
+)
 from local_ai_infra.apifront.capabilities import Route, match_route, path_known
 from local_ai_infra.apifront.config import ApiFrontSettings
 from local_ai_infra.apifront.dialects import Dialect, dialect_for, error_body
@@ -57,6 +68,8 @@ DROP_REQUEST = HOP_BY_HOP | {
     "origin", "referer",
 }  # fmt: skip
 DROP_RESPONSE = HOP_BY_HOP | {"server", "date", "set-cookie", "www-authenticate"}
+IDENTITY_PREFIX = "x-local-ai-"
+"""Identity headers of the web chat: consumed by the front, never sent to a runtime."""
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 MAX_MODEL_NAME = 256
 
@@ -73,6 +86,10 @@ class FrontState:
     rate: RateLimiter | None = None
     streams: StreamLimiter | None = None
     refresh_task: asyncio.Task[None] | None = None
+    chat_users: ChatGatewayUsers | None = None
+    """Chat user store of gateway requests; ``None`` refuses every gateway token."""
+    policy: AiPolicy | None = None
+    """Presets, routing switches and limits (ai-policy.yaml, apifront.ai_policy)."""
 
     def __post_init__(self) -> None:
         if self.rate is None:
@@ -164,8 +181,11 @@ def _client_ip(request: Request) -> str | None:
     return peer
 
 
-def upstream_headers(request: Request, key: str | None, request_id: str) -> dict[str, str]:
-    """Client headers minus hop-by-hop, credentials and addressing, plus the runtime's key.
+def upstream_headers(
+    request: Request, key: str | None, request_id: str, *, drop: frozenset[str] = frozenset()
+) -> dict[str, str]:
+    """Client headers minus hop-by-hop, credentials, addressing and identity headers
+    (``X-Local-AI-*`` and ``drop``), plus the runtime's key.
 
     ``anthropic-version``/``anthropic-beta``/``openai-beta`` and the SDK headers pass
     unchanged (Claude Code needs them, clients.md §2)."""
@@ -177,7 +197,10 @@ def upstream_headers(request: Request, key: str | None, request_id: str) -> dict
     headers = {
         name: value
         for name, value in request.headers.items()
-        if name not in DROP_REQUEST and name not in listed
+        if name not in DROP_REQUEST
+        and name not in listed
+        and name not in drop
+        and not name.startswith(IDENTITY_PREFIX)
     }
     headers["accept-encoding"] = "identity"  # usage parsing reads plain bytes
     headers["x-request-id"] = request_id
@@ -326,6 +349,8 @@ class Front:
         if identity is None:
             message = "missing API token" if secret is None else "invalid or revoked API token"
             raise Rejected(401, message, **{"www-authenticate": 'Bearer realm="local-ai"'})
+        if identity.gateway or identity.owner:
+            identity = self._chat_identity(call, identity)
         call.identity = identity
         call.record.client, call.record.token_id = identity.label, identity.id
 
@@ -339,18 +364,39 @@ class Front:
                 raise Rejected(405, "method not allowed")
             raise Rejected(404, f"unknown endpoint {call.path}")
 
-        wait = state.rate.acquire(identity.id) if state.rate else 0.0
+        wait = state.rate.acquire(identity.bucket) if state.rate else 0.0
         if wait > 0:
             raise Rejected(429, "rate limit exceeded for this token", retry_after=retry_after(wait))
         await self._read_body(call, route)
         upstream = self._select_upstream(call, route, identity)
         call.record.upstream = upstream.name
+        if state.policy is not None:  # presets, routing switches, limits (ai_policy)
+            try:
+                await state.policy.admit(call, upstream.runtime, state.chat_users)
+            except PolicyRejected as exc:
+                raise Rejected(exc.status, exc.message, **exc.headers) from None
         stream = bool(call.payload.get("stream")) if call.payload else False
         call.record.stream = stream
-        if stream and state.streams is not None and not state.streams.try_acquire(identity.id):
+        if stream and state.streams is not None and not state.streams.try_acquire(identity.bucket):
             call.record.stream = False  # nothing to release
             raise Rejected(429, "too many concurrent streams for this token", retry_after="1")
         return await self._forward(call, route, upstream)
+
+    def _chat_identity(self, call: Call, token: ClientIdentity) -> ClientIdentity:
+        """Gateway token: the chat user named by the identity header; personal token: its
+        owner. Either must be an enabled chat user, else 403."""
+        call.record.client, call.record.token_id = token.label, token.id
+        users = self.state.chat_users
+        if users is None:
+            raise Rejected(403, "chat accounts are not enabled on this API front")
+        try:
+            if not token.gateway:
+                return users.resolve_owner(token)
+            header = (token.user_header or "").lower()
+            return users.resolve(token, call.request.headers.getlist(header) if header else [])
+        except GatewayDenied as exc:
+            log.warning("chat gateway request refused (%s), token %s", exc.reason, token.id)
+            raise Rejected(403, exc.message) from None
 
     async def _read_body(self, call: Call, route: Route) -> None:
         request = call.request
@@ -399,7 +445,8 @@ class Front:
             )
         entry, target = resolved
         if not (identity.may_use(target) or identity.may_use(requested)):
-            raise Rejected(403, f"this token may not use model '{target}'")
+            who = f"chat user '{identity.user}'" if identity.user else "this token"
+            raise Rejected(403, f"{who} may not use model '{target}'")
         call.target = call.record.model = target
         upstream = entry.upstream
         if route.capability not in upstream.capabilities:
@@ -420,6 +467,8 @@ class Front:
         table = self.state.routes
         items: dict[str, tuple[str, int, str | None]] = {}
         for entry in table.entries():
+            if self.state.policy is not None and not self.state.policy.visible(entry.model):
+                continue
             if identity.may_use(entry.model):
                 created = entry.upstream.created.get(entry.model, 0)
                 items[entry.model] = (entry.upstream.runtime, created, None)
@@ -465,7 +514,11 @@ class Front:
         url = upstream.base_url + call.path
         if request.url.query:
             url += "?" + request.url.query
-        headers = upstream_headers(request, upstream.api_key(), record.request_id)
+        identity = call.identity
+        drop: frozenset[str] = frozenset()
+        if identity is not None and identity.user_header:
+            drop = frozenset({identity.user_header.lower()})
+        headers = upstream_headers(request, upstream.api_key(), record.request_id, drop=drop)
         upstream_request = state.client.build_request(
             request.method, url, headers=headers, content=call.body or None
         )
@@ -476,7 +529,7 @@ class Front:
             timeout = isinstance(exc, httpx.TimeoutException)
             log.warning("upstream %s: %s", upstream.name, type(exc).__name__)
             record.status, record.outcome = (504 if timeout else 502), "upstream_error"
-            self._release(record)
+            self._release(call)
             self._finish(call, in_flight=route.template)
             detail = "did not answer in time" if timeout else "is unreachable"
             return _error(call.dialect, record.status, f"runtime {upstream.runtime} {detail}")
@@ -515,14 +568,17 @@ class Front:
             if sse and record.ttft_s is not None:
                 labels = {"model": call.model_label, "endpoint": route.template}
                 self.state.metrics.ttft.observe(labels, record.ttft_s)
-            self._release(record)
+            self._release(call)
             self._finish(call, in_flight=route.template)
 
-    def _release(self, record: AccessRecord) -> None:
-        if record.stream and self.state.streams is not None:
-            self.state.streams.release(record.token_id)
+    def _release(self, call: Call) -> None:
+        if call.record.stream and self.state.streams is not None:
+            key = call.identity.bucket if call.identity is not None else call.record.token_id
+            self.state.streams.release(key)
 
     def _finish(self, call: Call, *, in_flight: str | None = None) -> None:
+        if self.state.policy is not None:
+            self.state.policy.finish(call)
         record, metrics, model = call.record, self.state.metrics, call.model_label
         record.latency_s = max(time.perf_counter() - call.started, 1e-9)
         if in_flight is not None:

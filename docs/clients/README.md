@@ -3,6 +3,10 @@
 This guide covers how `local-ai-infra` connects coding agents and chat UIs (Claude Code,
 OpenCode, Codex CLI, Aider, ...) to the local inference server, and how it tests them.
 
+**End users:** the step-by-step workflow (account, personal token, `clients login`,
+`clients install`, `clients configure`, first prompt, troubleshooting) is in
+[`docs/users/cli-quickstart.md`](../users/cli-quickstart.md). This page is the reference.
+
 Every fact about a client (config keys, environment variables, protocols, non-interactive
 flags) comes from [`docs/research/clients.md`](../research/clients.md), verified on
 **2026-12-15**. Per-client details, generated from the code, are in
@@ -80,12 +84,22 @@ Run the probe rather than trusting these lists.
 ## End-to-end procedure
 
 All `clients` commands run as **your user** (never with sudo). They write only under `$HOME`
-or the project directory you give.
+or the project directory you give. They work on a Linux or macOS **workstation** where
+`local-ai-infra` was installed with `uv tool install` / `pipx install` (base dependencies only:
+no server extras, no hardware probing, no root). Windows: WSL2; native Windows is not supported
+(configure the clients by hand from `integrations/`).
 
 ```bash
-# 1. Token: store the API token issued for you by the server administrator (one line).
-install -m 0600 /dev/null ~/.config/local-ai/token && $EDITOR ~/.config/local-ai/token
-#    (or point LOCAL_AI_TOKEN_FILE / --token-file at another file)
+# 0. Guided, all steps at once (login, install, configure, test):
+local-ai clients setup --server https://ai.example.org
+
+# 1. Login: personal token (hidden prompt), server URL, private CA; verified with /v1/models.
+local-ai clients login --server https://ai.example.org          # --fetch-ca | --ca-file F
+#    -> ~/.config/local-ai/{client.toml,token,ca.pem,ca-bundle.pem} (0600, dir 0700)
+#    (or keep using LOCAL_AI_TOKEN_FILE / --token-file: flags override the stored profile)
+
+# 1b. Install the CLI clients (official methods, current user, pinned versions).
+local-ai clients install --all --dry-run && local-ai clients install --all
 
 # 2. Probe the backend: which protocols are served, streaming, tool calls, auth.
 local-ai clients check-backend                 # --url https://host:8443 --ca-file ca.pem
@@ -103,7 +117,65 @@ local-ai clients test opencode --model qwen3-coder
 
 # 5. Revert: restore the backups and remove the generated files.
 local-ai clients unconfigure opencode
+local-ai clients uninstall opencode        # npm / uv / pipx / brew routes only
+local-ai clients logout                    # deletes the local token (revoke it on My account)
 ```
+
+### Workstation commands
+
+| Command | Behavior |
+|---|---|
+| `login [--server URL] [--token-file F \| --token-stdin] [--ca-file F \| --fetch-ca [--ca-fingerprint FP] [--chat-url URL]] [--no-verify]` | Normalizes the URL (`https://`, port 8443 = `server.api_port` default, `/v1` stripped); plain http only to loopback. Token from a file (kept in place, warning if not 0600), stdin, or a hidden `getpass` prompt. `--fetch-ca` downloads `https://<host>/_auth/ca.pem` without verification, shows its SHA-256 and requires an interactive `yes` or a matching `--ca-fingerprint` (`--yes` is not enough). Verifies with `GET /v1/models`; 401 (bad/expired/revoked token), 403 (account disabled / no model), 429 (Retry-After), TLS (unknown CA, host name mismatch, rotated CA) and network errors get actionable hints. Writes nothing before the server accepted the token. |
+| `status` | Re-checks the stored token, lists the models of the account |
+| `logout [--forget]` | Removes `~/.config/local-ai/token` (`--forget`: also `client.toml`, `ca.pem`, `ca-bundle.pem`); reminds that the token stays valid until revoked |
+| `install [NAME ...] [--all] [--dry-run] [--yes] [--configure --model M]` | See below |
+| `uninstall NAME [--dry-run] [--yes]` | `npm uninstall -g` (same prefix), `uv tool uninstall`, `pipx uninstall`, `brew uninstall`; vendor-script installs: prints the vendor's removal steps (exit 3) |
+| `setup [--server URL] [--client NAME ... \| --all] [--model M] [--fetch-ca ...] [--no-install] [--no-test] [--yes]` | Login (reused when the stored one works) -> client selection -> install -> model from the account's list -> configure -> smoke test -> summary (wrappers, files, token, backups) |
+
+Defaults of `configure`, `env`, `test`, `check-backend` and `install --configure`: the values of
+`client.toml` (server, token file, CA, last model); the flags `--url`, `--token-file`,
+`--ca-file`, `--model` override them; `$LOCAL_AI_TOKEN_FILE` beats the stored token file.
+
+#### `clients install`
+
+- **Selection:** names, `--all`, or an interactive numbered menu. `--all` = every client whose
+  category is `cli-agent` with a binary, whose support level is `native` or `experimental`,
+  and which has an official scriptable route: Claude Code, OpenCode, Aider, Codex CLI, Qwen
+  Code, Goose, Crush, Cline CLI, Continue (`cn`), Kilo Code CLI. Skipped with the reason:
+  Gemini CLI, Cursor, Windsurf, ChatGPT, Gemini app (not supported); VS Code Copilot,
+  JetBrains AI, Zed, LM Studio (IDE/desktop); Open WebUI, LibreChat (web UIs).
+- **Routes** (`ClientAdapter.install_methods`, first whose prerequisites are met):
+
+  | Client | Routes, in order | Pinned |
+  |---|---|---|
+  | claude-code | script `https://claude.ai/install.sh` (arg `VERSION`) | 2.1.347 |
+  | opencode | script `https://opencode.ai/v2/install --version`; npm `@opencode/cli`; brew `anomalyco/tap/opencode-v2` (macOS) | 2.5.1 (brew: latest) |
+  | aider | `uv tool install --python python3.12 aider-chat==`; `pipx install aider-chat==` | 0.86.2 |
+  | codex | npm `@openai/codex` (Node >= 16); script `https://chatgpt.com/codex/install.sh --release`; brew cask `codex` (macOS) | 0.177.4 (brew: latest) |
+  | qwen-code | npm `@qwen-code/qwen-code` (Node >= 22) | 0.30.1 |
+  | goose | script `download_cli.sh` (`GOOSE_VERSION=v…`, `CONFIGURE=false`) | 1.63.0 |
+  | crush | npm `@charmland/crush`; brew `charmbracelet/tap/crush` (macOS) | 1.0.0 (brew: latest) |
+  | cline | npm `cline` | 3.0.76 |
+  | continue | npm `@continuedev/cli` | 1.5.47 |
+  | kilo | npm `@kilocode/cli`; brew `Kilo-Org/tap/kilo` (macOS) | 7.8.40 (brew: latest) |
+
+  Node minimums are the npm `engines.node` of the pinned version (registry read 2026-12-15;
+  packages without `engines` only need Node and npm). Script options were read in the
+  scripts themselves on 2026-12-15.
+- **Never sudo / never root:** npm uses its global prefix when writable, else
+  `--prefix ~/.local`; refused when run as root.
+- **Prerequisites** (Node.js/npm with version, uv, pipx, bash/sh + curl, Homebrew) are
+  checked first; missing ones are printed with the official link and nothing is installed
+  for that client.
+- **Vendor scripts:** downloaded over https only (redirects too, 2 MiB max) to a private
+  temporary file; source URL, final URL and SHA-256 are printed; executed with
+  `bash|sh FILE ARGS` only after confirmation or `--yes`; the file is deleted afterwards.
+- **Idempotent:** a client already on `PATH` (or in the route's directory) is reported with
+  its version and left alone. Routes used are recorded in
+  `~/.local/state/local-ai/clients/installed.json` (for `uninstall`).
+- **Result table:** client, version, result (`installed`, `already installed`,
+  `installed, not on PATH`, `missing prerequisites`, `skipped`, `failed`, `declined`,
+  `dry-run`). Exit code 0, 4 (a prerequisite missing) or 1 (an install failed).
 
 `local-ai clients list` gives an overview at any time. `--json` turns any command into a
 machine-readable result.
@@ -113,18 +185,23 @@ Exit codes:
 | Code | Meaning |
 |---|---|
 | 0 | OK |
-| 3 | Unsupported client |
-| 4 | Smoke test skipped (client not installed, or not scriptable) |
+| 1 | `clients install`: an installation failed |
+| 3 | Unsupported client; `clients uninstall`: no uninstall command for the install route |
+| 4 | Smoke test skipped (client not installed, or not scriptable); `clients install`: a prerequisite is missing; `clients status`: not logged in |
 | 8 | Smoke test failed, or no protocol served |
+| 9 | `clients login` / `status`: network, TLS or rate-limit (429) error |
+| 10 | `clients login`: CA fingerprint mismatch or invalid CA file |
+| 12 | `clients login` / `status`: token refused (401/403); `clients install` run as root |
 | 13 | Conflict with an existing file |
 | 14 | `check-backend` found a broken check on a served protocol, or auth not enforced |
-| 15 | Confirmation declined |
+| 15 | Confirmation declined (also: CA fingerprint not confirmed) |
 
 ### Default model and URL
 
-- **Model:** `--model`, else `clients.default_model`, else the model discovered by the last
-  `check-backend`.
-- **URL:** `--url`, else `clients.base_url`, else `https://<server.bind_address>:<api_port>`.
+- **Model:** `--model`, else the model stored by `setup`/`configure` in `client.toml`, else
+  `clients.default_model`, else the model discovered by the last `check-backend`.
+- **URL:** `--url`, else the server stored by `clients login`, else `clients.base_url`, else
+  `https://<server.bind_address>:<api_port>`.
   An unspecified bind address (`0.0.0.0`) becomes `127.0.0.1`.
 - **Base URLs per protocol:** OpenAI clients get `<url>/v1`. Anthropic clients get `<url>`,
   because they append `/v1/messages` themselves.
@@ -157,16 +234,33 @@ Exit codes:
 ### TLS
 
 The API front uses TLS by default. A certificate from a private CA must be trusted by each
-client's runtime. The usual generic variables are `NODE_EXTRA_CA_CERTS` for Node.js clients
-and `SSL_CERT_FILE` for Python/OpenSSL clients. Their effect on each specific client is
-**unverified**: prefer adding the CA to the system trust store. `check-backend` accepts
-`--ca-file`. `--insecure` is for testing only.
+client's runtime. After `clients login --fetch-ca` / `--ca-file`, the wrappers,
+`clients env` and `clients test` export, per runtime (`ClientAdapter.tls_runtime`):
+
+| Runtime | Clients | Variables | File |
+|---|---|---|---|
+| node | opencode, claude-code, qwen-code, kilo, cline, continue | `NODE_EXTRA_CA_CERTS` (additive) | `ca.pem` |
+| python | aider, open-webui | `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE` (replace the roots) | `ca-bundle.pem` |
+| go | crush | `SSL_CERT_FILE` (ignored on macOS) | `ca-bundle.pem` |
+| rust | codex, goose, zed | `SSL_CERT_FILE` | `ca-bundle.pem` |
+
+`ca-bundle.pem` = system roots (`$SSL_CERT_FILE`, OpenSSL default, distribution bundle,
+certifi) + the server CA, so replacing variables do not break other HTTPS destinations.
+Documented by the vendor: OpenCode (`opencode.ai/docs/network`) and Claude Code
+(`code.claude.com/docs/en/network-config`). For every other client this is the runtime's
+behavior, **unverified** for that client: if it fails, add the CA to the system trust store.
+`check-backend` uses the stored CA (or `--ca-file`). `--insecure` is for testing only.
+
+Server side, the chat service publishes the CA at `/_auth/ca.pem` (TLS mode `internal`
+only, public: a certificate is not a secret) and `/_auth/client-setup.json` (signed-in
+users: API URL, port, TLS mode, CA fingerprint, ready-to-copy `login` command); see
+`src/local_ai_infra/webchat/client_setup.py`.
 
 ## Test levels
 
 | Level | Where | Marker | Needs | What it proves |
 |---|---|---|---|---|
-| Unit | `tests/unit/clients/` | none (default run) | nothing | Every adapter renders valid JSON/YAML/TOML/sh with the endpoint/model, never the token, and the right modes (0600 config, 0700 wrapper). Covers: merges keep unrelated keys and create backups; conflicts; `unconfigure` restores; Gemini CLI refused; compatibility derivation; the probe against an `httpx.MockTransport` fake server (OpenAI chat stream/non-stream, Anthropic SSE sequence, Responses, tool calls, 401); the CLI through `CliRunner` with tmp `HOME`/`LOCAL_AI_ROOT`; `integrations/` in sync with the code |
+| Unit | `tests/unit/clients/` (+ `tests/unit/webchat/test_client_setup.py`) | none (default run) | nothing | Every adapter renders valid JSON/YAML/TOML/sh with the endpoint/model, never the token, and the right modes (0600 config, 0700 wrapper). Covers: merges keep unrelated keys and create backups; conflicts; `unconfigure` restores; Gemini CLI refused; compatibility derivation; the probe against an `httpx.MockTransport` fake server (OpenAI chat stream/non-stream, Anthropic SSE sequence, Responses, tool calls, 401); the CLI through `CliRunner` with tmp `HOME`/`LOCAL_AI_ROOT`; `integrations/` in sync with the code |
 | API conformance | `tests/api_conformance/` | `integration` | `LOCAL_AI_TEST_URL`, `LOCAL_AI_TEST_TOKEN_FILE`, optional `LOCAL_AI_TEST_MODEL`, `LOCAL_AI_TEST_CA_FILE` | The real server speaks each protocol (protocols not served are skipped). **Not a client validation** |
 | Client smoke | `tests/clients/` | `client` | the client binary on PATH + the variables above | Configured into a **temporary HOME**, the real client answers `LOCAL-AI-OK` in non-interactive mode. A smoke test only; the client version is recorded |
 
@@ -179,7 +273,13 @@ LOCAL_AI_TEST_URL=https://127.0.0.1:8443 LOCAL_AI_TEST_MODEL=qwen3-coder \
 ```
 
 Clients that are not installed are **skipped with a reason**, never failed. Nothing is
-installed automatically, and the real `$HOME` is never modified by the tests.
+installed by the unit tests (installers run against `FakeRunner`, vendor scripts come from an
+`httpx.MockTransport`), and the real `$HOME` is never modified. The unit tests also cover
+login (file modes, hidden prompt, 401/403/429/TLS mapping, TOFU fingerprint), install planning
+per client, setup end to end, and that the clients CLI imports no server-only module and runs
+without the server extras. `tests/integration/test_clients_install_live.py` (marker
+`integration`, needs Docker or Podman and network) installs real clients as an unprivileged
+user in a disposable container and smoke-tests one against a fake API.
 
 Not automated yet (docs/research/clients.md §6.2, minimum scenarios 2 to 5): forced tool
 calls through each client, multi-turn tool loops, streaming observation, and long-context
@@ -250,4 +350,9 @@ for client in list_clients():
 | `src/local_ai_infra/clients/probe.py` | `check-backend` probe, capability matrix, compatibility derivation |
 | `src/local_ai_infra/clients/service.py` | User-scoped transaction (`UserPaths`), plan/apply/unconfigure, smoke tests |
 | `src/local_ai_infra/clients/examples.py` | Generates `integrations/` (`python -m local_ai_infra.clients.examples integrations`) |
+| `src/local_ai_infra/clients/profile.py` | Workstation profile `~/.config/local-ai/client.toml`, private file writes, CA parsing, fingerprints, combined CA bundle |
+| `src/local_ai_infra/clients/login.py` | `login` / `logout`: URL normalization, TOFU CA download, token verification and error mapping |
+| `src/local_ai_infra/clients/install.py` | `install` / `uninstall`: toolchain probe, selection, planning, vendor-script handling |
 | `src/local_ai_infra/cli/clients.py` | `local-ai clients list / configure / env / test / unconfigure / check-backend` |
+| `src/local_ai_infra/cli/clients_user.py` | `local-ai clients login / logout / status / install / uninstall / setup` |
+| `src/local_ai_infra/webchat/client_setup.py` | Chat side: `/_auth/ca.pem`, `/_auth/client-setup.json` |

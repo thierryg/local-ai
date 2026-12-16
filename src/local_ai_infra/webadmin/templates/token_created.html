@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Token created{% endblock %}
+{% block title %}{{ _("Token created") }}{% endblock %}
 {% block content %}
-<h1>Token created for {{ record.client }}</h1>
+<h1>{{ _("Token created for %(client)s", client=record.client) }}</h1>
 <section class="card card-danger" aria-labelledby="h-secret">
-  <h2 id="h-secret"><span aria-hidden="true">&#9888;</span> Copy this secret now</h2>
-  <p>It is shown <strong>only once</strong>. Only a hash is stored; if lost, revoke the token and create a new one.</p>
+  <h2 id="h-secret"><span aria-hidden="true">&#9888;</span> {{ _("Copy this secret now") }}</h2>
+  <p>{{ _("It is shown <strong>only once</strong>. Only a hash is stored; if lost, revoke the token and create a new one.") }}</p>
   <pre class="secret"><code id="secret">{{ secret }}</code></pre>
-  <button class="btn primary" type="button" data-copy="secret">Copy secret</button>
-  <dl class="kv"><dt>Id</dt><dd><code>{{ record.id }}</code></dd><dt>Scope</dt><dd>{{ record.scope }}</dd></dl>
+  <button class="btn primary" type="button" data-copy="secret">{{ _("Copy secret") }}</button>
+  <dl class="kv"><dt>{{ _("Id") }}</dt><dd><code>{{ record.id }}</code></dd><dt>{{ _("Scope") }}</dt><dd>{{ record.scope }}</dd></dl>
 </section>
 {% if record.scope == "inference" %}
-<p>Configure a client: open it in <a href="/admin/clients">Clients</a> for setup steps and settings files. Base URLs: <code>{{ ep.openai }}</code> (OpenAI) and <code>{{ ep.base }}</code> (Anthropic).</p>
+<p>{{ _("Configure a client: open it in <a href=\"/admin/clients\">Clients</a> for setup steps and settings files. Base URLs: %(openai)s (OpenAI) and %(anthropic)s (Anthropic).", openai=m.code(ep.openai), anthropic=m.code(ep.base)) }}</p>
 {% endif %}
-<p><a class="btn" href="/admin/clients">Done</a></p>
+<p><a class="btn" href="/admin/clients">{{ _("Done") }}</a></p>
 {% endblock %}

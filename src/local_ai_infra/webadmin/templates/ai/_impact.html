@@ -1,0 +1,22 @@
+{%- import "macros.html" as m -%}
+{% if error %}{{ m.notice("warn", _("Cannot estimate: %(error)s", error=error)) }}
+{% elif impact %}
+{% set verdicts = {"fits": ("ok", _("Fits")), "tight": ("warn", _("Tight: fits only without the safety margin")), "does-not-fit": ("crit", _("Does not fit")), "unknown": ("unknown", _("Unknown (no GPU or no model size)"))} %}
+{% set gpu_verdicts = {"fits": _("fits"), "tight": _("tight"), "does-not-fit": _("does not fit")} %}
+{% set v = verdicts[impact.verdict] %}
+<p>{{ m.status(v[0], v[1]) }} <span class="muted small">{{ impact.model }} · {{ impact.runtime }} · {{ _("estimate, not a guarantee") }}</span></p>
+<dl class="kv">
+  <dt>{{ _("Weights") }}</dt><dd>{{ impact.weights_bytes[0]|bytes }} – {{ impact.weights_bytes[1]|bytes }}</dd>
+  <dt>{{ _("KV cache") }}</dt><dd>{{ impact.kv_cache_bytes|bytes }}{% if impact.kv_bytes_per_token %} <span class="muted small">({{ _("%(size)s/token", size=impact.kv_bytes_per_token|bytes) }})</span>{% endif %}</dd>
+  <dt>{{ _("Overhead") }}</dt><dd>{{ impact.overhead_bytes[0]|bytes }} – {{ impact.overhead_bytes[1]|bytes }}</dd>
+  <dt>{{ _("Total") }}</dt><dd><strong>{{ impact.low_bytes|bytes }} – {{ impact.high_bytes|bytes }}</strong></dd>
+  {% if impact.max_full_length_sequences is not none %}<dt>{{ _("Full-length sequences") }}</dt><dd>{{ impact.max_full_length_sequences }}</dd>{% endif %}
+</dl>
+{% if impact.gpus %}
+<div class="table-wrap"><table class="compact"><caption class="sr-only">{{ _("Per-GPU estimate") }}</caption>
+<thead><tr><th scope="col">GPU</th><th scope="col">{{ _("Needed") }}</th><th scope="col">{{ _("Usable") }}</th><th scope="col">{{ _("Total") }}</th><th scope="col">{{ _("Verdict") }}</th></tr></thead>
+<tbody>{% for g in impact.gpus %}<tr><td>{{ g.index }} · {{ g.name }}</td><td>{{ g.need|bytes }}</td><td>{{ g.usable|bytes }}</td><td>{{ g.memory|bytes }}</td><td>{{ m.status({"fits": "ok", "tight": "warn"}.get(g.verdict, "crit"), gpu_verdicts.get(g.verdict, g.verdict)) }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% for n in impact.notes %}<p class="small muted">{{ n }}</p>{% endfor %}
+{% endif %}

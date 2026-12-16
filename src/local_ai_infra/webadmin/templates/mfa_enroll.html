@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Set up a second factor") }}{% endblock %}
+{% block content %}
+<h1>{{ _("Set up a second factor") }}</h1>
+{% if error %}{{ m.notice("error", error) }}{% endif %}
+<section class="card" aria-labelledby="h-enroll">
+  <h2 id="h-enroll">{{ _("1. Add the account to an authenticator app") }}</h2>
+  {% if qr %}<div class="qr" aria-label="{{ _("QR code of the authenticator setup") }}">{{ qr|safe }}</div>{% endif %}
+  <p>{{ _("Secret key (manual entry): %(secret)s", secret=m.code(secret_text)) }}</p>
+  <p class="small muted">{{ _("Setup URI:") }} <code class="wrap">{{ otpauth }}</code></p>
+  <p class="small muted">{{ _("TOTP, SHA-1, 6 digits, 30 seconds: supported by every common authenticator app.") }}</p>
+</section>
+<section class="card" aria-labelledby="h-confirm">
+  <h2 id="h-confirm">{{ _("2. Confirm with a code") }}</h2>
+  <form method="post" action="/admin/settings/mfa/confirm" class="form" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <label for="code">{{ _("6-digit code") }}</label>
+    <input id="code" name="code" required maxlength="16" inputmode="numeric" autocomplete="one-time-code">
+    <button class="btn primary" type="submit">{{ _("Activate") }}</button>
+  </form>
+  <p><a class="btn" href="/admin/settings">{{ _("Cancel") }}</a></p>
+</section>
+{% endblock %}

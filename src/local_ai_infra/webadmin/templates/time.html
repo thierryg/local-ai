@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Date & time") }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ _("Date & time") }}</h1>
+<p class="muted">{{ _("Server clock, time zone and time synchronization (NTP). Accurate time matters for TLS certificates, two-factor codes, logs and schedules. Long form: %(doc)s.", doc="docs/administration/time.md") }}</p></div>
+{{ m.unavailable(error) }}
+<section class="card" aria-labelledby="h-clock">
+  <h2 id="h-clock">{{ _("Server clock") }}</h2>
+  <div id="time-clock" hx-get="/admin/time/partials/clock" hx-trigger="every 5s" hx-swap="innerHTML">
+    {% include "_time_clock.html" %}
+  </div>
+</section>
+<div class="grid">
+<section class="card" aria-labelledby="h-tz">
+  <h2 id="h-tz">{{ _("Time zone") }}</h2>
+  <form method="post" action="/admin/time/timezone" class="form">
+    {{ m.csrf_field(csrf) }}
+    <label for="tz-filter">{{ _("Search") }} <span class="muted small">({{ _("city or region, e.g. Paris, America") }})</span></label>
+    <input id="tz-filter" name="filter" type="search" maxlength="64" autocomplete="off"
+           hx-get="/admin/time/partials/zones" hx-trigger="input changed delay:300ms, search"
+           hx-target="#tz-select" hx-swap="innerHTML" hx-include="#tz-zone">
+    <label for="tz-zone">{{ _("New time zone") }}</label>
+    <div id="tz-select">{% include "_time_zones.html" %}</div>
+    <div id="tz-preview" aria-live="polite">{% include "_time_preview.html" %}</div>
+    <button class="btn primary" type="submit">{{ _("Change the time zone") }}</button>
+  </form>
+  <p class="muted small">{{ _("Applied by the root service %(unit)s after a confirmation; follow it on the Jobs page. CLI: %(cli)s.", unit=unit, cli="sudo local-ai time set-timezone Region/City") }}</p>
+</section>
+<section class="card" aria-labelledby="h-ntp">
+  <h2 id="h-ntp">{{ _("NTP servers") }}</h2>
+  {% set n = (status or {}).get("ntp", {}) %}
+  {% if n.client in ("chrony", "timesyncd") or not n.client %}
+  <form method="post" action="/admin/time/ntp" class="form">
+    {{ m.csrf_field(csrf) }}
+    <label for="ntp-servers">{{ _("Servers (host names or IP addresses, one per line)") }}</label>
+    <textarea id="ntp-servers" name="servers" rows="4" maxlength="4096">{{ (n.servers or [])|join("\n") }}</textarea>
+    <button class="btn" type="submit">{{ _("Use these servers") }}</button>
+  </form>
+  {{ m.action_form("/admin/time/ntp", csrf, _("Use the distribution's defaults"), {"default": "1"}) }}
+  <p class="muted small">{{ _("Empty: the distribution's servers (pool). With chrony, these servers are added to the distribution's pool; with systemd-timesyncd they replace it. Outbound UDP port 123 must be allowed.") }}</p>
+  {% else %}
+  {{ m.notice("info", _("%(client)s is active: its servers are not managed by local-ai.", client=n.client_label)) }}
+  {% endif %}
+</section>
+</div>
+{% if status and status.ntp.sources %}
+<section class="card" aria-labelledby="h-sources">
+  <h2 id="h-sources">{{ _("Time sources") }}</h2>
+  <table>
+    <thead><tr><th scope="col">{{ _("Source") }}</th><th scope="col">{{ _("State") }}</th><th scope="col">{{ _("Stratum") }}</th><th scope="col">{{ _("Offset") }}</th></tr></thead>
+    <tbody>
+    {% for s in status.ntp.sources %}
+    <tr><td><code>{{ s.address }}</code></td><td>{% if s.selected %}{{ m.status("ok", _("selected")) }}{% else %}{{ s.state or "-" }}{% endif %}</td><td>{{ s.stratum if s.stratum is not none else "-" }}</td><td>{{ "%+.3f ms"|format(s.offset_ms) if s.offset_ms is not none else "-" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

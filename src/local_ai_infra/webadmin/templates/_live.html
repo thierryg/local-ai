@@ -3,29 +3,29 @@
 {{ m.unavailable(live_error) }}
 <div class="grid">
 <div>
-  <h3>Host</h3>
+  <h3>{{ _("Host") }}</h3>
   <dl class="kv">
-    <dt>CPU</dt><dd>{{ m.level_status(s.cpu.percent if s.cpu else none, (s.cpu.percent if s.cpu else none)|pct) }}{% if s.cpu and s.cpu.get("psi") is not none %} <span class="muted small">PSI some {{ '%.1f'|format(s.cpu.psi) }} %</span>{% endif %}</dd>
-    <dt>Memory</dt><dd>{{ m.level_status(s.memory.percent if s.memory else none, (s.memory.used if s.memory else none)|bytes ~ " / " ~ (s.memory.total if s.memory else none)|bytes) }}{% if s.memory and s.memory.get("psi") is not none %} <span class="muted small">PSI some {{ '%.1f'|format(s.memory.psi) }} %</span>{% endif %}</dd>
-    <dt>Network</dt><dd>&#8595; {{ s.net.rx_rate|rate if s.net else "-" }} &nbsp; &#8593; {{ s.net.tx_rate|rate if s.net else "-" }}</dd>
-    {% if s.get("io_psi") is not none %}<dt>I/O pressure</dt><dd>PSI some {{ '%.1f'|format(s.io_psi) }} %</dd>{% endif %}
+    <dt>CPU</dt><dd>{{ m.level_status(s.cpu.percent if s.cpu else none, (s.cpu.percent if s.cpu else none)|pct) }}{% if s.cpu and s.cpu.get("psi") is not none %} <span class="muted small">{{ _("PSI some %(value)s", value=s.cpu.psi|pct(1)) }}</span>{% endif %}</dd>
+    <dt>{{ _("Memory") }}</dt><dd>{{ m.level_status(s.memory.percent if s.memory else none, (s.memory.used if s.memory else none)|bytes ~ " / " ~ (s.memory.total if s.memory else none)|bytes) }}{% if s.memory and s.memory.get("psi") is not none %} <span class="muted small">{{ _("PSI some %(value)s", value=s.memory.psi|pct(1)) }}</span>{% endif %}</dd>
+    <dt>{{ _("Network") }}</dt><dd>&#8595; {{ s.net.rx_rate|rate if s.net else "-" }} &nbsp; &#8593; {{ s.net.tx_rate|rate if s.net else "-" }}</dd>
+    {% if s.get("io_psi") is not none %}<dt>{{ _("I/O pressure") }}</dt><dd>{{ _("PSI some %(value)s", value=s.io_psi|pct(1)) }}</dd>{% endif %}
   </dl>
   {% if s.get("disk_io") %}
-  <table class="compact"><thead><tr><th scope="col">Disk</th><th scope="col">Read</th><th scope="col">Write</th><th scope="col">Busy</th></tr></thead><tbody>
+  <table class="compact"><thead><tr><th scope="col">{{ _("Disk") }}</th><th scope="col">{{ _("Read") }}</th><th scope="col">{{ _("Write") }}</th><th scope="col">{{ _("Busy") }}</th></tr></thead><tbody>
   {% for d in s.disk_io %}<tr><td>{{ d.device }}</td><td>{{ d.read_rate|rate }}</td><td>{{ d.write_rate|rate }}</td><td>{{ d.util|pct }}</td></tr>{% endfor %}
   </tbody></table>
   {% endif %}
 </div>
 <div>
-  <h3>GPUs</h3>
-  <table class="compact"><thead><tr><th scope="col">#</th><th scope="col">Util</th><th scope="col">VRAM</th><th scope="col">Temp</th><th scope="col">Power</th></tr></thead><tbody>
+  <h3>{{ _("GPUs") }}</h3>
+  <table class="compact"><thead><tr><th scope="col">#</th><th scope="col">{{ _("Util") }}</th><th scope="col">VRAM</th><th scope="col">{{ _("Temp") }}</th><th scope="col">{{ _("Power") }}</th></tr></thead><tbody>
   {% for g in s.get("gpus", []) %}{% set vram = ratio(g.mem_used, g.mem_total) %}
     <tr><td>{{ g.index }} <span class="muted small">{{ g.name }}</span></td><td>{{ m.level_status(g.util, g.util|pct) }}</td><td>{{ m.level_status(vram, g.mem_used|bytes ~ " / " ~ g.mem_total|bytes) }}</td>
     <td>{% if g.temp is not none %}{{ m.level_status(g.temp, g.temp|round|int ~ " °C") }}{% else %}-{% endif %}</td>
     <td>{% if g.power is not none %}{{ g.power|round|int }} W{% if g.power_limit %} / {{ g.power_limit|round|int }} W{% endif %}{% else %}-{% endif %}</td></tr>
-  {% else %}<tr><td colspan="5" class="muted">No GPU telemetry.</td></tr>{% endfor %}
+  {% else %}<tr><td colspan="5" class="muted">{{ _("No GPU telemetry.") }}</td></tr>{% endfor %}
   </tbody></table>
 </div>
 </div>
 {% for note in s.get("notes", []) %}<p class="muted small">{{ note }}</p>{% endfor %}
-<p class="muted small">Sampled {{ s.get("time")|ts }} · source: {{ s.get("source", "-") }}</p>
+<p class="muted small">{{ _("Sampled %(time)s · source: %(source)s", time=s.get("time")|time_tag, source=s.get("source", "-")) }}</p>

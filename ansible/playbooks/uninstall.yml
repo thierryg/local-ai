@@ -1,6 +1,8 @@
 ---
 # Remove local-ai. Confirmation per host: -e localai_uninstall_confirm=<inventory hostname>
 # (so run it with -l <host>). Add -e localai_uninstall_purge=true to delete data too.
+# One component only: -e '{"localai_uninstall_components": ["chat"]}' [-e localai_uninstall_keep_data=true]
+# (and set localai_chat_enabled: false in the inventory so deploy.yml does not reinstall it).
 - name: Uninstall local-ai
   hosts: localai_servers
   serial: 1

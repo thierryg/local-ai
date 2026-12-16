@@ -85,6 +85,62 @@ def install(  # noqa: PLR0917 - one parameter per CLI option (Typer)
         bool,
         typer.Option("--no-api-front", help="Do not install the authenticated API front."),
     ] = False,
+    chat: Annotated[
+        str | None,
+        typer.Option(
+            "--chat",
+            help="Web chat front end: builtin (default with the console) | openwebui | "
+            "librechat (podman or docker). Asked when interactive.",
+        ),
+    ] = None,
+    no_chat: Annotated[
+        bool, typer.Option("--no-chat", help="Do not install the web chat.")
+    ] = False,
+    chat_port: Annotated[
+        int | None,
+        typer.Option("--chat-port", min=1, max=65535, help="HTTPS port of the web chat (443)."),
+    ] = None,
+    chat_mfa: Annotated[
+        str | None,
+        typer.Option("--chat-mfa", help="Chat two-factor policy: off | optional | required."),
+    ] = None,
+    admin_mfa: Annotated[
+        str | None,
+        typer.Option(
+            "--admin-mfa", help="Console admins two-factor policy: off | optional | required."
+        ),
+    ] = None,
+    language: Annotated[
+        str | None,
+        typer.Option(
+            "--language",
+            help="Default language of the console and the chat (en, fr...); users can change it.",
+        ),
+    ] = None,
+    chat_language: Annotated[
+        str | None,
+        typer.Option("--chat-language", help="Default language of the chat (default: --language)."),
+    ] = None,
+    smtp_host: Annotated[
+        str | None,
+        typer.Option("--smtp-host", help="SMTP relay e-mailing chat invitations and resets."),
+    ] = None,
+    smtp_port: Annotated[
+        int | None, typer.Option("--smtp-port", min=1, max=65535, help="SMTP port (587/465).")
+    ] = None,
+    smtp_security: Annotated[
+        str | None, typer.Option("--smtp-security", help="starttls | tls | none (loopback).")
+    ] = None,
+    smtp_user: Annotated[
+        str | None, typer.Option("--smtp-user", help="SMTP user name (empty: no auth).")
+    ] = None,
+    smtp_password_file: Annotated[
+        Path | None,
+        typer.Option("--smtp-password-file", help="File holding the SMTP password."),
+    ] = None,
+    smtp_from: Annotated[
+        str | None, typer.Option("--smtp-from", help="Sender address of the mails.")
+    ] = None,
     web_port: Annotated[
         int | None, typer.Option("--web-port", min=1, max=65535, help="Web console port.")
     ] = None,
@@ -117,6 +173,41 @@ def install(  # noqa: PLR0917 - one parameter per CLI option (Typer)
     no_tuning: Annotated[
         bool, typer.Option("--no-tuning", help="No host optimizations; runtime defaults only.")
     ] = False,
+    no_security_scan_timer: Annotated[
+        bool,
+        typer.Option(
+            "--no-security-scan-timer",
+            help="Do not install the scheduled vulnerability scan (security.scan_schedule).",
+        ),
+    ] = False,
+    timezone: Annotated[
+        str | None,
+        typer.Option("--timezone", help="Time zone of the server (IANA, e.g. Europe/Paris)."),
+    ] = None,
+    ntp_server: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--ntp-server", help="NTP server (repeatable; default: the distribution's servers)."
+        ),
+    ] = None,
+    no_ntp: Annotated[
+        bool,
+        typer.Option("--no-ntp", help="Leave the host's NTP configuration as it is."),
+    ] = False,
+    updates: Annotated[
+        str | None,
+        typer.Option(
+            "--updates", help="Automatic OS updates: security (default) | all | notify | off."
+        ),
+    ] = None,
+    update_time: Annotated[
+        str | None,
+        typer.Option("--update-time", help="Daily update time HH:MM (server local time)."),
+    ] = None,
+    reboot_policy: Annotated[
+        str | None,
+        typer.Option("--reboot-policy", help="After updates: never (default) | when-required."),
+    ] = None,
     no_firewall: Annotated[
         bool, typer.Option("--no-firewall", help="Do not add local-ai firewall rules.")
     ] = False,
@@ -158,6 +249,19 @@ def install(  # noqa: PLR0917 - one parameter per CLI option (Typer)
             monitoring_components=_csv(monitoring_components),
             no_web=no_web,
             no_api_front=no_api_front,
+            chat=chat,
+            no_chat=no_chat,
+            chat_port=chat_port,
+            chat_mfa=chat_mfa,
+            admin_mfa=admin_mfa,
+            language=language,
+            chat_language=chat_language,
+            smtp_host=smtp_host,
+            smtp_port=smtp_port,
+            smtp_security=smtp_security,
+            smtp_user=smtp_user,
+            smtp_password_file=smtp_password_file,
+            smtp_from=smtp_from,
             web_port=web_port,
             web_domain=web_domain,
             tls_mode=tls_mode,
@@ -167,6 +271,13 @@ def install(  # noqa: PLR0917 - one parameter per CLI option (Typer)
             admin_user=admin_user,
             admin_password_file=admin_password_file,
             no_tuning=no_tuning,
+            no_security_scan_timer=no_security_scan_timer,
+            timezone=timezone,
+            ntp_servers=tuple(ntp_server or ()),
+            no_ntp=no_ntp,
+            updates=updates,
+            update_time=update_time,
+            reboot_policy=reboot_policy,
             no_firewall=no_firewall,
             firewall_sources=_csv(firewall_sources),
             tuning_profile=tuning_profile,

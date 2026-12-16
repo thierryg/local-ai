@@ -18,15 +18,19 @@
 | openai-responses | - |
 | anthropic-messages | experimental |
 
-## Install (official)
+## Install
+
+Official (vendor documentation):
 
 ```bash
 Download from https://lmstudio.ai
 ```
 
+`local-ai clients install` does not handle this client: desktop-app, not a terminal CLI: install it from the vendor site, then see integrations/lm-studio/README.md.
+
 ## Adaptation steps
 
-1. Store your API token in `~/.config/local-ai/token` (one line, mode 0600) or pass `--token-file`.
+1. `local-ai clients login --server https://<host>:8443` stores your personal token in `~/.config/local-ai/token` (mode 0600; or pass `--token-file`).
 2. `local-ai clients check-backend` must show the `openai-chat` protocol as served.
 3. `local-ai clients configure lm-studio --model <served-model> --print` to review, then without `--print` to write (diff shown, confirmation asked, backup kept).
 4. No wrapper script: see the manual steps.
@@ -39,7 +43,7 @@ Download from https://lmstudio.ai
 ### Setup steps as shown by the web console
 
 1. Install (official): `Download from https://lmstudio.ai`
-2. Store your API token in `~/.config/local-ai/token` (one line, mode 0600). It is never written into the generated files.
+2. Sign in: `local-ai clients login --server <server URL>` stores your personal API token in `~/.config/local-ai/token` (one line, mode 0600). It is never written into the generated files.
 3. Check the server: `local-ai clients check-backend` must report `openai-chat` as served (API conformance only).
 4. No settings file possible: configuration is done in the application UI; no documented file format.
 5. Endpoint to use: `https://127.0.0.1:8443/v1` - model `local-model`.

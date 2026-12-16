@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 import httpx
 
 from local_ai_infra.apifront.audit import AccessLog
-from local_ai_infra.apifront.auth import TokenAuthenticator
+from local_ai_infra.apifront.auth import ChatGatewayUsers, TokenAuthenticator
 from local_ai_infra.apifront.config import ApiFrontSettings, load_api_front_settings
 from local_ai_infra.apifront.routing import RoutingTable, Upstream, upstreams_from_settings
 from local_ai_infra.core.console import redact
@@ -63,6 +63,7 @@ def build_state(
     upstreams: list[Upstream] | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> FrontState:
+    from local_ai_infra.apifront.ai_policy import AiPolicy
     from local_ai_infra.apifront.app import FrontState
 
     cfg = cfg or front_settings_for(ctx)
@@ -80,6 +81,8 @@ def build_state(
         client=upstream_client(cfg, transport),
         access=AccessLog(log_path),
         allowed_hosts=allowed_hosts(ctx, cfg),
+        chat_users=ChatGatewayUsers(ctx.paths),
+        policy=AiPolicy.for_etc(ctx.paths.etc),
     )
 
 

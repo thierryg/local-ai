@@ -1,0 +1,6 @@
+Repository      | Name                    | Category    | Severity | Interactive | Status | Summary
+----------------+-------------------------+-------------+----------+-------------+--------+-------------------------------------
+repo-oss (16.0) | openSUSE-Leap-16.0-500  | recommended | moderate | ---         | needed | Recommended update for patterns-base
+repo-oss (16.0) | openSUSE-Leap-16.0-1126 | recommended | moderate | ---         | needed | Recommended update for patterns-base
+
+2 patches needed (0 security patches)

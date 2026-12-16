@@ -1,0 +1,13 @@
+Reference ID    : C0000201 (192.0.2.1)
+Stratum         : 3
+Ref time (UTC)  : Tue Dec 15 18:30:12 2026
+System time     : 0.000012345 seconds fast of NTP time
+Last offset     : -0.000004567 seconds
+RMS offset      : 0.000023456 seconds
+Frequency       : 12.345 ppm slow
+Residual freq   : -0.001 ppm
+Skew            : 0.012 ppm
+Root delay      : 0.012345678 seconds
+Root dispersion : 0.001234567 seconds
+Update interval : 64.2 seconds
+Leap status     : Normal

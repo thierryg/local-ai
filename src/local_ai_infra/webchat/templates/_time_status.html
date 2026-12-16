@@ -1,0 +1,8 @@
+{#- Compact server clock for the chat header: time and time zone only (no NTP details).
+    Context: time_badge() from local_ai_infra.timesync.display (chat variant). -#}
+{%- if user and time_badge is defined -%}
+{%- set tb = time_badge() -%}
+{%- if tb -%}
+<span class="timebadge" title="{{ _('Server time: %(zone)s (UTC%(offset)s)', zone=tb.zone, offset=tb.utc_offset) }}"><time datetime="{{ tb.iso }}">{{ tb.time }}</time> {{ tb.abbreviation }}</span>
+{%- endif -%}
+{%- endif -%}

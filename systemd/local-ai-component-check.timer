@@ -1,0 +1,14 @@
+# Managed by local-ai-infra ("local-ai install"). Do not edit: set
+# components.check.enabled in /etc/local-ai/config.yaml and run "local-ai install" again.
+# See docs/administration/component-updates.md.
+[Unit]
+Description=local-ai model and component update check (daily)
+
+[Timer]
+OnCalendar=*-*-* 05:10:00
+RandomizedDelaySec=2h
+Persistent=true
+Unit=local-ai-component-check.service
+
+[Install]
+WantedBy=timers.target

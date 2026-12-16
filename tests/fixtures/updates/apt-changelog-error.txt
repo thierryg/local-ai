@@ -1,0 +1,8 @@
+Ign:1 https://metadata.ftp-master.debian.org glibc 2.41-12+deb13u6 Changelog
+Ign:1 https://metadata.ftp-master.debian.org glibc 2.41-12+deb13u6 Changelog
+Ign:1 https://metadata.ftp-master.debian.org glibc 2.41-12+deb13u6 Changelog
+Err:1 https://metadata.ftp-master.debian.org glibc 2.41-12+deb13u6 Changelog
+  SSL connection failed: error:0A000086:SSL routines::certificate verify failed / Success [IP: 151.101.130.132 443]
+  SSL connection failed: error:0A000086:SSL routines::certificate verify failed / Success [IP: 151.101.66.132 443]
+  Changelog unavailable for glibc=2.41-12+deb13u6 (SSL connection failed: error:0A000086:SSL routines::certificate verify failed / Success [IP: 151.101.2.132 443])
+E: Failed to fetch https://metadata.ftp-master.debian.org/changelogs/main/g/glibc/glibc_2.41-12%2bdeb13u6_changelog  Changelog unavailable for glibc=2.41-12+deb13u6 (SSL connection failed: error:0A000086:SSL routines::certificate verify failed / Success [IP: 151.101.2.132 443])

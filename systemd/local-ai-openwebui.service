@@ -1,0 +1,31 @@
+# Managed by local-ai-infra (`local-ai chat setup`, front end "openwebui"). Rendered from
+# systemd/ in the source tree; @...@ placeholders are substituted at install time.
+# Open WebUI @VERSION@ in the official container, pinned by digest
+# (config/chat-frontends.toml). docs/architecture/web-chat.md §7.2.
+#
+# * Host network namespace: the container must reach the API front, which listens on
+#   loopback only (D-02). Open WebUI itself binds @BIND@:@PORT@ (HOST/PORT in the env file);
+#   Caddy publishes it behind forward_auth to local-ai-chat.service.
+# * Every setting and secret (WEBUI_SECRET_KEY, gateway token, admin password) is in the
+#   0600 env file: nothing secret appears on the command line or in `systemctl status`.
+# * --pull never: the installer pulls the pinned digest; the unit never pulls implicitly.
+
+[Unit]
+Description=local-ai chat front end: Open WebUI (container)
+Documentation=https://docs.openwebui.com/
+After=network-online.target local-ai-api.service local-ai-chat.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStartPre=-@ENGINE@ rm -f local-ai-openwebui
+ExecStart=@ENGINE@ run --rm --name local-ai-openwebui --pull never --network host --env-file @ENV_FILE@ --volume @DATA_DIR@:/app/backend/data:Z --cap-drop ALL --security-opt no-new-privileges @IMAGE@
+ExecStop=@ENGINE@ stop -t 20 local-ai-openwebui
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=300
+NoNewPrivileges=yes
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

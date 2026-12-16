@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ _(section.title) if section else _("Guide") }}{% endblock %}
+{% block content %}
+{# section.html comes from local_ai_infra.core.markdown: every text is escaped first. #}
+{% if section %}
+<p class="small"><a href="/admin/guide">{{ _("Guide") }}</a> &rsaquo; {{ _(section.title) }}</p>
+{% if section.fallback %}<div class="notice notice-info" role="status"><span aria-hidden="true">&#8505;</span> {{ _("This page is not translated yet: it is shown in English.") }}</div>{% endif %}
+<div class="grid">
+<article class="card guide" aria-label="{{ _(section.title) }}" lang="{{ section.language }}">
+{{ section.html|safe }}
+<p class="small">
+{% if previous %}<a class="btn" href="/admin/guide/{{ previous[0] }}">&larr; {{ _(previous[1]) }}</a>{% endif %}
+{% if following %}<a class="btn" href="/admin/guide/{{ following[0] }}">{{ _(following[1]) }} &rarr;</a>{% endif %}
+</p>
+</article>
+<nav class="card" aria-label="{{ _("On this page") }}">
+  <p class="muted small">{{ _("Shown in: %(language)s", language=section.language_name) }}</p>
+  <h2>{{ _("On this page") }}</h2>
+  <ul>{% for h in section.toc %}<li><a href="#{{ h.id }}">{{ h.title }}</a></li>{% else %}<li class="muted">-</li>{% endfor %}</ul>
+  <h2>{{ _("Sections") }}</h2>
+  <ul>{% for s in sections %}<li><a href="/admin/guide/{{ s.name }}"{% if s.name == section.name %} aria-current="page"{% endif %}>{{ _(s.title) }}</a></li>{% endfor %}</ul>
+</nav>
+</div>
+{% else %}
+<div class="pagehead"><h1>{{ _("Administrator guide") }}</h1>
+<p class="muted">{{ _("Short how-tos for everyday administration. The long form is in %(path)s of the project.", path=m.code("docs/administration/")) }}</p></div>
+<section class="card" aria-labelledby="h-toc">
+  <h2 id="h-toc">{{ _("Contents") }}</h2>
+  <ol>
+  {% for s in sections %}
+    <li><a href="/admin/guide/{{ s.name }}">{{ _(s.title) }}</a>{% if s.fallback %} <span class="muted small">{{ _("(in English)") }}</span>{% endif %}
+      {% if s.toc %}<ul class="small"{% if s.language %} lang="{{ s.language }}"{% endif %}>{% for h in s.toc %}<li><a href="/admin/guide/{{ s.name }}#{{ h.id }}">{{ h.title }}</a></li>{% endfor %}</ul>{% endif %}
+    </li>
+  {% endfor %}
+  </ol>
+</section>
+{% endif %}
+{% endblock %}

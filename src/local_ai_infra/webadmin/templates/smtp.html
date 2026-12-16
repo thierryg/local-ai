@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}{{ _("E-mail (SMTP)") }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ _("E-mail (SMTP)") }}</h1>
+<p class="muted">{{ _("Outgoing e-mail for chat invitations, password-reset links and security notices. E-mails never contain a password. Long form: %(doc)s.", doc=m.code("docs/administration/smtp.md")) }}</p></div>
+{{ m.unavailable(error) }}
+{% set s = settings or {} %}
+<div class="grid">
+<section class="card" aria-labelledby="h-smtp">
+  <h2 id="h-smtp">{{ _("Server") }}</h2>
+  <form method="post" action="/admin/smtp" class="form">
+    {{ m.csrf_field(csrf) }}
+    <label><input type="checkbox" name="enabled" value="1"{% if s.enabled %} checked{% endif %}> {{ _("Send e-mails") }}</label>
+    <label for="s-host">{{ _("Host") }}</label><input id="s-host" name="host" value="{{ s.host or '' }}" maxlength="253">
+    <label for="s-port">{{ _("Port") }}</label><input id="s-port" name="port" type="number" min="1" max="65535" value="{{ s.port or 587 }}">
+    <label for="s-sec">{{ _("Security") }}</label>
+    <select id="s-sec" name="security">{% for v, label in [("starttls", _("STARTTLS (port 587)")), ("tls", _("Implicit TLS (port 465)")), ("none", _("None (loopback relay only)"))] %}<option value="{{ v }}"{% if s.security == v %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <label><input type="checkbox" name="verify_tls" value="1"{% if s.verify_tls is not defined or s.verify_tls %} checked{% endif %}> {{ _("Verify the server certificate") }}</label>
+    <label for="s-ca">{{ _("CA file") }} <span class="muted small">{{ _("(optional, PEM, for a private CA)") }}</span></label><input id="s-ca" name="ca_file" value="{{ s.ca_file or '' }}" maxlength="4096">
+    <label for="s-user">{{ _("User name") }} <span class="muted small">{{ _("(empty: no authentication)") }}</span></label><input id="s-user" name="username" value="{{ s.username or '' }}" autocomplete="off" maxlength="254">
+    <label for="s-pw">{{ _("Password") }} <span class="muted small">{{ _("(set; leave empty to keep it; never displayed)") if password_set else _("(not set; leave empty to keep it; never displayed)") }}</span></label>
+    <input id="s-pw" type="password" name="password" autocomplete="new-password" maxlength="1024">
+    {% if password_set %}<label><input type="checkbox" name="clear_password" value="1"> {{ _("Clear the stored password") }}</label>{% endif %}
+    <label for="s-from">{{ _("From address") }}</label><input id="s-from" name="from_address" type="email" value="{{ s.from_address or '' }}" maxlength="254">
+    <label for="s-name">{{ _("From name") }}</label><input id="s-name" name="from_name" value="{{ s.from_name or '' }}" maxlength="64">
+    <label for="s-reply">{{ _("Reply-To") }} <span class="muted small">{{ _("(optional)") }}</span></label><input id="s-reply" name="reply_to" type="email" value="{{ s.reply_to or '' }}" maxlength="254">
+    <label for="s-timeout">{{ _("Timeout (seconds)") }}</label><input id="s-timeout" name="timeout" type="number" min="1" max="120" step="1" value="{{ s.timeout or 10 }}">
+    <button class="btn primary" type="submit">{{ _("Save") }}</button>
+  </form>
+  <p class="muted small">{{ _("Files: %(settings)s, password %(password)s (0600).", settings=m.code(settings_file), password=m.code(password_file)) }}</p>
+</section>
+<section class="card" aria-labelledby="h-test">
+  <h2 id="h-test">{{ _("Send a test e-mail") }}</h2>
+  <form method="post" action="/admin/smtp/test" class="form">
+    {{ m.csrf_field(csrf) }}
+    <label for="t-to">{{ _("Recipient") }}</label><input id="t-to" name="to" type="email" required maxlength="254">
+    <button class="btn" type="submit">{{ _("Send test e-mail") }}</button>
+  </form>
+  <p class="muted small">{{ _("The result (or the exact error) is shown here and recorded in the audit log.") }}</p>
+</section>
+<section class="card" id="alerts" aria-labelledby="h-alerts">
+  <h2 id="h-alerts">{{ _("Security alerts (CVE e-mails)") }}</h2>
+  {% if alerts_error %}{{ m.notice("error", alerts_error) }}{% endif %}
+  {% if cve_alerts %}{% for w in cve_alerts.warnings %}{{ m.notice("warn", w) }}{% endfor %}{% endif %}
+  {% if alerts %}
+  <p class="small">{{ _("After every vulnerability scan, new findings are e-mailed to the administrators that have an e-mail (%(count)s; set it in <a href=\"/admin/settings\">Settings</a> or <a href=\"/admin/credentials\">Credentials</a>) and to the extra recipients below.", count=admin_alert_addresses) }}</p>
+  <form method="post" action="/admin/smtp/alerts" class="form">
+    {{ m.csrf_field(csrf) }}
+    <label for="a-rcpt">{{ _("Extra recipients (one per line, e.g. a shared mailbox)") }}</label>
+    <textarea id="a-rcpt" name="recipients" rows="3" maxlength="5000">{{ alerts.recipients|join("\n") }}</textarea>
+    <label for="a-en">{{ _("CVE alerts") }}</label>
+    <select id="a-en" name="cve_enabled">
+      {% for v, l in [("auto", _("On when SMTP is enabled (default)")), ("on", _("On")), ("off", _("Off"))] %}
+      <option value="{{ v }}"{% if (alerts.cve.enabled is none and v == "auto") or (alerts.cve.enabled == true and v == "on") or (alerts.cve.enabled == false and v == "off") %} selected{% endif %}>{{ l }}</option>{% endfor %}
+    </select>
+    <label for="a-sev">{{ _("Minimum severity (known exploited, CISA KEV, always alert)") }}</label>
+    <select id="a-sev" name="min_severity">{% for s, l in [("critical", _("critical")), ("high", _("high")), ("medium", _("medium")), ("low", _("low"))] %}<option value="{{ s }}"{% if alerts.cve.min_severity == s %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+    <label><input type="checkbox" name="digest" value="1"{% if alerts.cve.digest %} checked{% endif %}> {{ _("One digest e-mail per scan (otherwise one e-mail per finding)") }}</label>
+    <label for="a-max">{{ _("Maximum alert e-mails per 24 hours") }}</label>
+    <input id="a-max" name="max_per_day" type="number" min="1" max="100" value="{{ alerts.cve.max_per_day }}">
+    <label><input type="checkbox" name="include_model_findings" value="1"{% if alerts.cve.include_model_findings %} checked{% endif %}> {{ _("Include AI models rated high/critical risk") }}</label>
+    <button class="btn" type="submit">{{ _("Save alert settings") }}</button>
+  </form>
+  {{ m.action_form("/admin/smtp/test-cve", csrf, _("Send test CVE alert")) }}
+  <p class="muted small">{{ _("Only new findings are e-mailed (or a finding whose severity rose, or that entered CISA KEV); suppressed findings never are. A failed e-mail is shown on the Security page, audited and retried at the next scan.") }}</p>
+  {% endif %}
+</section>
+</div>
+{% endblock %}

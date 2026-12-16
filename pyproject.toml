@@ -39,6 +39,10 @@ web = [
   "argon2-cffi>=25.1",
   "cryptography>=51",
 ]
+# QR codes of TOTP enrollment pages (core/qr.py). Optional: without it the pages show the
+# otpauth:// URI and the secret as text. segno is pure Python, BSD-3-Clause, no dependencies,
+# renders SVG offline (no image service). Pinned to a release verified by hand.
+qr = ["segno==1.6.1"]
 
 [project.scripts]
 local-ai = "local_ai_infra.cli.main:run"

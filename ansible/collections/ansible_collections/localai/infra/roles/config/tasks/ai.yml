@@ -1,0 +1,110 @@
+---
+# ai-policy.yaml (presets, routing, limits) and api-front.yaml (model aliases, api_front
+# keys): only the declared keys, merged over the host files (the console's other keys stay),
+# validated by the installed tool's schema before being written. Then iac.yaml (the keys
+# Ansible owns) and a configuration-history record with actor `ansible`.
+- name: Read the current AI policy and API front settings
+  ansible.builtin.slurp:
+    src: "{{ localai_etc_dir }}/{{ item }}"
+  loop: [ai-policy.yaml, api-front.yaml]
+  register: localai_ai_current
+  failed_when: false
+  check_mode: false
+  become: true
+
+- name: Merge the declared keys over the host files
+  ansible.builtin.set_fact:
+    localai_ai_policy_document: >-
+      {{ (((localai_ai_current.results[0].content | default('') | b64decode | from_yaml) or {})
+          if localai_ai_current.results[0].content is defined else {})
+         | combine(localai_ai_policy_declared, recursive=True) | combine({'version': 1}) }}
+    localai_api_front_document: >-
+      {{ (((((localai_ai_current.results[1].content | default('') | b64decode | from_yaml) or {})
+            if localai_ai_current.results[1].content is defined else {}).api_front | default({})))
+         | combine(localai_api_front_declared, recursive=True) }}
+
+- name: Write the AI policy (presets, routing, limits)
+  ansible.builtin.template:
+    src: ai-policy.yaml.j2
+    dest: "{{ localai_etc_dir }}/ai-policy.yaml"
+    owner: root
+    group: "{{ localai_service_group if localai_manage_service_account else 'root' }}"
+    mode: "0640"
+    backup: true
+    validate: "{{ localai_venv_python }} {{ localai_config_checker }} validate-policy %s"
+  register: localai_ai_policy_template
+  when: localai_ai_policy_declared | length > 0
+  become: true
+
+- name: Write the API front settings (model aliases)
+  ansible.builtin.template:
+    src: api-front.yaml.j2
+    dest: "{{ localai_etc_dir }}/api-front.yaml"
+    owner: root
+    group: "{{ localai_service_group if localai_manage_service_account else 'root' }}"
+    mode: "0640"
+    backup: true
+    validate: "{{ localai_venv_python }} {{ localai_config_checker }} validate-api-front %s"
+  register: localai_api_front_template
+  when: localai_api_front_declared | length > 0
+  become: true
+
+- name: Mark the keys Ansible owns (the console warns before editing them)
+  ansible.builtin.copy:
+    content: |
+      # {{ localai_etc_dir }}/iac.yaml - written by Ansible (role localai.infra.config).
+      # Keys below are re-applied on every Ansible run: change them in the inventory.
+      {{ localai_iac_markers | to_nice_yaml(indent=2) }}
+    dest: "{{ localai_etc_dir }}/iac.yaml"
+    owner: root
+    group: "{{ localai_service_group if localai_manage_service_account else 'root' }}"
+    mode: "0640"
+  become: true
+
+- name: Check that the tool can record external changes in the configuration history
+  ansible.builtin.command:
+    argv: ["{{ localai_cli }}", config, record, --help]
+  environment: "{{ localai_cli_environment }}"
+  register: localai_config_record_help
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: localai_config_record_history | bool
+  become: true
+
+- name: Record the Ansible change in the configuration history (actor ansible)
+  ansible.builtin.command:
+    argv:
+      - "{{ localai_cli }}"
+      - --json
+      - --no-color
+      - config
+      - record
+      - --actor
+      - ansible
+      - --source
+      - ansible
+      - --reason
+      - "{{ localai_config_record_reason | default('ansible ' ~ (ansible_play_name | default('play'))) }}"
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  register: localai_config_record
+  changed_when: (localai_config_record.stdout | localai.infra.cli_json).changed | default(false)
+  failed_when: localai_config_record.rc != 0
+  when:
+    - localai_config_record_history | bool
+    - not ansible_check_mode
+    # A dry-run deployment (relocated root, containers) must not leave tool state behind.
+    - (localai_install_mode | default('apply')) != 'dry-run'
+    - localai_config_record_help.rc | default(1) == 0
+    - (localai_config_template is changed) or (localai_ai_policy_template is changed) or (localai_api_front_template is changed)
+  become: true
+
+- name: Say why the change is not in the configuration history
+  ansible.builtin.debug:
+    msg: >-
+      the installed local-ai has no `config record` command: this Ansible change is not in
+      the configuration history (the console shows it as drift)
+  when:
+    - localai_config_record_history | bool
+    - localai_config_record_help.rc | default(0) != 0

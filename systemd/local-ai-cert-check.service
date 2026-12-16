@@ -35,4 +35,4 @@ CapabilityBoundingSet=CAP_CHOWN CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_FOWNER
 StateDirectory=local-ai-cert
 StateDirectoryMode=0755
 UMask=0022
-ReadWritePaths=/var/lib/local-ai-cert /var/lib/local-ai /var/log/local-ai /var/lib/local-ai-caddy /var/backups/local-ai
+ReadWritePaths=/var/lib/local-ai-cert /var/lib/local-ai /var/log/local-ai /var/lib/local-ai-caddy /var/backups/local-ai -/etc/local-ai/public

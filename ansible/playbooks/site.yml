@@ -1,7 +1,15 @@
 ---
-# Whole estate: servers (preflight gate, config, install, verify) then workstations.
+# Whole estate: servers (preflight gate, config, install, verify), accounts (console
+# administrators, chat groups and users), CVE alert e-mails, then workstations. Feature tags: see
+# docs/deployment/ansible.md (feature matrix).
 - name: Servers
   ansible.builtin.import_playbook: deploy.yml
+
+- name: Accounts
+  ansible.builtin.import_playbook: users.yml
+
+- name: CVE alert e-mails
+  ansible.builtin.import_playbook: alerts.yml
 
 - name: Workstations
   ansible.builtin.import_playbook: clients.yml

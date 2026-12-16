@@ -1,0 +1,55 @@
+{
+  "@meta": {
+    "language": "ko",
+    "review_status": "machine-translated, needs native review"
+  },
+  "%(num)d new vulnerability%(detail)s on %(host)s": [
+    "%(host)s에서 새 취약점 %(num)d건%(detail)s"
+  ],
+  "... and %(num)d more.": [
+    "... 외 %(num)d건 더 있습니다."
+  ],
+  "; %(num)d known exploited (CISA KEV): patch it first": [
+    "; 그중 %(num)d건은 실제 악용이 확인됨(CISA KEV): 우선 패치하십시오"
+  ],
+  "Advice": "권고",
+  "Advice:": "권고:",
+  "An account was created for you on the local-ai chat (%(url)s). Your user name is: %(username)s": "local-ai 채팅(%(url)s)에 계정이 생성되었습니다. 사용자 이름: %(username)s",
+  "An administrator reset the two-factor authentication of the account %(username)s (for example after a lost device).": "관리자가 %(username)s 계정의 2단계 인증을 재설정했습니다(예: 기기 분실 후).",
+  "An administrator started a password reset for the account %(username)s.": "관리자가 %(username)s 계정의 비밀번호 재설정을 시작했습니다.",
+  "At your next sign-in on %(url)s you may have to enroll an authenticator again.": "다음에 %(url)s에 로그인할 때 인증 앱을 다시 등록해야 할 수 있습니다.",
+  "Choose a new password with this link (valid %(hours)s hours, usable once):": "이 링크로 새 비밀번호를 설정하십시오(%(hours)s시간 동안 유효, 1회만 사용 가능):",
+  "Choose your password with this link (valid %(hours)s hours, usable once):": "이 링크로 비밀번호를 설정하십시오(%(hours)s시간 동안 유효, 1회만 사용 가능):",
+  "Component": "구성 요소",
+  "Contact your administrator if you think this is a mistake.": "착오라고 생각되면 관리자에게 문의하십시오.",
+  "Fixed in": "수정 버전",
+  "Full report, SBOM and suppressions:": "전체 보고서, SBOM 및 예외 처리:",
+  "Hello %(name)s,": "%(name)s 님, 안녕하세요.",
+  "ID": "ID",
+  "If you did not ask for it, contact your administrator at once.": "요청하지 않으셨다면 즉시 관리자에게 문의하십시오.",
+  "If you did not ask for it, contact your administrator.": "요청하지 않으셨다면 관리자에게 문의하십시오.",
+  "If you did not expect this message, ignore it: nothing happens without the link.": "이 메시지를 예상하지 않으셨다면 무시하십시오. 링크를 사용하지 않으면 아무 일도 일어나지 않습니다.",
+  "If you read it, the SMTP settings work.": "이 메시지를 받으셨다면 SMTP 설정이 정상적으로 작동합니다.",
+  "Installed": "설치 버전",
+  "New or changed findings: %(count)s (%(tally)s)": "새로 발견되거나 변경된 항목: %(count)s건(%(tally)s)",
+  "Reset your local-ai chat password": "local-ai 채팅 비밀번호 재설정",
+  "Scan time (UTC): %(time)s": "스캔 시각(UTC): %(time)s",
+  "Server: %(host)s": "서버: %(host)s",
+  "Severity (CVSS)": "심각도(CVSS)",
+  "Sources": "출처",
+  "TEST:": "테스트:",
+  "THIS IS A TEST ALERT: the finding below is fake (CVE-0000-TEST).": "테스트 알림입니다. 아래 발견 항목은 가짜입니다(CVE-0000-TEST).",
+  "The account %(username)s was disabled by an administrator. Its sessions and personal API tokens no longer work.": "관리자가 %(username)s 계정을 비활성화했습니다. 해당 계정의 세션과 개인 API 토큰은 더 이상 작동하지 않습니다.",
+  "This e-mail lists only findings that are new since the last alert; findings already reported are not repeated. Suppressed findings are never alerted.": "이 이메일에는 마지막 알림 이후 새로 발견된 항목만 포함되며, 이미 보고된 항목은 반복되지 않습니다. 예외 처리된 항목은 알림을 보내지 않습니다.",
+  "This is a test message sent by the local-ai console of %(host)s.": "%(host)s의 local-ai 콘솔에서 보낸 테스트 메시지입니다.",
+  "Your local-ai chat account": "local-ai 채팅 계정",
+  "Your local-ai chat account was disabled": "local-ai 채팅 계정이 비활성화되었습니다",
+  "Your two-factor authentication was reset": "2단계 인증이 재설정되었습니다",
+  "critical": "심각",
+  "fixed:": "수정 버전:",
+  "high": "높음",
+  "local-ai test e-mail": "local-ai 테스트 이메일",
+  "low": "낮음",
+  "medium": "중간",
+  "no finding": "발견 항목 없음"
+}

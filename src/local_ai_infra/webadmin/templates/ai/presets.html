@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Model presets") }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ _("Model presets") }}</h1>
+<p class="muted">{{ _("Generation defaults the API front applies per model (%(file)s, hot-reloaded, no restart). Precedence: a value sent by the client wins, unless the key is <strong>enforced</strong> here. Names are exact public model names or glob patterns (%(pattern)s); an exact name wins over a pattern.", file=m.code("ai-policy.yaml"), pattern=m.code("qwen3-*")) }}</p></div>
+{{ m.unavailable(error) }}
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">{{ _("Model / pattern") }}</th><th scope="col">{{ _("Defaults") }}</th><th scope="col">{{ _("Enforced") }}</th><th scope="col">{{ _("Description") }}</th><th scope="col"><span class="sr-only">{{ _("Actions") }}</span></th></tr></thead>
+<tbody>
+{% for name, p in presets.items() %}
+<tr>
+  <th scope="row"><code>{{ name }}</code></th>
+  <td class="small">{% for k, v in p.model_dump(exclude_none=True).items() %}{% if k not in ("enforce", "description") and v not in ([], ()) %}<code>{{ k }}={{ v|truncate(40) }}</code> {% endif %}{% endfor %}</td>
+  <td class="small">{% for k in p.enforce %}<span class="badge warn">{{ k }}</span> {% else %}<span class="muted">{{ _("none") }}</span>{% endfor %}</td>
+  <td class="small">{{ p.description }}</td>
+  <td><a class="btn small" href="/admin/ai/presets?model={{ name|urlencode }}">{{ _("Edit") }}</a></td>
+</tr>
+{% else %}<tr><td colspan="5" class="muted">{{ _("No preset: clients' values (or the engine defaults) apply.") }}</td></tr>{% endfor %}
+</tbody></table></div>
+<form method="post" action="/admin/ai/presets" class="card form">
+  {{ m.csrf_field(csrf) }}
+  <h2>{{ _("Edit %(name)s", name=model) if editing else _("New preset") }}</h2>
+  <div class="field"><label for="model">{{ _("Model or pattern") }}</label>
+    <input id="model" name="model" value="{{ model }}" required maxlength="200" list="served-models" autocomplete="off">
+    <datalist id="served-models">{% for s in served %}<option value="{{ s }}">{% endfor %}</datalist></div>
+  {% set e = editing %}
+  <div class="pgrid">
+  {% for key, label, kind, hint in [
+      ("temperature", _("Temperature"), "num", "0 – 2"), ("top_p", _("Top-p"), "num", "0 – 1"),
+      ("top_k", _("Top-k"), "num", "0 – 1000 (llama.cpp, vLLM)"), ("min_p", _("Min-p"), "num", "0 – 1 (llama.cpp, vLLM)"),
+      ("typical_p", _("Typical-p"), "num", "0 – 1 (llama.cpp)"), ("repeat_penalty", _("Repetition penalty"), "num", "0 – 2 (llama.cpp, vLLM)"),
+      ("presence_penalty", _("Presence penalty"), "num", "-2 – 2"), ("frequency_penalty", _("Frequency penalty"), "num", "-2 – 2"),
+      ("max_tokens", _("Default max output tokens"), "num", _("applied when the client sends none")), ("seed", _("Seed"), "num", _("reproducible sampling")),
+      ("context_length", _("Max prompt context (tokens)"), "num", _("larger requests are refused (400)")),
+      ("reasoning_effort", _("Reasoning effort"), "sel", _("OpenAI reasoning_effort")), ("reasoning_budget", _("Reasoning budget (tokens)"), "num", "vLLM thinking_token_budget"),
+  ] %}
+    <div class="field"><label for="g-{{ key }}">{{ label }}</label>
+    {% if kind == "sel" %}<select id="g-{{ key }}" name="g_{{ key }}"><option value="">{{ _("not set") }}</option>{% for c in ("none", "minimal", "low", "medium", "high", "xhigh", "max") %}<option{% if e and e[key] == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+    {% else %}<input id="g-{{ key }}" name="g_{{ key }}" inputmode="decimal" maxlength="20" value="{{ e[key] if e and e[key] is not none else '' }}">{% endif %}
+    <p class="help small">{{ hint }}</p>
+    <label class="small"><input type="checkbox" name="enforce" value="{{ key }}"{% if e and key in e.enforce %} checked{% endif %}> {{ _("enforce") }}</label></div>
+  {% endfor %}
+    <div class="field"><label for="g-tools">{{ _("Tools") }}</label>
+      <select id="g-tools" name="g_tools_enabled"><option value="">{{ _("allowed (client decides)") }}</option><option value="off"{% if e and e.tools_enabled is sameas false %} selected{% endif %}>{{ _("removed from requests") }}</option></select>
+      <label class="small"><input type="checkbox" name="enforce" value="tools_enabled"{% if e and "tools_enabled" in e.enforce %} checked{% endif %}> {{ _("enforce") }}</label></div>
+  </div>
+  <div class="field"><label for="g-stop">{{ _("Stop sequences (one per line, max 8)") }}</label><textarea id="g-stop" name="g_stop" rows="2" maxlength="800">{{ e.stop|join("\n") if e and e.stop else "" }}</textarea>
+    <label class="small"><input type="checkbox" name="enforce" value="stop"{% if e and "stop" in e.enforce %} checked{% endif %}> {{ _("enforce") }}</label></div>
+  <div class="field"><label for="g-system">{{ _("System prompt (prepended; enforced = placed first and always kept)") }}</label><textarea id="g-system" name="g_system_prompt" rows="4" maxlength="8000">{{ e.system_prompt if e and e.system_prompt else "" }}</textarea>
+    <label class="small"><input type="checkbox" name="enforce" value="system_prompt"{% if e and "system_prompt" in e.enforce %} checked{% endif %}> {{ _("enforce") }}</label></div>
+  <div class="field"><label for="desc">{{ _("Description") }}</label><input id="desc" name="description" maxlength="200" value="{{ e.description if e else '' }}"></div>
+  <div class="field"><label for="reason">{{ _("Reason") }}</label><input id="reason" name="reason" maxlength="500"></div>
+  <div class="actions"><button class="btn primary" type="submit" name="action" value="save">{{ _("Preview change") }}</button>
+  {% if editing %}<button class="btn danger" type="submit" name="action" value="delete" formnovalidate>{{ _("Delete preset") }}</button>{% endif %}</div>
+</form>
+{% endblock %}

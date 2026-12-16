@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Runtime parameters") }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ _("Runtime parameters") }}</h1>
+<p class="muted">{{ _("Typed, validated engine parameters stored in %(file)s (%(section)s): the same values the CLI (%(command)s) and the Ansible collection set. Every change is previewed, applied with health checks and rolled back automatically on failure.", file=m.code("config.yaml"), section=m.code("runtimes.*"), command=m.code("local-ai config set")) }}</p></div>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">{{ _("Runtime") }}</th><th scope="col">{{ _("Status") }}</th><th scope="col">{{ _("Enabled") }}</th><th scope="col">{{ _("Parameters") }}</th><th scope="col">{{ _("Raw arguments") }}</th><th scope="col">{{ _("Reference") }}</th><th scope="col"><span class="sr-only">{{ _("Actions") }}</span></th></tr></thead>
+<tbody>
+{% for r in rows %}
+<tr>
+  <th scope="row">{{ r.name }}{% if r.name == default_runtime %} <span class="badge">{{ _("default") }}</span>{% endif %}</th>
+  <td>{% if r.status %}{{ m.runtime_status(r.status) }}{% else %}{{ m.status("unknown", _("Status unknown")) }}{% endif %}</td>
+  <td>{{ m.status("ok", _("Yes")) if r.enabled else m.status("off", _("No")) }}</td>
+  <td>{{ _("%(set)s set / %(total)s", set=r.set, total=r.params) }}</td>
+  <td>{% if r.raw %}<code>{{ r.raw|join(" ") }}</code>{% else %}<span class="muted">{{ _("none") }}</span>{% endif %}</td>
+  <td><a href="{{ r.doc }}" target="_blank" rel="noopener noreferrer">{{ _("docs") }} &#8599;</a></td>
+  <td><a class="btn small" href="/admin/ai/runtimes/{{ r.name }}">{{ _("Edit") }}</a></td>
+</tr>
+{% endfor %}
+</tbody></table></div>
+{% endblock %}

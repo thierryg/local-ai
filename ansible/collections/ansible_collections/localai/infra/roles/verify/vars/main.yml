@@ -4,11 +4,18 @@
 localai_verify_expected_paths:
   - {path: "{{ localai_etc_dir }}", mode: "0750", owner: root, group: "{{ localai_service_group }}"}
   - {path: "{{ localai_config_file }}", mode: "0640", owner: root, group: "{{ localai_service_group }}"}
-  - {path: "{{ localai_tokens_dir }}", mode: "0700", owner: root, optional: true}
-  - {path: "{{ localai_api_token_file }}", mode: "0600", owner: root, optional: true}
+  # owner: root, or the service account once the console/chat own the token store.
+  - {path: "{{ localai_tokens_dir }}", mode: "0750", owner: ["root", "{{ localai_service_user }}"], group: "{{ localai_service_group }}", optional: true}
+  - {path: "{{ localai_api_token_file }}", mode: "0640", owner: ["root", "{{ localai_service_user }}"], group: "{{ localai_service_group }}", optional: true}
   - {path: "{{ localai_hf_token_file }}", mode: "0600", owner: root, group: root, optional: true}
   - {path: "{{ localai_ansible_secrets_dir }}", mode: "0700", owner: root, group: root}
+  # Console-written integration secrets (SMTP password, NVD key...): files 0600 inside.
+  - {path: "{{ localai_etc_dir }}/secrets", mode: "0750", owner: "{{ localai_service_user }}", group: "{{ localai_service_group }}", optional: true}
+  - {path: "{{ localai_etc_dir }}/security", mode: "0750", owner: "{{ localai_service_user }}", group: "{{ localai_service_group }}", optional: true}
   - {path: "{{ localai_admin_password_file }}", mode: "0600", owner: root, group: root, optional: true}
+  # Public copy of Caddy's internal root CA (tls_mode internal; served by the chat at /_auth/ca.pem).
+  - {path: "{{ localai_etc_dir }}/public", mode: "0755", owner: root, group: root, optional: true}
+  - {path: "{{ localai_etc_dir }}/public/local-ca.pem", mode: "0644", owner: root, group: root, optional: true}
   - {path: "{{ localai_state_dir }}", mode: "0750", owner: root, optional: true}
   - {path: "{{ localai_log_dir }}", mode: "0750", owner: root, optional: true}
   - {path: "{{ localai_venv_dir }}", mode: "0755", owner: root, group: root}

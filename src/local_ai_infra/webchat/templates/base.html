@@ -1,0 +1,49 @@
+{#- Language selector: POST without JavaScript, back to the current page ("next"). -#}
+{% macro language_form() -%}
+<form method="post" action="/_auth/language" class="inline langform">
+  {% if csrf %}<input type="hidden" name="csrf_token" value="{{ csrf }}">{% endif %}
+  <input type="hidden" name="next" value="{{ return_path(request) }}">
+  <label for="lang-select" class="small">{{ _("Language") }}</label>
+  <select id="lang-select" name="language">
+    {% for code, name in language_choices() %}<option value="{{ code }}" lang="{{ code }}"{% if code == current_language() %} selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select>
+  <button type="submit" class="small">{{ _("Apply") }}</button>
+</form>
+{%- endmacro %}
+<!DOCTYPE html>
+<html lang="{{ current_language() }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  {% if csrf %}<meta name="csrf-token" content="{{ csrf }}">{% endif %}
+  <title>{% block title %}{{ _("Chat") }}{% endblock %} - local-ai</title>
+  <link rel="stylesheet" href="/_auth/static/chat.css">
+  <script src="/_auth/static/chat.js" defer></script>
+  <script type="application/json" id="lai-i18n">{{ js_catalog()|tojson }}</script>
+  {% block head %}{% endblock %}
+</head>
+<body class="{{ body_class|default("") }}" data-history="{{ '1' if history_enabled else '0' }}" data-time-display="{{ time_display() }}">
+{% if user %}
+<header class="banner">
+  <span class="brand">{% if builtin %}<a href="/">local-ai {{ _("chat") }}</a>{% else %}local-ai{% endif %}</span>
+  <nav class="who">
+    <span class="name" title="{{ user.username }}">{{ user.display_name or user.username }}</span>
+    {% if not who.restricted %}<a href="/_auth/account">{{ _("My account") }}</a>
+    {% if not user.is_sso %}<a href="/_auth/password">{{ _("Change password") }}</a>{% endif %}{% endif %}
+    <a href="/_auth/guide">{{ _("Help") }}</a>
+    {% include "_time_status.html" ignore missing %}
+    {{ language_form() }}
+    <form method="post" action="/_auth/logout" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <button type="submit" class="link">{{ _("Log out") }}</button>
+    </form>
+  </nav>
+</header>
+{% else %}
+<div class="langbar">{{ language_form() }}</div>
+{% endif %}
+{% block body %}{% endblock %}
+</body>
+</html>

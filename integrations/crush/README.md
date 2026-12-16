@@ -18,15 +18,31 @@
 | openai-responses | native |
 | anthropic-messages | native |
 
-## Install (official)
+## Install
+
+Official (vendor documentation):
 
 ```bash
 npm install -g @charmland/crush
 ```
 
+With local-ai (current user, never sudo; prerequisites checked first; vendor scripts are downloaded, their SHA-256 shown, and run only after confirmation):
+
+```bash
+local-ai clients install crush          # --dry-run to preview
+local-ai clients uninstall crush        # npm / uv / pipx / brew routes
+```
+
+Routes tried in this order (the first whose prerequisites are met is used):
+
+| Route | Equivalent command | Version | Platforms | Prerequisites |
+|---|---|---|---|---|
+| npm | `npm install -g @charmland/crush@1.0.0` | 1.0.0 | linux, darwin | Node.js + npm (no minimum declared) |
+| brew | `brew install charmbracelet/tap/crush` | latest (cannot pin) | darwin | Homebrew |
+
 ## Adaptation steps
 
-1. Store your API token in `~/.config/local-ai/token` (one line, mode 0600) or pass `--token-file`.
+1. `local-ai clients login --server https://<host>:8443` stores your personal token in `~/.config/local-ai/token` (mode 0600; or pass `--token-file`).
 2. `local-ai clients check-backend` must show the `openai-chat` protocol as served.
 3. `local-ai clients configure crush --model <served-model> --print` to review, then without `--print` to write (diff shown, confirmation asked, backup kept).
 4. Run the client through `~/.local/bin/crush-local`: it reads the token file and execs the client, so the token is never stored in a dotfile.
@@ -39,17 +55,18 @@ npm install -g @charmland/crush
 ### Setup steps as shown by the web console
 
 1. Install (official): `npm install -g @charmland/crush`
-2. Store your API token in `~/.config/local-ai/token` (one line, mode 0600). It is never written into the generated files.
-3. Check the server: `local-ai clients check-backend` must report `openai-chat` as served (API conformance only).
-4. Generate the configuration: `local-ai clients configure crush --model local-model` (review with `--print`; existing files are merged with a backup, never overwritten silently).
-5. Endpoint to use: `https://127.0.0.1:8443/v1` - model `local-model`.
-6. Merge ~/.config/local-ai/clients/crush/providers.json into your Crush configuration and reference $LOCAL_AI_API_KEY for the API key as Crush documents it.
-7. Run the client through `~/.local/bin/crush-local` (reads the token file, then execs `crush`).
-8. Verify: `local-ai clients test crush --model local-model` must print PASS (smoke test: the answer contains `LOCAL-AI-OK`; not a full validation).
-9. UNVERIFIED: Which file Crush 1.0 reads the 'providers' JSON block from.
-10. UNVERIFIED: The provider key carrying the API key (not shown in the fetched docs).
-11. UNVERIFIED: Whether base_url for type 'completions' must include /v1.
-12. UNVERIFIED: crush run flags (output format, auto-approve) [55].
+2. Or let local-ai install it for your user (no sudo): `local-ai clients install crush`.
+3. Sign in: `local-ai clients login --server <server URL>` stores your personal API token in `~/.config/local-ai/token` (one line, mode 0600). It is never written into the generated files.
+4. Check the server: `local-ai clients check-backend` must report `openai-chat` as served (API conformance only).
+5. Generate the configuration: `local-ai clients configure crush --model local-model` (review with `--print`; existing files are merged with a backup, never overwritten silently).
+6. Endpoint to use: `https://127.0.0.1:8443/v1` - model `local-model`.
+7. Merge ~/.config/local-ai/clients/crush/providers.json into your Crush configuration and reference $LOCAL_AI_API_KEY for the API key as Crush documents it.
+8. Run the client through `~/.local/bin/crush-local` (reads the token file, then execs `crush`).
+9. Verify: `local-ai clients test crush --model local-model` must print PASS (smoke test: the answer contains `LOCAL-AI-OK`; not a full validation).
+10. UNVERIFIED: Which file Crush 1.0 reads the 'providers' JSON block from.
+11. UNVERIFIED: The provider key carrying the API key (not shown in the fetched docs).
+12. UNVERIFIED: Whether base_url for type 'completions' must include /v1.
+13. UNVERIFIED: crush run flags (output format, auto-approve) [55].
 
 ## Generated files
 
@@ -65,6 +82,27 @@ Examples with placeholder values (`https://127.0.0.1:8443`, model `local-model`,
 ```bash
 export LOCAL_AI_API_KEY="$(cat /home/YOUR_USER/.config/local-ai/token)"
 ```
+
+## Run
+
+```bash
+~/.local/bin/crush-local           # interactive session
+~/.local/bin/crush-local --help    # the client's own options pass through
+```
+
+With `~/.local/bin` on `PATH`, `crush-local` alone works. The wrapper reads the token file, exports the variables above and runs `crush`. Running `crush` directly does NOT use the local server unless you `eval "$(local-ai clients env crush)"` first.
+
+## Private CA (server TLS mode `internal`)
+
+After `local-ai clients login --fetch-ca` (or `--ca-file`), the wrapper and `clients env`/`clients test` also export (runtime `go`, UNVERIFIED for this client (runtime-level behavior of go, not stated in the vendor documentation)):
+
+```bash
+SSL_CERT_FILE=/home/YOUR_USER/.config/local-ai/ca-bundle.pem
+```
+
+On macOS, Go programs ignore `SSL_CERT_FILE` and use the system keychain: add the CA to the keychain instead.
+
+`ca-bundle.pem` is the system roots plus the server CA: this variable REPLACES the default roots, so other HTTPS destinations keep working only thanks to it.
 
 ## Verification
 

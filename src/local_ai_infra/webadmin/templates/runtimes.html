@@ -1,36 +1,38 @@
 {% extends "base.html" %}
-{% block title %}Runtimes{% endblock %}
+{% block title %}{{ _("Runtimes") }}{% endblock %}
 {% block content %}
-<div class="pagehead"><h1>Runtimes</h1>
-<p class="muted">Inference engines bind to loopback only and are published through the authenticated API front (decision D-02).</p></div>
+{%- set action_labels = {"start": _("Start"), "restart": _("Restart"), "stop": _("Stop")} -%}
+<div class="pagehead"><h1>{{ _("Runtimes") }}</h1>
+<p class="muted">{{ _("Inference engines bind to loopback only and are published through the authenticated API front (decision D-02).") }}</p></div>
 {{ m.unavailable(error) }}
 {% for r in runtimes %}
+{%- set action_confirms = {"start": _("Start %(runtime)s?", runtime=r.name), "restart": _("Restart %(runtime)s?", runtime=r.name), "stop": _("Stop %(runtime)s?", runtime=r.name)} -%}
 <section class="card" aria-labelledby="rt-{{ loop.index }}">
   <div class="cardhead">
     <h2 id="rt-{{ loop.index }}">{{ r.name }} {{ m.runtime_status(r) }}</h2>
     <div class="actions">
       {% for a in ("start", "restart", "stop") %}
-        {{ m.action_form("/admin/runtimes/" ~ r.name ~ "/action", csrf, a|capitalize, {"action": a}, confirm=a|capitalize ~ " " ~ r.name ~ "?", danger=(a != "start")) }}
+        {{ m.action_form("/admin/runtimes/" ~ r.name ~ "/action", csrf, action_labels[a], {"action": a}, confirm=action_confirms[a], danger=(a != "start")) }}
       {% endfor %}
     </div>
   </div>
   <dl class="kv">
-    <dt>Enabled</dt><dd>{{ m.status("ok", "Yes") if r.enabled else m.status("off", "No") }}</dd>
-    <dt>Unit</dt><dd><code>{{ r.unit }}</code> <span class="muted small">(managed by {{ r.managed_by }})</span></dd>
-    <dt>Port</dt><dd><code>127.0.0.1:{{ r.port }}</code></dd>
-    <dt>Version</dt><dd>{{ r.version or "-" }}</dd>
-    <dt>Serving</dt><dd><strong>{{ r.served_model or "(none)" }}</strong></dd>
-    {% if r.detail %}<dt>Detail</dt><dd>{{ r.detail }}</dd>{% endif %}
+    <dt>{{ _("Enabled") }}</dt><dd>{{ m.status("ok", _("Yes")) if r.enabled else m.status("off", _("No")) }}</dd>
+    <dt>{{ _("Unit") }}</dt><dd><code>{{ r.unit }}</code> <span class="muted small">{{ _("(managed by %(manager)s)", manager=r.managed_by) }}</span></dd>
+    <dt>{{ _("Port") }}</dt><dd><code>127.0.0.1:{{ r.port }}</code></dd>
+    <dt>{{ _("Version") }}</dt><dd>{{ r.version or "-" }}</dd>
+    <dt>{{ _("Serving") }}</dt><dd><strong>{{ r.served_model or _("(none)") }}</strong></dd>
+    {% if r.detail %}<dt>{{ _("Detail") }}</dt><dd>{{ r.detail }}</dd>{% endif %}
   </dl>
-  <form method="post" action="/admin/runtimes/{{ r.name }}/switch" class="row" data-confirm="Switch {{ r.name }} to the selected model? The runtime restarts; on a failed health check the previous model is restored.">
+  <form method="post" action="/admin/runtimes/{{ r.name }}/switch" class="row" data-confirm="{{ _("Switch %(runtime)s to the selected model? The runtime restarts; on a failed health check the previous model is restored.", runtime=r.name) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf }}">
-    <label for="sw-{{ loop.index }}">Change model</label>
+    <label for="sw-{{ loop.index }}">{{ _("Change model") }}</label>
     <select id="sw-{{ loop.index }}" name="model_id" required>
       {% for x in installed %}<option value="{{ x.id }}"{% if x.id == r.served_model %} selected{% endif %}>{{ x.id }}{% if x.runtime and x.runtime != r.name %} ({{ x.runtime }}){% endif %}</option>{% endfor %}
     </select>
-    <button class="btn primary danger" type="submit"{% if not installed %} disabled{% endif %}>Switch model</button>
+    <button class="btn primary danger" type="submit"{% if not installed %} disabled{% endif %}>{{ _("Switch model") }}</button>
   </form>
-  <p class="links"><a href="/admin/runtimes/{{ r.name }}/logs">Logs</a> · <a href="/admin/runtimes/{{ r.name }}/config">Configuration</a></p>
+  <p class="links"><a href="/admin/runtimes/{{ r.name }}/logs">{{ _("Logs") }}</a> · <a href="/admin/runtimes/{{ r.name }}/config">{{ _("Configuration") }}</a></p>
 </section>
-{% else %}<p class="muted">No runtime configured.</p>{% endfor %}
+{% else %}<p class="muted">{{ _("No runtime configured.") }}</p>{% endfor %}
 {% endblock %}

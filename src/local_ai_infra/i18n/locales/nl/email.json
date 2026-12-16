@@ -1,0 +1,58 @@
+{
+  "@meta": {
+    "language": "nl",
+    "review_status": "machine-translated, needs native review"
+  },
+  "%(num)d new vulnerability%(detail)s on %(host)s": [
+    "%(num)d nieuwe kwetsbaarheid%(detail)s op %(host)s",
+    "%(num)d nieuwe kwetsbaarheden%(detail)s op %(host)s"
+  ],
+  "... and %(num)d more.": [
+    "... en nog %(num)d.",
+    "... en nog %(num)d."
+  ],
+  "; %(num)d known exploited (CISA KEV): patch it first": [
+    "; %(num)d actief misbruikt (CISA KEV): patch deze eerst",
+    "; %(num)d actief misbruikt (CISA KEV): patch deze eerst"
+  ],
+  "Advice": "Advies",
+  "Advice:": "Advies:",
+  "An account was created for you on the local-ai chat (%(url)s). Your user name is: %(username)s": "Er is een account voor u aangemaakt op de local-ai-chat (%(url)s). Uw gebruikersnaam is: %(username)s",
+  "An administrator reset the two-factor authentication of the account %(username)s (for example after a lost device).": "Een beheerder heeft de tweestapsverificatie van het account %(username)s opnieuw ingesteld (bijvoorbeeld na een verloren apparaat).",
+  "An administrator started a password reset for the account %(username)s.": "Een beheerder heeft een wachtwoordherstel gestart voor het account %(username)s.",
+  "At your next sign-in on %(url)s you may have to enroll an authenticator again.": "Bij uw volgende aanmelding op %(url)s moet u mogelijk opnieuw een authenticator-app registreren.",
+  "Choose a new password with this link (valid %(hours)s hours, usable once):": "Kies een nieuw wachtwoord via deze link (%(hours)s uur geldig, eenmalig te gebruiken):",
+  "Choose your password with this link (valid %(hours)s hours, usable once):": "Kies uw wachtwoord via deze link (%(hours)s uur geldig, eenmalig te gebruiken):",
+  "Component": "Component",
+  "Contact your administrator if you think this is a mistake.": "Neem contact op met uw beheerder als u denkt dat dit een vergissing is.",
+  "Fixed in": "Opgelost in",
+  "Full report, SBOM and suppressions:": "Volledig rapport, SBOM en uitsluitingen:",
+  "Hello %(name)s,": "Beste %(name)s,",
+  "ID": "ID",
+  "If you did not ask for it, contact your administrator at once.": "Hebt u hier niet om gevraagd, neem dan onmiddellijk contact op met uw beheerder.",
+  "If you did not ask for it, contact your administrator.": "Hebt u hier niet om gevraagd, neem dan contact op met uw beheerder.",
+  "If you did not expect this message, ignore it: nothing happens without the link.": "Verwachtte u dit bericht niet, negeer het dan: zonder de link gebeurt er niets.",
+  "If you read it, the SMTP settings work.": "Als u dit leest, werken de SMTP-instellingen.",
+  "Installed": "Geïnstalleerd",
+  "New or changed findings: %(count)s (%(tally)s)": "Nieuwe of gewijzigde bevindingen: %(count)s (%(tally)s)",
+  "Reset your local-ai chat password": "Uw wachtwoord voor de local-ai-chat herstellen",
+  "Scan time (UTC): %(time)s": "Scantijd (UTC): %(time)s",
+  "Server: %(host)s": "Server: %(host)s",
+  "Severity (CVSS)": "Ernst (CVSS)",
+  "Sources": "Bronnen",
+  "TEST:": "TEST:",
+  "THIS IS A TEST ALERT: the finding below is fake (CVE-0000-TEST).": "DIT IS EEN TESTMELDING: de onderstaande bevinding is nep (CVE-0000-TEST).",
+  "The account %(username)s was disabled by an administrator. Its sessions and personal API tokens no longer work.": "Het account %(username)s is door een beheerder uitgeschakeld. De sessies en persoonlijke API-tokens ervan werken niet meer.",
+  "This e-mail lists only findings that are new since the last alert; findings already reported are not repeated. Suppressed findings are never alerted.": "Deze e-mail vermeldt alleen bevindingen die nieuw zijn sinds de vorige melding; reeds gemelde bevindingen worden niet herhaald. Voor uitgesloten bevindingen wordt nooit een melding verstuurd.",
+  "This is a test message sent by the local-ai console of %(host)s.": "Dit is een testbericht, verzonden door de local-ai-console van %(host)s.",
+  "Your local-ai chat account": "Uw account voor de local-ai-chat",
+  "Your local-ai chat account was disabled": "Uw account voor de local-ai-chat is uitgeschakeld",
+  "Your two-factor authentication was reset": "Uw tweestapsverificatie is opnieuw ingesteld",
+  "critical": "kritiek",
+  "fixed:": "opgelost:",
+  "high": "hoog",
+  "local-ai test e-mail": "Test-e-mail van local-ai",
+  "low": "laag",
+  "medium": "gemiddeld",
+  "no finding": "geen bevinding"
+}

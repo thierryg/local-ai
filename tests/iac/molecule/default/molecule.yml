@@ -28,6 +28,8 @@ provisioner:
   env:
     ANSIBLE_COLLECTIONS_PATH: ${MOLECULE_PROJECT_DIRECTORY}/../../ansible/collections:${MOLECULE_PROJECT_DIRECTORY}/.cache/collections
     ANSIBLE_CALLBACK_RESULT_FORMAT: yaml
+    # TEST-ONLY vault password (committed for CI): the secrets below come from the vault.
+    ANSIBLE_VAULT_PASSWORD_FILE: ${MOLECULE_PROJECT_DIRECTORY}/vault-test-password
   config_options:
     defaults:
       interpreter_python: auto_silent
@@ -48,15 +50,49 @@ provisioner:
             quantization: Q4_K_M
         localai_server: {bind_address: 127.0.0.1, api_port: 8443}
         localai_runtime_settings: {llama_cpp: {models_max: 2}}
+        # AI console settings deployed by Ansible (declared keys are authoritative).
+        localai_runtime_params: {llama.cpp: {ctx_size: 8192, parallel: 2}}
+        localai_model_presets: {qwen3-8b-gguf: {temperature: 0.6, enforce: [temperature]}}
+        localai_api_limits: {per_token: {requests_per_minute: 120}}
+        localai_model_aliases: {"gpt-4o*": qwen3-8b-gguf}
         localai_monitoring: {enabled: true, prometheus_retention: 15d}
         localai_security: {require_token: true}
         localai_web_enabled: true
         localai_web_tls_mode: internal
         localai_web_port: 9443
         localai_web_admin_user: admin
-        # Test secrets (not real): verify.yml proves they never reach logs or reports.
-        localai_web_admin_password: "Molecule-Admin-Passphrase-7f3c9a"
-        localai_hf_token: "hf_moleculeFakeToken9d2e1b"
+        # Test secrets (not real) from the TEST-ONLY vault (molecule/shared/vault-test.yml):
+        # verify.yml proves they never reach logs or reports.
+        localai_web_admin_password: "{{ vault_molecule_admin_password }}"
+        localai_hf_token: "{{ vault_molecule_hf_token }}"
+        localai_nvd_api_key: "{{ vault_molecule_nvd_api_key }}"
+        localai_admins:
+          - username: operator
+            password: "{{ vault_molecule_admin2_password }}"
+        localai_chat_enabled: true
+        localai_chat_frontend: builtin
+        localai_chat_port: 8444
+        localai_chat_mfa: required
+        localai_admin_mfa: optional
+        localai_chat_groups:
+          - name: testers
+            allowed_models: [qwen3-8b-gguf]
+            mfa_required: true
+        localai_chat_users:
+          - username: molly
+            email: molly@example.org
+            first_name: Molly
+            last_name: Cule
+            groups: [testers]
+            password: "{{ vault_molecule_chat_password_molly }}"
+          - username: ivan
+            email: ivan@example.org
+            first_name: Ivan
+            last_name: Invite
+        localai_smtp_host: mail.example.org
+        localai_smtp_user: relay
+        localai_smtp_from: ai@example.org
+        localai_smtp_password: "{{ vault_molecule_smtp_password }}"
         localai_preflight_min_memory_mb: 512
         localai_preflight_min_free_gib: 1
         # systemd is not PID 1 in these containers (stated, not hidden: reported as warn).

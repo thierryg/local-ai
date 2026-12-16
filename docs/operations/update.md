@@ -215,9 +215,29 @@ reports them as *manual action*. Use `local-ai models remove` for those files.
 | `/var/backups/local-ai-ansible/local-ai-<host>-<UTC>.tar.gz` | Ansible `backup.yml` or `upgrade.yml` | `/etc/local-ai`, the journal, `models.lock`, `/var/lib/local-ai-ansible`. The archive contains tokens (0600 root). Retention `localai_backup_keep` (10). |
 | `/var/backups/local-ai/archives/local-ai-backup-<UTC>.tar.gz[.age\|.gpg]` | `local-ai backup create` | `/etc/local-ai`, `/var/lib/local-ai` state (lock, catalog, journal, managed files, security results), runtime/monitoring/web configs and `local-ai*` units, Grafana provisioning. `MANIFEST.json` lists the SHA-256 of every file. Secrets only when encrypted (age/gpg). Mode 0600, retention `--keep N` (10). Check with `local-ai backup verify`, restore with `local-ai backup restore` (journaled). |
 
+**Web chat.** Category `chat` covers `/etc/local-ai/chat` (users.json, links.json and
+mfa.json are secrets), the chat units, the Caddy site and `/var/lib/local-ai/chat`. The
+SQLite history is copied with SQLite's online backup API, so it stays consistent while
+`local-ai-chat.service` runs. The Open WebUI / LibreChat (and MongoDB) units are stopped for
+the duration of the archive and started again afterwards, even on error (`--dry-run` lists
+them). `/etc/local-ai/smtp.yaml`, `secrets/smtp.password` and the console's
+`web/admins-mfa.json` are included (secrets only in encrypted archives). On restore,
+`users.json` and `tokens/api-tokens.json` always come back together (personal tokens reference
+their owner), even with `--only chat` or `--only tokens`; secrets are written 0600
+(`users.json` 0640) and the files the console and chat service write are returned to the
+`local-ai` account.
+
 The model weights are not backed up. They are pinned by commit SHA in `models.lock`, can be
 downloaded again with `local-ai models install ID --revision SHA`, and are re-verified
 against the recorded SHA-256 values.
+
+### Web chat upgrade
+
+`local-ai install` keeps the configured front end (`chat.frontend`) and re-plans it: a new tool
+release with a new pinned image digest (`config/chat-frontends.toml`) pulls the new image and
+restarts the unit; otherwise nothing changes. Take a `local-ai backup create` first (chat
+history and front-end data). After the upgrade, check `local-ai doctor` (section `chat`) and
+`local-ai self-test --only chat`.
 
 ## 7. Verification after an update
 

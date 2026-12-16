@@ -46,6 +46,17 @@ def probes(**overrides: Any) -> DoctorProbes:
         "certs": lambda ctx, settings: SimpleNamespace(sites=[]),
         "transport": httpx.MockTransport(lambda r: httpx.Response(200)),
         "disk_usage": lambda path: SimpleNamespace(free=500 * GIB),
+        # security section: tests/unit/services/test_doctor_security.py
+        "scan_timer": lambda ctx: None,
+        # time and updates sections: tests/unit/services/test_doctor_time_updates.py
+        "time_status": lambda ctx: None,
+        "updates_status": lambda ctx: None,
+        "cve_status": lambda ctx: {
+            "enabled": False,
+            "smtp": False,
+            "recipients": 0,
+            "warnings": [],
+        },
     }
     values.update(overrides)
     return DoctorProbes(**values)

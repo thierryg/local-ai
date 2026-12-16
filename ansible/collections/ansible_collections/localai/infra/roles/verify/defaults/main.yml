@@ -68,3 +68,8 @@ localai_verify_secret_scan_paths:
 localai_verify_write_reports: true
 # Fail the play when the verdict is FAILED (warnings follow localai_warning_is_failure).
 localai_verify_fail_on_error: true
+
+# Smoke-test the API front through `local-ai api test` (host token, never copied).
+localai_verify_api_smoke: true
+# Check the SMTP relay with `local-ai doctor --section smtp` (TCP + EHLO, no mail).
+localai_verify_smtp: true

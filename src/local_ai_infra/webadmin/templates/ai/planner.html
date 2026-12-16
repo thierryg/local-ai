@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Memory planner") }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ _("Memory planner") }}</h1>
+<p class="muted">{{ _("Will this model fit? Weights + KV cache + runtime overhead against each GPU, with the configured safety margin. Estimates, not guarantees: verify with a real load (Runtimes) and the GPU live view.") }}</p></div>
+{% if error %}{{ m.notice("error", error) }}{% endif %}
+<form method="get" action="/admin/ai/planner" class="card form">
+  <input type="hidden" name="run" value="1">
+  <div class="pgrid">
+    <div class="field"><label for="pl-model">{{ _("Catalog model") }}</label><select id="pl-model" name="model"><option value="">{{ _("custom (below)") }}</option>
+      {% for c in catalog %}<option value="{{ c.id }}"{% if q.get("model") == c.id %} selected{% endif %}>{{ c.id }}{% if c.parameters %} · {{ c.parameters }}{% endif %}</option>{% endfor %}</select></div>
+    <div class="field"><label for="pl-rt">{{ _("Runtime") }}</label><select id="pl-rt" name="runtime">{% for r in ("llama.cpp", "vllm", "ollama") %}<option{% if q.get("runtime") == r %} selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="pl-q">{{ _("Quantization") }}</label><input id="pl-q" name="quant" value="{{ q.get('quant', '') }}" maxlength="20" placeholder="Q4_K_M, Q8_0, FP16, AWQ…"></div>
+    <div class="field"><label for="pl-ctx">{{ _("Context per sequence (tokens)") }}</label><input id="pl-ctx" name="context" value="{{ q.get('context', '8192') }}" inputmode="numeric" maxlength="8"></div>
+    <div class="field"><label for="pl-par">{{ _("Parallel sequences") }}</label><input id="pl-par" name="parallel" value="{{ q.get('parallel', '1') }}" inputmode="numeric" maxlength="4"></div>
+    <div class="field"><label for="pl-kvk">{{ _("KV cache K type") }}</label><select id="pl-kvk" name="kv_k">{% for t in kv_types %}<option{% if q.get("kv_k", "f16") == t %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="pl-kvv">{{ _("KV cache V type") }}</label><select id="pl-kvv" name="kv_v">{% for t in kv_types %}<option{% if q.get("kv_v", q.get("kv_k", "f16")) == t %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="pl-split">{{ _("GPU split (llama.cpp/Ollama)") }}</label><select id="pl-split" name="split"><option value="layer">{{ _("all GPUs (layer)") }}</option><option value="none"{% if q.get("split") == "none" %} selected{% endif %}>{{ _("main GPU only") }}</option></select></div>
+    <div class="field"><label for="pl-util">{{ _("GPU memory utilization (vLLM)") }}</label><input id="pl-util" name="gpu_util" value="{{ q.get('gpu_util', '0.9') }}" inputmode="decimal" maxlength="5"></div>
+    <div class="field"><label for="pl-tp">{{ _("Tensor parallel (vLLM)") }}</label><input id="pl-tp" name="tp" value="{{ q.get('tp', '1') }}" inputmode="numeric" maxlength="2"></div>
+  </div>
+  <details><summary>{{ _("Custom architecture (models outside the catalog)") }}</summary><div class="pgrid">
+    {% for key, label in [("params_b", _("Parameters (billions)")), ("layers", _("Layers")), ("kv_heads", _("KV heads")), ("head_dim", _("Head dimension"))] %}
+    <div class="field"><label for="pl-{{ key }}">{{ label }}</label><input id="pl-{{ key }}" name="{{ key }}" value="{{ q.get(key, '') }}" inputmode="decimal" maxlength="8"></div>{% endfor %}
+  </div></details>
+  <div class="actions"><button class="btn primary" type="submit">{{ _("Estimate") }}</button></div>
+</form>
+{% if result %}{% set p = result.plan %}
+<section class="card"><h2>{{ _("Result") }}</h2>
+  <figure>{{ result.bar }}<figcaption class="legend"><span class="legend-item"><span class="swatch viz-s1" aria-hidden="true"></span>{{ _("weights") }}</span><span class="legend-item"><span class="swatch viz-s2" aria-hidden="true"></span>{{ _("KV cache") }}</span><span class="legend-item"><span class="swatch viz-s3" aria-hidden="true"></span>{{ _("overhead") }}</span></figcaption></figure>
+  {% set impact = p %}{% include "ai/_impact.html" %}
+  <h3>{{ _("Matching runtime parameters") }}</h3>
+  <p><code>{% for k, v in result.suggested.items() %}{{ k }}={{ v }} {% endfor %}</code></p>
+  <a class="btn" href="/admin/ai/runtimes/{{ p.runtime }}?{% for k, v in result.suggested.items() %}p_{{ k }}={{ v|urlencode }}{% if not loop.last %}&amp;{% endif %}{% endfor %}">{{ _("Open in the parameter editor") }}</a>
+</section>
+{% endif %}
+{% endblock %}

@@ -31,3 +31,5 @@ Deep read-only health checks and reports
 | `localai_verify_secret_scan_paths` | list[path] | see defaults/main.yml | Directories scanned for secret values. |
 | `localai_verify_write_reports` | bool | `true` | Write verify.json/.md and the fleet summary. |
 | `localai_verify_fail_on_error` | bool | `true` | Fail the host on a FAILED verdict. |
+| `localai_verify_api_smoke` | bool | `true` | Smoke-test the API front with local-ai api test (host token). |
+| `localai_verify_smtp` | bool | `true` | Check the SMTP relay with local-ai doctor --section smtp (EHLO, no mail). |

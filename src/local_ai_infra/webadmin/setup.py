@@ -32,6 +32,7 @@ from local_ai_infra.core.errors import (
     UsageError,
 )
 from local_ai_infra.settings.web import TLS_MODES, WebSettings, web_settings_file
+from local_ai_infra.timesync.bridge import TIME_APPLY_UNIT, time_apply_unit
 from local_ai_infra.webadmin import caddy, units
 from local_ai_infra.webadmin.security import check_password_policy
 from local_ai_infra.webadmin.stores import (
@@ -82,6 +83,8 @@ class WebSetupAnswers:
     allow_unverified_download: bool = False
     grafana_url: str | None = "http://127.0.0.1:3000"
     api_upstream: str | None = None
+    admin_mfa: str = "optional"
+    """Two-factor policy of the administrators (``web.admin_mfa``): off | optional | required."""
     pending: tuple[str, ...] = ()
     """Dry-run only: options that were not collected (the plan says so; install refuses)."""
 
@@ -107,6 +110,7 @@ class WebSetupAnswers:
                     "caddy_source": self.caddy_source,
                     "grafana_url": self.grafana_url,
                     "api_upstream": self.api_upstream,
+                    "admin_mfa": self.admin_mfa,
                 }
             )
         except ValueError as exc:
@@ -158,6 +162,7 @@ def collect_web_setup(  # noqa: PLR0915 - one linear questionnaire, kept readabl
     environ: Mapping[str, str] | None = None,
     ask: Callable[[str], str] | None = None,
     ask_secret: Callable[[str], str] | None = None,
+    admin_mfa: str | None = None,
 ) -> WebSetupAnswers:
     """Gather the answers; prompt for missing values when ``ctx.interactive``.
 
@@ -279,6 +284,8 @@ def collect_web_setup(  # noqa: PLR0915 - one linear questionnaire, kept readabl
         allow_unverified_download=allow_unverified_download,
         grafana_url=previous.grafana_url if previous else "http://127.0.0.1:3000",
         api_upstream=previous.api_upstream if previous else None,
+        # Keep the current policy (set in the console) unless one is given explicitly.
+        admin_mfa=admin_mfa or (previous.admin_mfa if previous else "optional"),
         pending=pending,
     )
     answers.settings()  # validate coherence now (ports, mode requirements)
@@ -547,6 +554,13 @@ def install_web_console(ctx: AppContext, tx: Transaction, answers: WebSetupAnswe
         ["chown", "-R", owner, str(tokens_file(ctx.paths).parent)],
         description="token store owned by the service user",
     )
+    # Secret files (SMTP, SSO, ...) and security state (CVE alerts) read by the services.
+    for sub in ("secrets", "security"):
+        tx.mkdir(ctx.paths.etc / sub, mode=0o750)
+        tx.run(
+            ["chown", owner, str(ctx.paths.etc / sub)],
+            description=f"{sub} directory owned by the service user",
+        )
 
     # Privileges and services.
     tx.write_file(
@@ -573,6 +587,8 @@ def install_web_console(ctx: AppContext, tx: Transaction, answers: WebSetupAnswe
         (units.CERT_CHECK_UNIT, units.cert_check_unit(python=sys.executable)),
         (units.CERT_CHECK_TIMER, units.cert_check_timer()),
         (units.CERT_RENEW_UNIT, units.cert_renew_unit(python=sys.executable)),
+        # Date & time page: root oneshot of the console bridge (timesync/bridge.py).
+        (TIME_APPLY_UNIT, time_apply_unit(python=sys.executable)),
     ):
         tx.write_file(ctx.paths.systemd_units / name, text.encode(), mode=0o644)
     tx.run(["systemctl", "daemon-reload"], undo=["systemctl", "daemon-reload"])

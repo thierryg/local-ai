@@ -1,0 +1,14 @@
+curl-minimal.x86_64                    7.76.1-44.el9_9.1                  baseos
+expat.x86_64                           2.5.0-9.el9_9.8                    baseos
+glib2.x86_64                           2.68.4-29.el9_9.2                  baseos
+glibc.x86_64                           2.34-290.el9_9.2                   baseos
+glibc-common.x86_64                    2.34-290.el9_9.2                   baseos
+glibc-minimal-langpack.x86_64          2.34-290.el9_9.2                   baseos
+gnupg2.x86_64                          2.3.3-6.el9_9                      baseos
+libcurl-minimal.x86_64                 7.76.1-44.el9_9.1                  baseos
+libmodulemd.x86_64                     2.13.0-3.el9_9                     baseos
+libzstd.x86_64                         1.5.5-1.el9_9.1                    baseos
+openssl.x86_64                         1:3.5.10-1.el9_9                   baseos
+openssl-fips-provider.x86_64           1:3.5.10-1.el9_9                   baseos
+openssl-libs.x86_64                    1:3.5.10-1.el9_9                   baseos
+python3.x86_64                         3.9.25-17.el9_9.1                  baseos

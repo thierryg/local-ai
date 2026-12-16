@@ -21,3 +21,9 @@ secrets/
 # Ansible IaC test tooling (local venv and Molecule/collection caches)
 tests/iac/.venv/
 tests/iac/.cache/
+
+# Ansible Vault: decrypted copies and vault password files never go to git
+ansible/inventories/*/group_vars/*/vault.yml.dec
+ansible/inventories/*/host_vars/*/vault.yml.dec
+*.vault-pass
+.vault_pass*

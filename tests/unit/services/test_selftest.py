@@ -5,7 +5,10 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 
 import pytest
 import typer
@@ -113,3 +116,70 @@ def test_cli_json_and_exit_codes(ctx: AppContext, monkeypatch: pytest.MonkeyPatc
     monkeypatch.setitem(selftest.TESTS, "redaction", broken)
     result = CliRunner().invoke(root, ["self-test", "--only", "redaction"])
     assert result.exit_code == int(ExitCode.FAILURE)
+
+
+# -- web chat ----------------------------------------------------------------------------------
+
+
+def _chat_server(verify_status: int, login_body: bytes) -> Any:
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            if self.path.startswith("/_auth/login"):
+                status, body = 200, login_body
+            elif self.path.startswith("/_auth/verify"):
+                status, body = verify_status, b""
+            else:
+                status, body = 404, b""
+            self.send_response(status)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format: str, *args: Any) -> None:
+            return
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def _chat_config(fake_root: Path, port: int) -> None:
+    config = fake_root / "etc/local-ai/config.yaml"
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text(f"chat:\n  enabled: true\n  internal_port: {port}\n")
+
+
+def test_chat_skipped_when_disabled(ctx: AppContext) -> None:
+    assert run_selftest(ctx, only=["chat"]).results[0].status == SKIP
+
+
+@pytest.mark.parametrize(
+    ("verify_status", "body", "expected"),
+    [
+        (401, b'<input type="password" name="password">', PASS),
+        (302, b'<input type="password" name="password">', PASS),
+        (200, b'<input type="password" name="password">', FAIL),  # gate open: a defect
+        (401, b"<p>maintenance</p>", FAIL),
+    ],
+)
+def test_chat_login_page_and_gate(
+    ctx: AppContext, fake_root: Path, verify_status: int, body: bytes, expected: str
+) -> None:
+    server = _chat_server(verify_status, body)
+    try:
+        _chat_config(fake_root, server.server_address[1])
+        result = run_selftest(ctx, only=["chat"]).results[0]
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert result.status == expected, result.detail
+
+
+def test_chat_service_down_fails(ctx: AppContext, fake_root: Path) -> None:
+    server = _chat_server(401, b"")
+    port = server.server_address[1]
+    server.server_close()  # nothing listens any more
+    _chat_config(fake_root, port)
+    result = run_selftest(ctx, only=["chat"]).results[0]
+    assert result.status == FAIL
+    assert "local-ai-chat.service" in result.detail

@@ -99,6 +99,52 @@ argument_specs:
         type: str
         default: ""
         description: Private key path on the host (provided mode).
+      localai_web_tls_cert_content:
+        type: str
+        default: ""
+        description: Provided-mode certificate chain (PEM), alternative to localai_web_tls_cert.
+      localai_web_tls_key_content:
+        type: str
+        default: ""
+        no_log: true
+        description: Provided-mode private key (PEM). Ansible Vault only; written 0600 and passed by path.
+      localai_web_tls_cert_path:
+        type: str
+        description: Derived; certificate path passed to the tool.
+      localai_web_tls_key_path:
+        type: str
+        description: Derived; key path passed to the tool.
+      localai_admins:
+        type: list
+        elements: dict
+        default: []
+        description: Additional console administrators, created when absent (passwords never changed afterwards by Ansible).
+        options:
+          username:
+            type: str
+            required: true
+            description: Login (lowercase).
+          password:
+            type: str
+            required: true
+            no_log: true
+            description: Initial password. Ansible Vault only; passed by a 0600 file removed right after.
+          email:
+            type: str
+            description: Alert e-mail of the administrator (CVE alerts), set with C(local-ai security alerts admin-email); applied by playbook alerts.yml.
+      localai_nvd_api_key:
+        type: str
+        default: ""
+        no_log: true
+        description: NVD API key for C(local-ai security scan). Ansible Vault only; written 0600.
+      localai_nvd_api_key_file:
+        type: path
+        description: Host file of the NVD API key (tool default path).
+      localai_secret_policy:
+        type: str
+        choices: [enforce, warn]
+        default: enforce
+        description: Secrets must come from the vault; enforce fails the preflight otherwise.
       localai_web_admin_user:
         type: str
         default: ""
@@ -108,6 +154,106 @@ argument_specs:
         default: ""
         no_log: true
         description: Console administrator password. Ansible Vault only; written 0600 and passed by file.
+      localai_chat_enabled:
+        type: bool
+        default: true
+        description:
+          - Install the web chat (C(install --chat)); false = C(install --no-chat).
+          - Only effective with localai_web_enabled (the console's Caddy publishes the chat).
+      localai_chat_frontend:
+        type: str
+        choices: [builtin, openwebui, librechat]
+        default: builtin
+        description:
+          - Chat front end. C(openwebui) and C(librechat) run in containers and need podman or docker on the host.
+          - Open WebUI's license requires keeping its branding.
+      localai_chat_port:
+        type: int
+        default: 443
+        description: HTTPS port of the chat (chat.public_port); must differ from the console, HTTP and API ports.
+      localai_chat_mfa:
+        type: str
+        choices: ["", "off", optional, required]
+        default: ""
+        description: Chat two-factor policy (chat.mfa, C(install --chat-mfa)); empty = tool default.
+      localai_admin_mfa:
+        type: str
+        choices: ["", "off", optional, required]
+        default: ""
+        description: Console administrators two-factor policy (C(install --admin-mfa)); empty = tool default.
+      localai_smtp_host:
+        type: str
+        default: ""
+        description: SMTP relay of the console (invitation and reset e-mails); empty = no SMTP.
+      localai_smtp_port:
+        type: int
+        description: SMTP port (tool default 587, 465 with tls).
+      localai_smtp_security:
+        type: str
+        choices: [starttls, tls, none]
+        default: starttls
+        description: C(none) (no TLS) is accepted by the tool only towards a loopback relay.
+      localai_smtp_user:
+        type: str
+        default: ""
+        description: SMTP user name (empty = no authentication).
+      localai_smtp_from:
+        type: str
+        default: ""
+        description: Sender address of the mails (required with localai_smtp_host).
+      localai_smtp_password:
+        type: str
+        default: ""
+        no_log: true
+        description: SMTP password. Ansible Vault only; written 0600 and passed by file.
+      localai_smtp_password_file:
+        type: path
+        description: Where role config writes the SMTP password for the installer (Ansible-owned, 0600).
+      localai_smtp_alert_recipients:
+        type: list
+        elements: str
+        default: []
+        description: Extra CVE alert recipients (shared mailboxes); empty = recipients left as set in the console.
+      localai_cve_alert_enabled:
+        type: bool
+        description: CVE alert e-mails; unset (null) = on when SMTP is enabled.
+      localai_cve_alert_min_severity:
+        type: str
+        choices: [critical, high, medium, low]
+        default: high
+        description: Lowest severity that alerts (CISA KEV findings always alert).
+      localai_cve_alert_digest:
+        type: bool
+        default: true
+        description: One e-mail per scan (false = one e-mail per finding).
+      localai_cve_alert_max_per_day:
+        type: int
+        default: 6
+        description: Alert e-mails per rolling 24 hours (1-100, checked by the tool).
+      localai_cve_alert_include_models:
+        type: bool
+        default: true
+        description: Also alert on AI models rated high or critical risk.
+      localai_timezone:
+        type: str
+        description: IANA time zone of the host (C(time.timezone)), e.g. Europe/Paris; checked against the host's zoneinfo by the preflight. null = not managed.
+      localai_ntp_enabled:
+        type: bool
+        description: Configure an NTP client (C(time.ntp.enabled)); outbound UDP 123. null = not managed.
+      localai_ntp_servers:
+        type: list
+        elements: str
+        description: NTP servers (C(time.ntp.servers)); null = distribution defaults.
+      localai_ntp_client:
+        type: str
+        choices: ["", auto, chrony, timesyncd]
+        default: ""
+        description: NTP client (C(time.ntp.client)).
+      localai_time_display:
+        type: str
+        choices: ["", server, browser]
+        default: ""
+        description: "Times shown in the consoles in the server zone or the browser zone (C(time.display))."
       localai_tuning_enabled:
         type: bool
         default: true

@@ -1,0 +1,34 @@
+# Managed by local-ai-infra (`local-ai chat setup`, front end "librechat"). Rendered from
+# systemd/ in the source tree; @...@ placeholders are substituted at install time.
+# LibreChat @VERSION@ in the official container, pinned by digest (config/chat-frontends.toml).
+# docs/architecture/web-chat.md §7.3.
+#
+# * Host network namespace: LibreChat must reach the loopback-only API front and MongoDB
+#   (@BIND@:@MONGO_PORT@), and the chat site's OpenID provider (Caddy; @ISSUER_HOST@ is mapped to
+#   127.0.0.1 when it is a DNS name). LibreChat itself binds @BIND@:@PORT@ (HOST/PORT in the env file).
+# * Login: OpenID Connect against local-ai-chat.service (/_auth/oidc), the only way in;
+#   e-mail login and registration are off. LibreChat has no trusted-header mode.
+# * Every secret (JWT secrets, CREDS_KEY/IV, MongoDB password, OpenID client secret, gateway
+#   token) is in the 0600 env file. librechat.yaml holds no secret.
+# * Runs as the image's `node` user (uid 1000); its writable directories are bind mounts.
+
+[Unit]
+Description=local-ai chat front end: LibreChat (container)
+Documentation=https://www.librechat.ai/docs
+After=network-online.target local-ai-librechat-mongodb.service local-ai-api.service local-ai-chat.service
+Wants=network-online.target
+Requires=local-ai-librechat-mongodb.service
+
+[Service]
+Type=simple
+ExecStartPre=-@ENGINE@ rm -f local-ai-librechat
+ExecStart=@ENGINE@ run --rm --name local-ai-librechat --pull never --network host @ADD_HOST@ --env-file @ENV_FILE@ --volume @CONFIG_FILE@:/app/librechat.yaml:ro,Z --volume @DATA_DIR@/uploads:/app/uploads:Z --volume @DATA_DIR@/images:/app/client/public/images:Z --volume @DATA_DIR@/logs:/app/logs:Z --volume @DATA_DIR@/ca:/app/local-ai-ca:ro,Z --cap-drop ALL --security-opt no-new-privileges @IMAGE@
+ExecStop=@ENGINE@ stop -t 20 local-ai-librechat
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=300
+NoNewPrivileges=yes
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,19 @@
+---
+# IANA time zone of localai_timezone, checked against the host's zoneinfo (check time.timezone).
+- name: Look for the time zone in the host's zoneinfo
+  ansible.builtin.stat:
+    path: "/usr/share/zoneinfo/{{ localai_timezone }}"
+  register: localai_preflight_zone
+
+- name: Evaluate the time zone
+  ansible.builtin.set_fact:
+    localai_preflight_checks: >-
+      {{ localai_preflight_checks + [{
+           'name': 'time.timezone',
+           'status': 'pass' if (localai_timezone is match('^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$')
+                                and localai_preflight_zone.stat.exists | default(false)
+                                and not localai_preflight_zone.stat.isdir | default(false)) else 'fail',
+           'detail': localai_timezone ~ (' found in /usr/share/zoneinfo' if localai_preflight_zone.stat.exists | default(false)
+                                         else ' is not an IANA time zone known to this host (e.g. Europe/Paris, UTC)')}] }}
+  when: localai_preflight_zone is not skipped
+  tags: [localai_preflight]

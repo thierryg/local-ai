@@ -1,0 +1,45 @@
+---
+# `local-ai uninstall --component C ...` (journaled; check mode = --dry-run).
+- name: Check that the installed tool provides `local-ai uninstall`
+  ansible.builtin.command:
+    argv: ["{{ localai_cli }}", uninstall, --help]
+  environment: "{{ localai_cli_environment }}"
+  register: localai_uninstall_help
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  become: true
+
+- name: Fail clearly when the command is missing
+  ansible.builtin.assert:
+    that:
+      - localai_uninstall_help.rc == 0
+    fail_msg: >-
+      the installed local-ai has no `uninstall` command; upgrade the tool (role tool) first,
+      or use the full removal (localai_uninstall_components: []).
+    quiet: true
+
+- name: Run local-ai uninstall
+  ansible.builtin.command:
+    argv: >-
+      {{ [localai_cli, '--json', '--yes', '--no-color'] + (['--dry-run'] if ansible_check_mode else [])
+         + ['uninstall']
+         + (localai_uninstall_tool_components | map('regex_replace', '^', '--component=') | list)
+         + (['--keep-data'] if localai_uninstall_keep_data | bool else []) }}
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  register: localai_uninstall_out
+  check_mode: false
+  changed_when: >-
+    not ansible_check_mode and ((localai_uninstall_out.stdout | localai.infra.cli_json).removed | default(0) | int > 0)
+  failed_when: localai_uninstall_out.rc != 0
+  become: true
+
+- name: Report the removal
+  ansible.builtin.debug:
+    msg:
+      components: "{{ localai_uninstall_tool_components }}"
+      op_id: "{{ (localai_uninstall_out.stdout | localai.infra.cli_json).op_id | default(none) }}"
+      removed: "{{ (localai_uninstall_out.stdout | localai.infra.cli_json).removed | default(0) }}"
+      kept: "{{ (localai_uninstall_out.stdout | localai.infra.cli_json).kept | default(0) }}"
+      undo: "local-ai rollback <op_id>"

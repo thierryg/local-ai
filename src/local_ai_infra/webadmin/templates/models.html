@@ -1,42 +1,42 @@
 {% extends "base.html" %}
-{% block title %}Models{% endblock %}
+{% block title %}{{ _("Models") }}{% endblock %}
 {% block content %}
-<div class="pagehead"><h1>Models</h1>
-<p class="muted">Installed models (from <code>models.lock</code>), catalog search with a memory-fit estimate, install/verify/remove as background jobs. To change the model a runtime serves, use <a href="/admin/runtimes">Runtimes</a>.</p></div>
+<div class="pagehead"><h1>{{ _("Models") }}</h1>
+<p class="muted">{{ _("Installed models (from %(file)s), catalog search with a memory-fit estimate, install/verify/remove as background jobs. To change the model a runtime serves, use <a href=\"/admin/runtimes\">Runtimes</a>.", file=m.code("models.lock")) }}</p></div>
 <section class="card" aria-labelledby="h-inst">
-  <h2 id="h-inst">Installed</h2>
+  <h2 id="h-inst">{{ _("Installed") }}</h2>
   {{ m.unavailable(installed_error) }}
   <div class="table-wrap"><table>
-    <thead><tr><th scope="col">Model</th><th scope="col">Runtime</th><th scope="col">Served alias</th><th scope="col">Size</th><th scope="col">License</th><th scope="col">Revision</th><th scope="col">Actions</th></tr></thead>
+    <thead><tr><th scope="col">{{ _("Model") }}</th><th scope="col">{{ _("Runtime") }}</th><th scope="col">{{ _("Served alias") }}</th><th scope="col">{{ _("Size") }}</th><th scope="col">{{ _("License") }}</th><th scope="col">{{ _("Revision") }}</th><th scope="col">{{ _("Actions") }}</th></tr></thead>
     <tbody>
     {% for x in installed %}
       <tr>
-        <td><strong>{{ x.id }}</strong>{% if x.id == default_model %} {{ m.status("ok", "Default") }}{% endif %}<br><span class="muted small">{{ x.repo or "" }} {{ x.format or "" }}</span></td>
+        <td><strong>{{ x.id }}</strong>{% if x.id == default_model %} {{ m.status("ok", _("Default")) }}{% endif %}<br><span class="muted small">{{ x.repo or "" }} {{ x.format or "" }}</span></td>
         <td>{{ x.runtime or "-" }}</td>
         <td><code>{{ x.alias or x.id }}</code></td>
         <td>{{ x.size_bytes|bytes }}</td>
-        <td>{{ x.license or "unknown" }}</td>
+        <td>{{ x.license or _("unknown") }}</td>
         <td><code title="{{ x.revision or '' }}">{{ (x.revision or "-")[:12] }}</code></td>
         <td class="actions">
-          {{ m.action_form("/admin/models/verify", csrf, "Verify", {"model_id": x.id}, confirm="Re-hash every file of " ~ x.id ~ "?") }}
-          {% if x.id != default_model %}{{ m.action_form("/admin/models/default", csrf, "Set default", {"model_id": x.id}, confirm="Make " ~ x.id ~ " the default model for clients?") }}{% endif %}
-          {{ m.action_form("/admin/models/remove", csrf, "Remove", {"model_id": x.id}, confirm="Remove " ~ x.id ~ " and its files?", danger=true) }}
+          {{ m.action_form("/admin/models/verify", csrf, _("Verify"), {"model_id": x.id}, confirm=_("Re-hash every file of %(model)s?", model=x.id)) }}
+          {% if x.id != default_model %}{{ m.action_form("/admin/models/default", csrf, _("Set default"), {"model_id": x.id}, confirm=_("Make %(model)s the default model for clients?", model=x.id)) }}{% endif %}
+          {{ m.action_form("/admin/models/remove", csrf, _("Remove"), {"model_id": x.id}, confirm=_("Remove %(model)s and its files?", model=x.id), danger=true) }}
         </td>
       </tr>
-    {% else %}<tr><td colspan="7" class="muted">No model installed yet. Pick one in the catalog below.</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="7" class="muted">{{ _("No model installed yet. Pick one in the catalog below.") }}</td></tr>{% endfor %}
     </tbody>
   </table></div>
 </section>
 <section class="card" aria-labelledby="h-cat">
   <div class="cardhead">
-    <h2 id="h-cat">Catalog</h2>
-    {{ m.action_form("/admin/models/refresh", csrf, "Refresh catalog", {}, confirm="Refresh the catalog from the upstream sources (network access)?") }}
+    <h2 id="h-cat">{{ _("Catalog") }}</h2>
+    {{ m.action_form("/admin/models/refresh", csrf, _("Refresh catalog"), {}, confirm=_("Refresh the catalog from the upstream sources (network access)?")) }}
   </div>
   <form method="get" action="/admin/models" role="search" class="searchbar">
-    <label for="q" class="sr-only">Search the catalog</label>
-    <input id="q" type="search" name="q" value="{{ q }}" placeholder="Search by name, family or repo" maxlength="100"
+    <label for="q" class="sr-only">{{ _("Search the catalog") }}</label>
+    <input id="q" type="search" name="q" value="{{ q }}" placeholder="{{ _("Search by name, family or repo") }}" maxlength="100"
            hx-get="/admin/partials/catalog" hx-trigger="input changed delay:400ms, search" hx-target="#catalog" hx-swap="innerHTML">
-    <button class="btn" type="submit">Search</button>
+    <button class="btn" type="submit">{{ _("Search") }}</button>
   </form>
   <div id="catalog">{% include "_catalog.html" %}</div>
 </section>

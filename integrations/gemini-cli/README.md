@@ -24,6 +24,16 @@ Gemini CLI is NOT SUPPORTED: it only accepts a Gemini-API-compatible base URL (G
 
 `local-ai clients configure gemini-cli` refuses to generate anything (exit code 3).
 
+## Install
+
+Official (vendor documentation):
+
+```bash
+npm install -g @google/gemini-cli
+```
+
+`local-ai clients install` does not handle this client: support level not-supported: Gemini CLI is NOT SUPPORTED: it only accepts a Gemini-API-compatible base URL (GOOGLE_GEMINI_BASE_URL / GOOGLE_VERTEX_BASE_URL) and cannot target the OpenAI or Anthropic endpoints served by local-ai. Nothing is generated (docs/research/clients.md §4.8, verified 2026-12-15).
+
 ## Setup steps
 
 1. **Not supported.** Gemini CLI is NOT SUPPORTED: it only accepts a Gemini-API-compatible base URL (GOOGLE_GEMINI_BASE_URL / GOOGLE_VERTEX_BASE_URL) and cannot target the OpenAI or Anthropic endpoints served by local-ai. Nothing is generated (docs/research/clients.md §4.8, verified 2026-12-15).

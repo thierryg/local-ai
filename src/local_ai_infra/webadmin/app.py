@@ -38,12 +38,19 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from local_ai_infra.core.context import AppContext
 from local_ai_infra.core.errors import LocalAIError, UsageError
+from local_ai_infra.i18n import LANGUAGE_NAMES, gettext, translate_known
+from local_ai_infra.i18n import catalog as i18n
+from local_ai_infra.i18n import web as i18n_web
+from local_ai_infra.i18n.languages import BY_CODE as LANGUAGES_BY_CODE
+from local_ai_infra.i18n.languages import SOURCE_LANGUAGE
 from local_ai_infra.settings.web import WebSettings
 from local_ai_infra.webadmin import (
+    ai,
     cert_view,
     certrenew,
     clients_view,
     inventory,
+    navigation,
     operations,
     security_view,
     ui,
@@ -87,20 +94,8 @@ SECURITY_HEADERS = {
 }
 HSTS = "max-age=31536000"
 
-NAV = (
-    ("dashboard", "Dashboard", "/admin/"),
-    ("inventory", "Inventory", "/admin/inventory"),
-    ("models", "Models", "/admin/models"),
-    ("runtimes", "Runtimes", "/admin/runtimes"),
-    ("gpu", "GPU", "/admin/gpu"),
-    ("usage", "Usage", "/admin/usage"),
-    ("clients", "Clients", "/admin/clients"),
-    ("security", "Security", "/admin/security"),
-    ("certificates", "Certificates", "/admin/certificates"),
-    ("jobs", "Jobs", "/admin/jobs"),
-    ("system", "System", "/admin/system"),
-    ("settings", "Settings", "/admin/settings"),
-)
+NAV = navigation.SIDEBAR
+"""Grouped sidebar; pages register their entries with ``navigation.register_nav``."""
 
 
 @dataclass
@@ -252,7 +247,7 @@ async def require_csrf(request: Request, principal: AdminDep) -> Principal:
             target=request.url.path,
             ip=client_ip(request),
         )
-        raise HTTPException(403, "invalid or missing CSRF token")
+        raise HTTPException(403, gettext("Invalid or missing CSRF token."))
     return principal
 
 
@@ -268,6 +263,8 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
         lifespan=_lifespan(state),
     )
     app.state.web = state
+    from local_ai_infra.webadmin import admin_mfa
+
     hosts = list(state.allowed_hosts) or [*state.settings.server_names(), "localhost", "127.0.0.1"]
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
 
@@ -275,6 +272,7 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
     templates.env.filters.update(ui.FILTERS)
     templates.env.globals["sparkline"] = lambda *a, **k: Markup(ui.sparkline(*a, **k))  # noqa: S704 - built from numbers, escaped label
     templates.env.globals["ratio"] = ui.ratio
+    i18n_web.install(templates.env, [STATIC_DIR / "js" / "admin.js", STATIC_DIR / "js" / "ai.js"])
     app.mount("/admin/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
     # -- middleware ---------------------------------------------------------------------
@@ -291,6 +289,40 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
             response.headers.setdefault("Cache-Control", "public, max-age=3600")
         else:
             response.headers.setdefault("Cache-Control", "no-store")
+        return response
+
+    time_display = i18n_web.TimeDisplay(state.ctx)
+
+    def request_language(request: Request) -> tuple[str, Any]:
+        """Language (admin preference, cookie, Accept-Language, default) and display time."""
+        session = _session_of(request)
+        name = (session.user or session.mfa_user) if session is not None else None
+        admin = state.admins.load().get(name) if name else None
+        preference = admin.language if admin is not None else None
+        lang = i18n_web.resolve(preference, request.cookies, request.headers.get("accept-language"),
+                                state.settings.default_language)  # fmt: skip
+        return lang, time_display.get()
+
+    @app.middleware("http")
+    async def language(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        if request.url.path.startswith("/admin/static/") or request.url.path == "/admin/healthz":
+            return await call_next(request)
+        try:
+            lang, (tz, display) = await run_in_threadpool(request_language, request)
+        except (LocalAIError, OSError, ValueError):
+            lang, tz, display = state.settings.default_language, dt.UTC, "server"
+        if request.url.path.startswith("/admin/api/"):
+            lang = SOURCE_LANGUAGE  # the JSON API (machine clients) stays English
+        token = i18n.set_language(lang)
+        time_tokens = i18n.set_time(tz, display)
+        try:
+            response = await call_next(request)
+        finally:
+            i18n.reset_time(time_tokens)
+            i18n.reset_language(token)
+        response.headers.setdefault("Content-Language", lang)
         return response
 
     @app.exception_handler(LoginRequired)
@@ -347,6 +379,7 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
             "cert_banner": cert_view.banner(state.certs.peek())
             if state.certs is not None and principal is not None
             else None,
+            "updates_banner": updates_banner(state.ctx) if principal is not None else None,
         }
         base.update(context)
         return templates.TemplateResponse(request, template_name, base, status_code=status_code)
@@ -362,7 +395,7 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
         try:
             return fn(), None
         except ServiceUnavailable as exc:
-            return None, f"not available: {exc.message}"
+            return None, exc.message  # shown after the "Unavailable:" lead-in of the pages
         except LocalAIError as exc:
             return None, exc.message + (f" ({exc.hint})" if exc.hint else "")
 
@@ -454,6 +487,40 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
     def healthz() -> dict[str, str]:
         return {"status": "ok"}
 
+    @app.post("/admin/language")
+    async def choose_language(request: Request) -> Response:
+        """Language selector of the header (no JavaScript needed). Signed in: CSRF-checked,
+        saved in the admin's account (``""`` = automatic); anonymous: ``lang`` cookie only."""
+        form = await form_of(request)
+        code = form.get("language", "").strip().lower()
+        if code and code not in LANGUAGES_BY_CODE:
+            raise HTTPException(400, gettext("Unknown language."))
+        session = _session_of(request)
+        user = session.user if session is not None else None
+        if session is not None and user is not None and user in state.admins.load():
+            if not constant_time_equal(form.get("csrf_token", ""), session.csrf):
+                raise HTTPException(403, gettext("Invalid or missing CSRF token."))
+
+            def save() -> None:
+                with state.ctx.transaction("web-set-language") as tx:
+                    state.admins.set_language(tx, user, code or None)
+
+            _, err = await run_in_threadpool(attempt, save)
+            state.audit.record(actor=user, action="admin.language",
+                               result="failed" if err else "ok", ip=client_ip(request),
+                               language=code or "auto")  # fmt: skip
+            if err:
+                session.flash.append(("error", err))
+        elif not i18n_web.same_origin(request.headers):
+            raise HTTPException(403, gettext("Cross-site request refused."))
+        response = RedirectResponse(_safe_next(form.get("next")), status_code=303)
+        if code:
+            i18n_web.set_cookie(response, code, secure=state.cookie_secure)
+        else:
+            response.delete_cookie(i18n_web.COOKIE, path="/", secure=state.cookie_secure,
+                                   samesite="lax")  # fmt: skip
+        return response
+
     @app.get("/admin/login", response_class=HTMLResponse)
     def login_form(request: Request, next: str | None = None) -> Response:
         session = session_of(request)
@@ -508,22 +575,39 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
 
         if session is None or not constant_time_equal(form.get("csrf_token", ""), session.csrf):
             state.audit.record(actor=username or None, action="login", result="csrf", ip=ip)
-            return fail("Your login form expired. Please try again.", 403)
+            return fail(gettext("Your login form expired. Please try again."), 403)
         keys = (f"user:{username}", f"ip:{ip}")
         wait = state.throttle.retry_after(*keys)
         if wait:
             state.audit.record(actor=username, action="login", result="locked", ip=ip)
-            return fail(f"Too many failed attempts. Try again in {wait} seconds.", 429, retry=wait)
+            return fail(
+                gettext(
+                    "Too many failed attempts. Try again in %(seconds)s seconds.", seconds=wait
+                ),
+                429,
+                retry=wait,
+            )
         ok = await run_in_threadpool(state.admins.authenticate, username, password)
         if not ok:
             locked = state.throttle.failure(*keys)
             state.audit.record(actor=username, action="login", result="failed", ip=ip)
             if locked:
                 return fail(
-                    f"Too many failed attempts. Try again in {locked} seconds.", 429, retry=locked
+                    gettext(
+                        "Too many failed attempts. Try again in %(seconds)s seconds.",
+                        seconds=locked,
+                    ),
+                    429,
+                    retry=locked,
                 )
-            return fail("Invalid user name or password.", 401)
+            return fail(gettext("Invalid user name or password."), 401)
         state.throttle.success(*keys)
+        if admin_mfa.second_factor_needed(state, username):
+            pending = admin_mfa.begin(state, session, username, nxt)
+            state.audit.record(actor=username, action="login", result="mfa-pending", ip=ip)
+            response = back("/admin/login/mfa")
+            _set_cookie(response, state, state.sessions.cookie_value(pending))
+            return response
         new = state.sessions.login(session, username)
         state.audit.record(actor=username, action="login", result="ok", ip=ip)
         response = back(nxt)
@@ -583,10 +667,10 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
         return {
             "record": record,
             "inv": inv,
-            "summary": inventory.summary(record),
+            "age": inventory.age_text(state.inventory.age(record)) if record else None,
             "sections": inventory.SECTIONS,
             "accel_groups": inventory.accelerators_by_kind(inv),
-            "age": inventory.age_text(state.inventory.age(record)) if record else None,
+            "summary": inventory.summary(record, gettext),
             "readiness": record.get("readiness") or {},
             "changes": record.get("changes") or [],
             "recent_changes": state.inventory.recent_changes(record),
@@ -689,7 +773,7 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
         if kind not in ("install", "remove", "verify", "default", "refresh") or (
             kind != "refresh" and not model_id
         ):
-            raise HTTPException(400, "invalid model action")
+            raise HTTPException(400, gettext("Invalid model action."))
         if kind == "refresh":
             jid = submit_job(
                 request,
@@ -700,12 +784,24 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
             )
             return back(f"/admin/jobs/{jid}")
         messages = {
-            "install": ("Install model", f"Download and install {model_id}?", False),
-            "remove": ("Remove model", f"Remove {model_id} and its files from the store?", True),
-            "verify": ("Verify checksums", f"Re-hash every file of {model_id}?", False),
+            "install": (
+                gettext("Install model"),
+                gettext("Download and install %(model)s?", model=model_id),
+                False,
+            ),
+            "remove": (
+                gettext("Remove model"),
+                gettext("Remove %(model)s and its files from the store?", model=model_id),
+                True,
+            ),
+            "verify": (
+                gettext("Verify checksums"),
+                gettext("Re-hash every file of %(model)s?", model=model_id),
+                False,
+            ),
             "default": (
-                "Set default model",
-                f"Make {model_id} the default model for clients?",
+                gettext("Set default model"),
+                gettext("Make %(model)s the default model for clients?", model=model_id),
                 False,
             ),
         }
@@ -724,7 +820,11 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
             audit(
                 request, p, "model.default", "failed" if err else "ok", target=model_id, error=err
             )
-            flash(p, "error" if err else "ok", err or f"Default model set to {model_id}.")
+            flash(
+                p,
+                "error" if err else "ok",
+                err or gettext("Default model set to %(model)s.", model=model_id),
+            )
             return back("/admin/models")
         job_title, work = model_job(kind, model_id)
         jid = submit_job(request, p, f"model-{kind}", job_title, work, model=model_id)
@@ -750,13 +850,29 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
         form = await form_of(request)
         action = form.get("action", "")
         if action not in RUNTIME_ACTIONS:
-            raise HTTPException(400, "invalid action")
+            raise HTTPException(400, gettext("Invalid action."))
+        titles = {
+            "start": gettext("Start %(runtime)s", runtime=name),
+            "restart": gettext("Restart %(runtime)s", runtime=name),
+            "stop": gettext("Stop %(runtime)s", runtime=name),
+        }
+        messages = {
+            "start": gettext(
+                "Start the %(runtime)s runtime? Requests in flight may fail.", runtime=name
+            ),
+            "restart": gettext(
+                "Restart the %(runtime)s runtime? Requests in flight may fail.", runtime=name
+            ),
+            "stop": gettext(
+                "Stop the %(runtime)s runtime? Requests in flight may fail.", runtime=name
+            ),
+        }
         confirm = confirm_page(
             request,
             p,
             form,
-            title=f"{action.capitalize()} {name}",
-            message=f"{action.capitalize()} the {name} runtime? Requests in flight may fail.",
+            title=titles.get(action, f"{action} {name}"),
+            message=messages.get(action, ""),
             danger=action != "start",
         )
         if confirm is not None:
@@ -777,7 +893,7 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
         form = await form_of(request)
         model_id = form.get("model_id", "").strip()
         if not model_id:
-            raise HTTPException(400, "model_id is required")
+            raise HTTPException(400, gettext("Choose a model."))
         current = await run_in_threadpool(
             attempt, lambda: state.services.runtimes.served_model(name)
         )
@@ -785,10 +901,13 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
             request,
             p,
             form,
-            title="Switch model",
-            message=(
-                f"Switch {name} from {current[0] or '(none)'} to {model_id}? The runtime "
-                "restarts; if it is not healthy afterwards the previous model is restored."
+            title=gettext("Switch model"),
+            message=gettext(
+                "Switch %(runtime)s from %(current)s to %(model)s? The runtime restarts; if it "
+                "is not healthy afterwards the previous model is restored.",
+                runtime=name,
+                current=current[0] or gettext("(none)"),
+                model=model_id,
             ),
             danger=True,
         )
@@ -815,7 +934,7 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
     def runtime_config(request: Request, name: str, p: AdminDep) -> Response:
         editor = operations.ConfigEditor(state.ctx)
         if name not in operations.RUNTIME_FIELDS:
-            raise HTTPException(404, "unknown runtime")
+            raise HTTPException(404, gettext("Unknown runtime."))
         values, err = attempt(lambda: editor.current_values(name))
         return render(
             request,
@@ -834,22 +953,24 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
         form = await form_of(request)
         editor = operations.ConfigEditor(state.ctx)
         if name not in operations.RUNTIME_FIELDS:
-            raise HTTPException(404, "unknown runtime")
+            raise HTTPException(404, gettext("Unknown runtime."))
         change, err = await run_in_threadpool(attempt, lambda: editor.propose_runtime(name, form))
         if err or change is None:
-            flash(p, "error", f"Invalid configuration: {err}")
+            flash(p, "error", gettext("Invalid configuration: %(error)s", error=err))
             audit(request, p, "runtime.config", "invalid", target=name, error=err)
             return back(f"/admin/runtimes/{name}/config")
         if not change.changed:
-            flash(p, "info", "No change.")
+            flash(p, "info", gettext("No change."))
             return back(f"/admin/runtimes/{name}/config")
         confirm = confirm_page(
             request,
             p,
             form,
-            title=f"Apply {name} configuration",
-            message="Review the change below. A backup is kept and the change is journaled; "
-            "restart the runtime to apply it.",
+            title=gettext("Apply %(runtime)s configuration", runtime=name),
+            message=gettext(
+                "Review the change below. A backup is kept and the change is journaled; "
+                "restart the runtime to apply it."
+            ),
             detail=change.diff,
         )
         if confirm is not None:
@@ -873,7 +994,10 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
         flash(
             p,
             "error" if err else "ok",
-            err or f"{name} configuration saved. Restart the runtime to apply it.",
+            err
+            or gettext(
+                "%(runtime)s configuration saved. Restart the runtime to apply it.", runtime=name
+            ),
         )
         return back("/admin/runtimes")
 
@@ -997,7 +1121,7 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
         except (UsageError, ServiceUnavailable) as exc:
             raise HTTPException(404, exc.message) from exc
         if not context["client"]["supported"]:
-            raise HTTPException(400, "this client cannot use the local server")
+            raise HTTPException(400, gettext("This client cannot use the local server."))
 
         def create() -> tuple[Any, str]:
             with state.ctx.transaction("web-token-create") as tx:
@@ -1007,7 +1131,7 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
         created, err = await run_in_threadpool(attempt, create)
         if err or created is None:
             audit(request, p, "token.create", "failed", target=label, error=err)
-            flash(p, "error", err or "token creation failed")
+            flash(p, "error", err or gettext("Token creation failed."))
             return back(f"/admin/clients/{name}")
         record, secret = created
         audit(request, p, "token.create", target=record.id, client=label, token_scope="inference")  # noqa: S106
@@ -1027,7 +1151,7 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
         files = clients_port().files(name, ep.base, chosen, token_path)
         item = next((f for f in files if str(f["index"]) == index), None)
         if item is None:
-            raise HTTPException(404, "no such generated file")
+            raise HTTPException(404, gettext("No such generated file."))
         return item
 
     def download(item: Mapping[str, Any], content: str) -> Response:
@@ -1063,12 +1187,14 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
     async def client_file_embedded(request: Request, name: str, index: str, p: CsrfDep) -> Response:
         form = await form_of(request)
         if form.get("embed") != "1":
-            raise HTTPException(400, "tick 'embed the token in the file' to embed a token")
+            raise HTTPException(
+                400, gettext("Tick 'embed the token in the file' to embed a token.")
+            )
         secret = form.get("token", "")
         record = state.tokens.match(secret, "inference") if secret else None
         if record is None or not (record.client == name or record.client.startswith(name + " ")):
             audit(request, p, "client.download", "denied", target=name, embed=True)
-            raise HTTPException(403, "the token is not an active token of this client")
+            raise HTTPException(403, gettext("The token is not an active token of this client."))
         path = _clean_token_path(form.get("token_path")) or DEFAULT_WORKSTATION_TOKEN
         if index == "token":
             item: dict[str, Any] = {
@@ -1106,7 +1232,9 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
             else (ep.models[0] if ep.models else "")
         )
         if not model:
-            raise HTTPException(400, "no model is served: install and serve a model first")
+            raise HTTPException(
+                400, gettext("No model is served: install and serve a model first.")
+            )
         port = clients_port()
 
         def work(job: JobHandle) -> None:
@@ -1147,7 +1275,7 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
         created, err = await run_in_threadpool(attempt, create)
         if err or created is None:
             audit(request, p, "token.create", "failed", target=client, error=err)
-            flash(p, "error", err or "token creation failed")
+            flash(p, "error", err or gettext("Token creation failed."))
             return back("/admin/clients")
         record, secret = created
         audit(request, p, "token.create", target=record.id, client=client, token_scope=scope)
@@ -1168,8 +1296,8 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
             request,
             p,
             form,
-            title="Revoke token",
-            message=f"Revoke token {token_id}? Clients using it stop working.",
+            title=gettext("Revoke token"),
+            message=gettext("Revoke token %(id)s? Clients using it stop working.", id=token_id),
             danger=True,
         )
         if confirm is not None:
@@ -1182,7 +1310,7 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
 
         _, err = await run_in_threadpool(attempt, revoke)
         audit(request, p, "token.revoke", "failed" if err else "ok", target=token_id, error=err)
-        flash(p, "error" if err else "ok", err or f"Token {token_id} revoked.")
+        flash(p, "error" if err else "ok", err or gettext("Token %(id)s revoked.", id=token_id))
         return back("/admin/clients")
 
     # -- security: CVE scan, AI model checks, SBOM -------------------------------------------
@@ -1289,7 +1417,7 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
         try:
             data = path.read_bytes()
         except OSError as exc:
-            raise HTTPException(404, "SBOM file missing on the server") from exc
+            raise HTTPException(404, gettext("SBOM file missing on the server.")) from exc
         audit(
             request, p, "sbom.download", target=sbom, format=row["format"], sha256=row.get("sha256")
         )
@@ -1311,8 +1439,8 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
             request,
             p,
             form,
-            title="Delete SBOM",
-            message=f"Delete the SBOM {sbom} from the server?",
+            title=gettext("Delete SBOM"),
+            message=gettext("Delete the SBOM %(sbom)s from the server?", sbom=sbom),
             danger=True,
         )
         if confirm is not None:
@@ -1325,7 +1453,7 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
 
         _, err = await run_in_threadpool(attempt, delete)
         audit(request, p, "sbom.delete", "failed" if err else "ok", target=sbom, error=err)
-        flash(p, "error" if err else "ok", err or f"SBOM {sbom} deleted.")
+        flash(p, "error" if err else "ok", err or gettext("SBOM %(sbom)s deleted.", sbom=sbom))
         return back("/admin/security?tab=sbom")
 
     @app.post("/admin/security/suppressions")
@@ -1334,16 +1462,19 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
         try:
             values = security_view.validate_suppression(form, dt.datetime.now(dt.UTC).date())
         except UsageError as exc:
-            flash(p, "error", exc.message)
+            flash(p, "error", translate_known(exc.message))
             return back("/admin/security?tab=suppressions")
         confirm = confirm_page(
             request,
             p,
             form,
-            title="Suppress a vulnerability",
-            message=(
-                f"Suppress {values['vuln_id']} for {values['component']} until "
-                f"{values['expires']}? It disappears from the totals until then."
+            title=gettext("Suppress a vulnerability"),
+            message=gettext(
+                "Suppress %(vuln)s for %(component)s until %(expires)s? It disappears from the "
+                "totals until then.",
+                vuln=values["vuln_id"],
+                component=values["component"],
+                expires=values["expires"],
             ),
             danger=True,
         )
@@ -1366,7 +1497,11 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
             justification=values["justification"],
             error=err,
         )
-        flash(p, "error" if err else "ok", err or f"{values['vuln_id']} suppressed.")
+        flash(
+            p,
+            "error" if err else "ok",
+            err or gettext("%(vuln)s suppressed.", vuln=values["vuln_id"]),
+        )
         return back("/admin/security?tab=suppressions")
 
     # -- jobs ----------------------------------------------------------------------------
@@ -1384,7 +1519,7 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
     def job_page(request: Request, job_id: str, p: AdminDep) -> Response:
         job = state.jobs.get(job_id)
         if job is None:
-            raise HTTPException(404, "unknown job")
+            raise HTTPException(404, gettext("Unknown job."))
         template = "_job_status.html" if request.headers.get("hx-request") else "job.html"
         return render(request, template, p, page="jobs", job=job.to_dict())
 
@@ -1392,7 +1527,11 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
     async def job_cancel(request: Request, job_id: str, p: CsrfDep) -> Response:
         ok = state.jobs.cancel(job_id)
         audit(request, p, "job.cancel", "ok" if ok else "noop", target=job_id)
-        flash(p, "ok" if ok else "info", "Cancellation requested." if ok else "Job is not running.")
+        flash(
+            p,
+            "ok" if ok else "info",
+            gettext("Cancellation requested.") if ok else gettext("Job is not running."),
+        )
         return back(f"/admin/jobs/{job_id}")
 
     # -- system ----------------------------------------------------------------------------
@@ -1468,42 +1607,57 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
         form = await form_of(request)
         site = form.get("site", "console")
         if site not in ("console", "api"):
-            raise HTTPException(400, "site: console or api")
+            raise HTTPException(400, gettext("Unknown site (console or api)."))
         force = form.get("force") == "1"
         port = cert_port()
         if state.settings.tls_mode != "letsencrypt":
-            raise HTTPException(400, f"tls_mode={state.settings.tls_mode}: nothing to renew")
+            raise HTTPException(
+                400,
+                gettext("Nothing to renew with tls_mode=%(mode)s.", mode=state.settings.tls_mode),
+            )
         warnings, _ = attempt(port.preflight)
         detail = "\n".join(
             [
-                "Caddy renews automatically; use this only if renewal is overdue or the "
-                "certificate must be replaced now.",
+                gettext(
+                    "Caddy renews automatically; use this only if renewal is overdue or the "
+                    "certificate must be replaced now."
+                ),
                 "",
                 *(
                     [
-                        "FORCED: the stored certificate is backed up and removed, Caddy is "
-                        "restarted and must obtain a new one; the old one is restored if the new "
-                        "certificate is not served.",
-                        certrenew.RATE_LIMIT_NOTES,
+                        gettext(
+                            "FORCED: the stored certificate is backed up and removed, Caddy is "
+                            "restarted and must obtain a new one; the old one is restored if the "
+                            "new certificate is not served."
+                        ),
+                        gettext(certrenew.RATE_LIMIT_NOTES),
                     ]
                     if force
                     else [
-                        "Caddy is restarted (a few seconds of downtime) and renews the "
-                        "certificate at start-up if it is in its renewal window."
+                        gettext(
+                            "Caddy is restarted (a few seconds of downtime) and renews the "
+                            "certificate at start-up if it is in its renewal window."
+                        )
                     ]
                 ),
                 "",
-                certrenew.STAGING_NOTE,
-                *[f"pre-flight: {w}" for w in (warnings or [])],
+                gettext(certrenew.STAGING_NOTE),
+                *[gettext("pre-flight: %(warning)s", warning=w) for w in (warnings or [])],
             ]
         )
         page = confirm_page(
             request,
             p,
             form,
-            title=f"{'Force renewal' if force else 'Renew'} of the {site} certificate",
-            message=f"Restart Caddy so that the certificate of {state.settings.server_names()[0]} "
-            "is renewed now?",
+            title=(
+                gettext("Force renewal of the %(site)s certificate", site=site)
+                if force
+                else gettext("Renewal of the %(site)s certificate", site=site)
+            ),
+            message=gettext(
+                "Restart Caddy so that the certificate of %(name)s is renewed now?",
+                name=state.settings.server_names()[0],
+            ),
             danger=force,
             detail=detail,
         )
@@ -1522,20 +1676,32 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
     @app.post("/admin/certificates/upload")
     async def certificates_upload(request: Request, p: CsrfDep) -> Response:
         if state.settings.tls_mode != "provided":
-            raise HTTPException(400, "uploads apply to tls_mode=provided only")
+            raise HTTPException(400, gettext("Uploads apply to tls_mode=provided only."))
         form = await request.form()
         if form.get("confirmed") != "1":
-            flash(p, "error", "Tick the confirmation box: Caddy is restarted.")
+            flash(p, "error", gettext("Tick the confirmation box: Caddy is restarted."))
             return back("/admin/certificates")
         parts: dict[str, bytes] = {}
         for name in ("cert", "key"):
             item = form.get(name)
             if item is None or isinstance(item, str):
-                flash(p, "error", f"missing {name} file")
+                flash(
+                    p,
+                    "error",
+                    gettext("Missing certificate file.")
+                    if name == "cert"
+                    else gettext("Missing private key file."),
+                )
                 return back("/admin/certificates")
             data = await item.read(certrenew.MAX_PEM_BYTES + 1)
             if len(data) > certrenew.MAX_PEM_BYTES:
-                flash(p, "error", f"{name}: larger than 256 KiB")
+                flash(
+                    p,
+                    "error",
+                    gettext("Certificate file larger than 256 KiB.")
+                    if name == "cert"
+                    else gettext("Private key file larger than 256 KiB."),
+                )
                 return back("/admin/certificates")
             parts[name] = data
         port = cert_port()
@@ -1544,7 +1710,7 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
         )
         if err:
             audit(request, p, "cert.upload", "rejected", error=err)
-            flash(p, "error", f"Certificate rejected: {err}")
+            flash(p, "error", gettext("Certificate rejected: %(error)s", error=err))
             return back("/admin/certificates")
         actor = p.user
 
@@ -1561,32 +1727,57 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
         )
         return back(f"/admin/jobs/{jid}")
 
+    def _credentials_view() -> Any:
+        from local_ai_infra.webadmin import (
+            credentials_view,
+        )  # lazy: credentials_view imports this module
+
+        return credentials_view
+
     # -- settings ------------------------------------------------------------------------
     @app.get("/admin/settings", response_class=HTMLResponse)
     def settings_page(request: Request, p: AdminDep) -> Response:
+        admins = state.admins.load()
+        me = admins.get(p.user)
+        console_default = state.settings.default_language
+        try:
+            chat_default: str | None = state.ctx.settings.chat.default_language
+        except (AttributeError, LocalAIError, OSError, ValueError):
+            chat_default = None
         return render(
             request,
             "settings.html",
             p,
             page="settings",
-            admins=sorted(state.admins.load()),
+            admins=sorted(admins),
+            admin_language=(me.language if me is not None else None) or "",
+            console_default_language=console_default,
+            console_default_language_name=LANGUAGE_NAMES.get(console_default, console_default),
+            chat_default_language=chat_default,
+            chat_default_language_name=LANGUAGE_NAMES.get(chat_default or "", chat_default),
             url=state.settings.public_url(),
+            **admin_mfa.settings_context(state, p.user),
+            **_credentials_view().settings_context(state, p.user),
         )
 
     @app.post("/admin/settings/password", response_class=HTMLResponse)
     async def change_password(request: Request, p: CsrfDep) -> Response:
         form = await form_of(request)
         if p.via != "session":
-            raise HTTPException(403, "password changes need an interactive session")
+            raise HTTPException(403, gettext("Password changes need an interactive session."))
         current, new, again = form.get("current", ""), form.get("new", ""), form.get("confirm", "")
         ok = await run_in_threadpool(state.admins.authenticate, p.user, current)
-        problems = [] if ok else ["current password is wrong"]
+        problems = [] if ok else [gettext("current password is wrong")]
         if new != again:
-            problems.append("the two new passwords differ")
+            problems.append(gettext("the two new passwords differ"))
         problems += check_password_policy(p.user, new)
         if problems:
             audit(request, p, "admin.password", "rejected", target=p.user)
-            flash(p, "error", "Password not changed: " + "; ".join(problems) + ".")
+            flash(
+                p,
+                "error",
+                gettext("Password not changed: %(problems)s.", problems="; ".join(problems)),
+            )
             return back("/admin/settings")
 
         def save() -> bool:
@@ -1601,9 +1792,11 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
         flash(
             p,
             "error" if err else "ok",
-            err or "Password changed. Other sessions of this account were closed.",
+            err or gettext("Password changed. Other sessions of this account were closed."),
         )
         return back("/admin/settings")
+
+    admin_mfa.register(app, state, render=render, confirm_page=confirm_page)
 
     # -- JSON API ------------------------------------------------------------------------
     def api_call(fn: Callable[[], Any]) -> Any:
@@ -1825,11 +2018,56 @@ def create_app(state: WebState) -> FastAPI:  # noqa: PLR0915 - route table
         audit(request, p, "token.revoke", target=token_id)
         return {"token": record.public()}
 
+    from local_ai_infra.webadmin import chat_users_view, credentials_view, guide_view, smtp_view
+
+    chat_ops = chat_users_view.register(app, state, render=render, confirm_page=confirm_page)
+    credentials_view.register(app, state, render=render, confirm_page=confirm_page, chat=chat_ops)
+    smtp_view.register(app, state, render=render)
+    guide_view.register(app, state, render=render)
+    ai.register(app, state, render=render, confirm_page=confirm_page, submit_job=submit_job)
+    from local_ai_infra.webadmin import updates_view  # OS updates (/admin/updates)
+
+    updates_view.register(
+        app, state, render=render, confirm_page=confirm_page, submit_job=submit_job
+    )
+    from local_ai_infra.webadmin import time_view  # Date & time page (timesync)
+
+    time_view.register(app, state, render=render, confirm_page=confirm_page,
+                       submit_job=submit_job, templates=templates)  # fmt: skip
+    from local_ai_infra.webadmin import component_updates_view  # Models & components page
+
+    component_updates_view.register(app, state, render=render, confirm_page=confirm_page,
+                                    submit_job=submit_job)  # fmt: skip
     return app
 
 
 DEFAULT_WORKSTATION_TOKEN = "/home/YOUR_USER/.config/local-ai/token"  # noqa: S105 - a path
 _TOKEN_PATH_RE = re.compile(r"^/[A-Za-z0-9._/-]{1,255}$")
+
+
+def updates_banner(ctx: AppContext) -> dict[str, Any] | None:
+    """Global OS-updates regression banner (``updates.status.banner``), never fatal.
+
+    The message is translated when it is a catalog key (with its ``params`` when given);
+    a composed diagnostic stays as is. Any failure only drops the banner."""
+    try:
+        from local_ai_infra.updates import status as updates_status
+
+        found = updates_status.banner(ctx)
+        if not found or not found.get("message"):
+            return None
+        message = str(found["message"])
+        params = found.get("params")
+        text = gettext(message, **params) if isinstance(params, dict) else translate_known(message)
+        href = str(found.get("href") or "/admin/updates")
+        return {
+            "kind": "warn" if found.get("kind") == "warn" else "error",
+            "level": str(found.get("level") or "CRITICAL"),
+            "message": text,
+            "href": href if href.startswith("/admin/") else "/admin/updates",
+        }
+    except Exception:  # noqa: BLE001 - a banner must never break a page
+        return None
 
 
 def _clean_token_path(value: str | None) -> str | None:
@@ -1838,7 +2076,9 @@ def _clean_token_path(value: str | None) -> str | None:
         return None
     value = value.strip()
     if not _TOKEN_PATH_RE.match(value) or ".." in value.split("/"):
-        raise HTTPException(400, "token file path: absolute path, letters/digits/._-/ only")
+        raise HTTPException(
+            400, gettext("Token file path: absolute path, letters/digits/._-/ only.")
+        )
     return value
 
 

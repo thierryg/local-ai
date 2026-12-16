@@ -24,9 +24,12 @@ def test_htmx_sri_matches_vendored_file() -> None:
 
 
 def test_templates_have_no_inline_script_or_style() -> None:
-    for template in (PKG / "templates").glob("*.html"):
+    for template in (PKG / "templates").rglob("*.html"):  # includes templates/ai/
         text = template.read_text()
-        assert not re.search(r"<script(?![^>]*\bsrc=)", text), template.name
+        # External scripts only; the JSON data block of the translations is never executed.
+        assert not re.search(r'<script(?![^>]*\bsrc=)(?! type="application/json")', text), (
+            template.name
+        )
         assert "<style" not in text, template.name
         assert " style=" not in text, template.name
         assert not re.search(r"\son[a-z]+=", text), template.name  # no inline handlers

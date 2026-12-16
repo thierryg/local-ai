@@ -1,0 +1,10 @@
+Name                   Type     Severity                             Package              Issued
+FEDORA-2026-24d28067b1 security Important     krb5-libs-1.22.3-1.fc44.x86_64 2026-12-02 01:37:08
+FEDORA-2026-3ba6e77d46 security Moderate          curl-8.18.0-17.fc44.x86_64 2026-12-10 01:00:22
+FEDORA-2026-3ba6e77d46 security Moderate       libcurl-8.18.0-17.fc44.x86_64 2026-12-10 01:00:22
+FEDORA-2026-450395b11f security Important          pcre2-10.49-1.fc44.x86_64 2026-11-08 17:08:54
+FEDORA-2026-450395b11f security Important   pcre2-syntax-10.49-1.fc44.noarch 2026-11-08 17:08:54
+FEDORA-2026-69eed7f7f3 security Important        libzstd-1.6.0-1.fc44.x86_64 2026-11-27 02:03:01
+FEDORA-2026-69eed7f7f3 security Important           zstd-1.6.0-1.fc44.x86_64 2026-11-27 02:03:01
+FEDORA-2026-7f01dfa506 security Moderate    rpm-sequoia-1.10.3-2.fc44.x86_64 2026-12-03 01:44:40
+FEDORA-2026-95f1a4f58d security Important   sqlite-libs-3.51.2-3.fc44.x86_64 2026-11-25 01:47:11

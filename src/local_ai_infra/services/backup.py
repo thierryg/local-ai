@@ -27,11 +27,40 @@ Scope
                                        and ``runtime-cache`` are not archived; ``models/`` only
                                        with ``--include-models`` (never ``.incomplete``/``.trash``)
 ``var/lib/local-ai-caddy/``            certificates issued by Caddy (keys are secrets)
+``etc/local-ai/chat/``                 web chat: ``users.json`` (password hashes, secret), session
+                                       key, front-end secrets; gateway and personal tokens live
+                                       in ``etc/local-ai/tokens/``
+``var/lib/local-ai/chat/``             web chat data: built-in history (``history.db``) and the
+                                       third-party front ends' data directories
+``var/lib/local-ai/updates/``          automatic OS updates: ``state.json`` and the run reports
+                                       (``history/``); caches (``changelogs/``) and request
+                                       queues are not archived. Time settings are the ``time:``
+                                       section of ``config.yaml`` (the host's ``/etc/localtime``
+                                       and NTP client files are never archived)
+``var/lib/local-ai/components/``       model/component updates: ``updates.json`` (history of
+                                       pins applied, rolled back) and the check cache; the
+                                       console's ``web/component-requests/`` are not archived
 ``etc/systemd/system/``                ``local-ai*.service|timer|socket`` and ``*.d/*local-ai*``
                                        drop-ins (for example ``ollama.service.d/50-local-ai.conf``)
 =====================================  ========================================================
 
 Binaries under ``/opt/local-ai`` and caches are never archived: they are re-installed from pins.
+
+Web chat consistency
+--------------------
+Live databases are never copied file by file:
+
+* SQLite databases under ``var/lib/local-ai/chat/`` (built-in ``history.db`` in WAL mode, Open
+  WebUI's ``webui.db``) are archived from an online snapshot made with SQLite's backup API
+  (consistent, no downtime); ``-wal``/``-shm``/``-journal`` side files are not archived.
+* A third-party front end (``openwebui``, ``librechat`` and its MongoDB) is **stopped** while
+  the archive is written (its units from the chat plan, only those active), then started
+  again, even when the backup fails: a short chat outage, documented in
+  ``docs/operations/backup.md``. MongoDB files copied while ``mongod`` runs are not a backup.
+
+Restore keeps chat accounts and credentials together: when ``--only`` selects
+``etc/local-ai/chat/users.json`` or ``etc/local-ai/tokens/api-tokens.json`` (personal tokens
+are owned by chat users), both are restored (see :data:`COUPLED`).
 
 Secrets
 -------
@@ -52,6 +81,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import importlib
 import io
 import json
 import os
@@ -59,12 +89,13 @@ import posixpath
 import re
 import shutil
 import socket
+import sqlite3
 import stat
 import tarfile
 import tempfile
 import time
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import IO, Any
 
@@ -73,6 +104,7 @@ from local_ai_infra.core.context import AppContext
 from local_ai_infra.core.errors import (
     ApplyError,
     IntegrityError,
+    LocalAIError,
     PermissionDeniedError,
     PrecheckError,
     ResourceError,
@@ -85,13 +117,43 @@ FORMAT = 1
 MANIFEST = "MANIFEST.json"
 DEFAULT_KEEP = 10
 ARCHIVE_RE = re.compile(r"^local-ai-backup-\d{8}T\d{6}Z(?:-\d+)?\.tar\.gz(?:\.age|\.gpg)?$")
-CATEGORIES = ("config", "tokens", "state", "runtime", "monitoring", "web", "models")
+CATEGORIES = ("config", "tokens", "state", "runtime", "monitoring", "web", "chat", "models")
 ENCRYPTIONS = ("none", "age", "gpg")
 
 # Archived trees, relative to the installation root.
 ETC = "etc/local-ai"
 STATE = "var/lib/local-ai"
 CADDY_STATE = "var/lib/local-ai-caddy"
+CHAT_ETC = f"{ETC}/chat"
+CHAT_STATE = f"{STATE}/chat"
+CHAT_USERS = f"{CHAT_ETC}/users.json"
+API_TOKENS = f"{ETC}/tokens/api-tokens.json"
+COUPLED: tuple[frozenset[str], ...] = (frozenset({CHAT_USERS, API_TOKENS}),)
+"""Members restored together (personal API tokens belong to chat users, C-9)."""
+SECRET_FILES = frozenset(
+    {
+        f"{ETC}/web/admins.json",
+        f"{ETC}/web/admins-mfa.json",  # console admins' TOTP secrets
+        f"{ETC}/web/session.key",
+        CHAT_USERS,  # password hashes
+        f"{CHAT_ETC}/links.json",  # invitation / reset link digests
+        f"{CHAT_ETC}/mfa.json",  # chat users' TOTP secrets
+    }
+)
+"""Credentials besides ``tokens/``, ``secrets/`` (SMTP password) and the name patterns."""
+GROUP_READABLE_SECRETS = frozenset({CHAT_USERS})
+"""Secrets restored 0640 (read by the service group), not 0600."""
+SERVICE_OWNED = (
+    f"{CHAT_ETC}/", f"{CHAT_STATE}/", API_TOKENS, f"{ETC}/web/", f"{ETC}/secrets/",
+    f"{ETC}/security/nvd-api-key", f"{ETC}/security/github-token",
+    f"{STATE}/security/",  # scan reports, cve-alerts.json (0640): console and scan timer
+)  # fmt: skip
+"""Written by the console / chat service (service account): ownership restored to it."""
+SQLITE_SUFFIXES = (".db", ".sqlite", ".sqlite3")
+SQLITE_SIDE_FILES = ("-wal", "-shm", "-journal")
+CHAT_UNIT_RE = re.compile(r"^local-ai-(?:chat|openwebui|librechat)[A-Za-z0-9_.@-]*\.service$")
+"""local-ai-chat.service and the third-party front ends' units (Open WebUI, LibreChat,
+LibreChat's MongoDB)."""
 UNITS = "etc/systemd/system"
 SCOPE = (ETC, STATE, CADDY_STATE, UNITS)
 # Large or re-creatable data under the state directory (monitoring databases, caches).
@@ -99,6 +161,11 @@ STATE_EXCLUDED = frozenset(
     {"loki", "grafana", "prometheus", "alertmanager", "alloy", "runtime-cache"}
 )
 MODELS_EXCLUDED = frozenset({".incomplete", ".trash"})
+# Transient data of the updates and time subsystems (caches, console request queues).
+NESTED_EXCLUDED: dict[str, frozenset[str]] = {
+    "updates": frozenset({"changelogs", "requests"}),
+    "web": frozenset({"time-requests", "update-requests", "component-requests"}),
+}
 UNIT_FILE_RE = re.compile(r"^local-ai[A-Za-z0-9:_.@-]*\.(?:service|timer|socket|path)$")
 WEB_UNITS = frozenset({"local-ai-web.service", "local-ai-caddy.service"})
 RUNTIME_UNIT_RE = re.compile(
@@ -123,15 +190,19 @@ def is_secret(rel: str) -> bool:
     name = posixpath.basename(rel).lower()
     if rel.startswith(f"{ETC}/tokens/"):
         return True
-    if rel in (f"{ETC}/web/admins.json", f"{ETC}/web/session.key"):
+    if rel in SECRET_FILES or rel.startswith(f"{ETC}/secrets/"):
         return True
     if name.endswith((".env", ".token", ".key")) or (name.endswith(".pem") and "key" in name):
         return True
-    return any(word in name for word in ("password", "passwd", "secret", "hf_token", "hf-token"))
+    words = ("password", "passwd", "secret", "hf_token", "hf-token", "api-key", "api_key",
+             "github-token")  # fmt: skip
+    return any(word in name for word in words)
 
 
 def category_of(rel: str, secret: bool | None = None) -> str:
     """Restore category of a member path (see ``backup restore --only``)."""
+    if rel == CHAT_USERS:  # secret, but restored with the chat (and api-tokens.json, COUPLED)
+        return "chat"
     if is_secret(rel) if secret is None else secret:
         return "tokens"
     if rel.startswith(f"{STATE}/models/"):
@@ -140,6 +211,8 @@ def category_of(rel: str, secret: bool | None = None) -> str:
         unit = rel[len(UNITS) + 1 :].split("/", 1)[0]
         if unit in WEB_UNITS:
             return "web"
+        if CHAT_UNIT_RE.match(unit):
+            return "chat"
         if MONITORING_UNIT_RE.match(unit):
             return "monitoring"
         if RUNTIME_UNIT_RE.match(unit):
@@ -147,6 +220,8 @@ def category_of(rel: str, secret: bool | None = None) -> str:
         return "config"
     if rel.startswith(f"{ETC}/monitoring/"):
         return "monitoring"
+    if rel.startswith((f"{CHAT_ETC}/", f"{CHAT_STATE}/", f"{ETC}/caddy/conf.d/chat")):
+        return "chat"
     if rel.startswith((f"{ETC}/caddy/", f"{ETC}/web/", f"{STATE}/web/", f"{CADDY_STATE}/")):
         return "web"
     if rel == f"{ETC}/web.yaml":
@@ -394,6 +469,10 @@ def collect(ctx: AppContext, *, include_models: bool, skipped: list[str]) -> lis
     def skip_dir(path: Path) -> bool:
         if path.parent == state and path.name in STATE_EXCLUDED:
             return True
+        if path.parent.parent == state and path.name in NESTED_EXCLUDED.get(
+            path.parent.name, frozenset()
+        ):
+            return True
         if path == models and not include_models:
             return True
         return path.parent == models and path.name in MODELS_EXCLUDED
@@ -415,6 +494,9 @@ def collect(ctx: AppContext, *, include_models: bool, skipped: list[str]) -> lis
     result: list[Candidate] = []
     for path in paths:
         rel = _rel(ctx, path)
+        if _sqlite_side_file(rel):
+            ctx.console.verbose(f"not archived (SQLite side file, snapshot used): {rel}")
+            continue
         try:
             st = path.lstat()
         except OSError as exc:
@@ -436,6 +518,127 @@ def collect(ctx: AppContext, *, include_models: bool, skipped: list[str]) -> lis
             skipped.append(rel)
             ctx.console.verbose(f"skipped special file: {rel}")
     return result
+
+
+# --------------------------------------------------------------------------------------------
+# Web chat: consistent copies of live data
+# --------------------------------------------------------------------------------------------
+
+
+def _chat_sqlite(rel: str) -> bool:
+    return rel.startswith(f"{CHAT_STATE}/") and rel.endswith(SQLITE_SUFFIXES)
+
+
+def _sqlite_side_file(rel: str) -> bool:
+    return any(rel.endswith(side) and _chat_sqlite(rel[: -len(side)]) for side in SQLITE_SIDE_FILES)
+
+
+def _sqlite_snapshot(source: Path, target: Path) -> None:
+    """Consistent copy of a live SQLite database (backup API, read-only source).
+
+    The source is opened read-only so root never creates ``-wal``/``-shm`` files the service
+    account could not open afterwards. Without a ``-wal`` file no write is in progress and a
+    plain copy is consistent: used when SQLite refuses the read-only open."""
+    try:
+        src = sqlite3.connect(f"{source.as_uri()}?mode=ro", uri=True)
+        try:
+            dst = sqlite3.connect(target)
+            try:
+                src.backup(dst)
+            finally:
+                dst.close()
+        finally:
+            src.close()
+    except sqlite3.Error as exc:
+        if Path(f"{source}-wal").exists():
+            raise ApplyError(
+                f"cannot snapshot {source}: {exc}",
+                hint="stop the chat service ('systemctl stop local-ai-chat.service') and retry",
+            ) from exc
+        target.unlink(missing_ok=True)
+        shutil.copyfile(source, target)
+    os.chmod(target, 0o600)
+
+
+def snapshot_sqlite(ctx: AppContext, files: Sequence[Candidate], workdir: Path) -> list[Candidate]:
+    """Replace the chat's SQLite databases by online snapshots taken in ``workdir``."""
+    result: list[Candidate] = []
+    for index, cand in enumerate(files):
+        if cand.kind != "file" or not _chat_sqlite(cand.rel):
+            result.append(cand)
+            continue
+        target = workdir / f"{index}-{cand.path.name}"
+        _sqlite_snapshot(cand.path, target)
+        ctx.console.verbose(f"{cand.rel}: online SQLite snapshot")
+        result.append(replace(cand, path=target, size=target.stat().st_size))
+    return result
+
+
+def chat_units_to_stop(ctx: AppContext) -> list[str]:
+    """Units of a third-party chat front end (container + database) to stop during a backup.
+
+    From the chat plan (``webchat.deploy.plan_chat``); when it is unavailable, the installed
+    front-end units (:data:`CHAT_UNIT_RE`). ``builtin`` needs none (SQLite snapshot)."""
+    try:
+        chat = ctx.settings.chat
+    except LocalAIError:
+        return []
+    if not chat.enabled or chat.frontend == "builtin":
+        return []
+    units: list[str] = []
+    try:
+        deploy: Any = importlib.import_module("local_ai_infra.webchat.deploy")  # optional
+        plan = deploy.plan_chat(ctx, chat, None)
+        units = list(plan.units)
+        for directory in plan.data_dirs:
+            rel = _rel(ctx, ctx.paths.root / str(directory).lstrip("/"))
+            if not in_scope(rel):
+                ctx.console.warn(f"chat data {directory} is outside the backup scope")
+    except (ImportError, LocalAIError) as exc:
+        ctx.console.verbose(f"chat plan unavailable ({exc}); using the installed units")
+        directory = ctx.paths.systemd_units
+        if directory.is_dir():
+            # Application before its database (local-ai-librechat before -mongodb).
+            units = sorted(
+                (
+                    p.name
+                    for p in directory.iterdir()
+                    if CHAT_UNIT_RE.match(p.name) and p.name != "local-ai-chat.service"
+                ),
+                key=lambda name: (len(name), name),
+            )
+    # local-ai-chat.service keeps running: its SQLite history is snapshotted online.
+    return [
+        u for u in units if u != "local-ai-chat.service" and (ctx.paths.systemd_units / u).exists()
+    ]
+
+
+@contextlib.contextmanager
+def chat_quiesced(ctx: AppContext) -> Iterator[list[str]]:
+    """Stop the active third-party chat units, start them again afterwards (even on error)."""
+    stopped: list[str] = []
+    try:
+        if systemd_available(ctx):
+            for unit in chat_units_to_stop(ctx):
+                state = ctx.cmd.run(
+                    ["systemctl", "is-active", unit], mutating=False, check=False, timeout=10
+                ).stdout.strip()
+                if state != "active":
+                    continue
+                ctx.cmd.run(
+                    ["systemctl", "stop", unit], timeout=120, hint=f"journalctl -u {unit} -e"
+                )
+                stopped.append(unit)
+        if stopped:
+            ctx.console.info(f"chat front end stopped during the backup: {', '.join(stopped)}")
+        yield stopped
+    finally:
+        for unit in reversed(stopped):
+            result = ctx.cmd.run(["systemctl", "start", unit], check=False, timeout=120)
+            if result.ok:
+                ctx.console.ok(f"{unit} started again")
+            else:
+                ctx.console.fail(f"{unit} did not start again", hint=f"journalctl -u {unit} -e")
 
 
 # --------------------------------------------------------------------------------------------
@@ -555,6 +758,15 @@ def create_backup(ctx: AppContext, opts: CreateOptions) -> CreateReport:
                 f"{output} is inside the backed-up tree", hint="choose another --output directory"
             )
     ctx.require_root("local-ai backup create")
+    if ctx.dry_run:
+        for unit in chat_units_to_stop(ctx):
+            ctx.console.dry(f"would stop {unit} while the archive is written (chat data)")
+        return _create(ctx, opts, output, encryption)
+    with chat_quiesced(ctx):
+        return _create(ctx, opts, output, encryption)
+
+
+def _create(ctx: AppContext, opts: CreateOptions, output: Path, encryption: str) -> CreateReport:
     skipped: list[str] = []
     files = collect(ctx, include_models=opts.include_models, skipped=skipped)
     if opts.exclude_secrets:
@@ -601,9 +813,12 @@ def create_backup(ctx: AppContext, opts: CreateOptions) -> CreateReport:
             f"{free / 2**20:.0f} MiB free",
             hint="free space, choose another --output, or leave models out",
         )
-    digests = {c.rel: sha256_file(c.path) for c in files if c.kind == "file"}
-    manifest = _manifest(ctx, files, digests, opts)
-    final = _write_archive(ctx, files, manifest, output, opts)
+    output.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with tempfile.TemporaryDirectory(prefix=".local-ai-snapshot-", dir=output) as snapshots:
+        files = snapshot_sqlite(ctx, files, Path(snapshots))
+        digests = {c.rel: sha256_file(c.path) for c in files if c.kind == "file"}
+        manifest = _manifest(ctx, files, digests, opts)
+        final = _write_archive(ctx, files, manifest, output, opts)
     report.path = str(final)
     report.size = final.stat().st_size
     report.sha256 = sha256_file(final)
@@ -961,11 +1176,15 @@ def restore_backup(
                 hint="use another archive (local-ai backup list)",
             )
         ctx.console.ok(f"{archive.name}: verified ({verified.files} file(s))")
-        entries = [
-            e
-            for e in verified.manifest["files"]
-            if not only or category_of(e["path"], bool(e.get("secret"))) in only
-        ]
+        entries = _coupled(
+            ctx,
+            verified.manifest["files"],
+            [
+                e
+                for e in verified.manifest["files"]
+                if not only or category_of(e["path"], bool(e.get("secret"))) in only
+            ],
+        )
         plan = _plan(ctx, entries)
         ctx.console.table(
             f"Restore from {archive.name}",
@@ -993,7 +1212,8 @@ def restore_backup(
     if any(p.startswith(f"{UNITS}/") for p in report.created + report.replaced):
         report.hints.append("systemd units restored: restart the affected services")
     if any(
-        category_of(p) in ("runtime", "monitoring", "web") for p in report.created + report.replaced
+        category_of(p) in ("runtime", "monitoring", "web", "chat")
+        for p in report.created + report.replaced
     ):
         report.hints.append(
             "restart the affected services, e.g. 'sudo local-ai runtime restart llama.cpp'"
@@ -1003,6 +1223,26 @@ def restore_backup(
     if report.op_id and not ctx.dry_run:
         ctx.console.info(f"undo this restore with: local-ai rollback {report.op_id}")
     return report
+
+
+def _owner_applies(ctx: AppContext) -> bool:
+    """chown only on the real root (a relocated root has no service account)."""
+    return ctx.paths.root == Path("/") and not ctx.dry_run
+
+
+def _coupled(
+    ctx: AppContext, everything: Sequence[dict[str, Any]], chosen: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Add the members restored together with a chosen one (:data:`COUPLED`)."""
+    names = {e["path"] for e in chosen}
+    extra: set[str] = set()
+    for group in COUPLED:
+        if names & group:
+            extra |= group - names
+    added = [e for e in everything if e["path"] in extra]
+    for entry in added:
+        ctx.console.info(f"also restored (kept consistent with the selection): {entry['path']}")
+    return chosen + added
 
 
 def _apply_restore(
@@ -1037,6 +1277,8 @@ def _apply_restore(
             else:
                 secret = bool(entry.get("secret")) or is_secret(member.name)
                 mode = safe_mode(entry.get("mode"), secret)
+                if member.name in GROUP_READABLE_SECRETS:
+                    mode = safe_mode(entry.get("mode"), False) & 0o640
                 handle = tar.extractfile(member)
                 if handle is None:  # pragma: no cover - verified before
                     raise IntegrityError(f"unreadable member {member.name}")
@@ -1046,6 +1288,12 @@ def _apply_restore(
                     tx.write_file(target, handle.read(), mode=mode)
             (report.created if action == "create" else report.replaced).append(member.name)
             units_changed |= member.name.startswith(f"{UNITS}/")
+            if member.name.startswith(SERVICE_OWNED) and _owner_applies(ctx):
+                server = ctx.settings.server
+                tx.run(
+                    ["chown", "-h", f"{server.service_user}:{server.service_group}", str(target)],
+                    description=f"{member.name} owned by the service account",
+                )
         if units_changed and systemd_available(ctx):
             tx.run(["systemctl", "daemon-reload"], description="systemctl daemon-reload")
     return tx.op_id

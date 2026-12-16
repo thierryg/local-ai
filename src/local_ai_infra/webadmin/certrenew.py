@@ -49,6 +49,7 @@ from typing import TYPE_CHECKING, Any
 
 from local_ai_infra.core.errors import LocalAIError, PrecheckError, UsageError, VerificationError
 from local_ai_infra.core.transaction import atomic_write
+from local_ai_infra.i18n import N_
 from local_ai_infra.webadmin import certstatus
 from local_ai_infra.webadmin.certstatus import (
     ACME_HINT,
@@ -74,13 +75,14 @@ MAX_REQUEST_BYTES = 8 * 1024
 REQUEST_ID_RE = re.compile(r"^[a-f0-9]{16}$")
 SITE_RE = re.compile(r"^(console|api)$")
 
-RATE_LIMIT_NOTES = (
+# Shown on the Certificates page (translated there) and in the renewal confirmation.
+RATE_LIMIT_NOTES = N_(
     "Let's Encrypt rate limits: 5 certificates for the same set of names per 7 days (no "
     "override) and 50 per registered domain per 7 days; 5 failed validations per name per "
     "hour pause new attempts. A forced renewal consumes one of the 5. "
     "(letsencrypt.org/docs/rate-limits, 2026-08-05)"
 )
-STAGING_NOTE = (
+STAGING_NOTE = N_(
     "Testing against the staging CA first is not offered: it needs the same port 80 "
     "(HTTP-01) as the running Caddy and a configuration change, so the production "
     "certificate would stop being served during the test. The pre-flight checks below "

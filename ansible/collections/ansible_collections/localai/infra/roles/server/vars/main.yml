@@ -39,11 +39,21 @@ localai_install_argv: >-
         + (['--web-domain', localai_web_domain] if localai_web_domain | length > 0 else [])
         + ['--tls-mode', localai_web_tls_mode]
         + (['--acme-email', localai_web_acme_email] if localai_web_acme_email | length > 0 else [])
-        + (['--tls-cert', localai_web_tls_cert] if localai_web_tls_cert | length > 0 else [])
-        + (['--tls-key', localai_web_tls_key] if localai_web_tls_key | length > 0 else [])
+        + (['--tls-cert', localai_web_tls_cert_path | trim] if localai_web_tls_cert_path | trim | length > 0 else [])
+        + (['--tls-key', localai_web_tls_key_path | trim] if localai_web_tls_key_path | trim | length > 0 else [])
         + (['--admin-user', localai_web_admin_user] if localai_web_admin_user | length > 0 else [])
         + (['--admin-password-file', localai_admin_password_file]
            if localai_web_admin_password | default('') | length > 0 else []))
+     + (['--chat', localai_chat_frontend, '--chat-port', localai_chat_port | string]
+        + (['--chat-mfa', localai_chat_mfa] if localai_chat_mfa | length > 0 else [])
+        if (localai_chat_enabled and localai_web_enabled) else ['--no-chat'])
+     + (['--admin-mfa', localai_admin_mfa] if localai_web_enabled and localai_admin_mfa | length > 0 else [])
+     + ((['--smtp-host', localai_smtp_host, '--smtp-security', localai_smtp_security]
+         + (['--smtp-port', localai_smtp_port | string] if localai_smtp_port else [])
+         + (['--smtp-user', localai_smtp_user] if localai_smtp_user | length > 0 else [])
+         + (['--smtp-from', localai_smtp_from] if localai_smtp_from | length > 0 else [])
+         + (['--smtp-password-file', localai_smtp_password_file] if localai_smtp_password | length > 0 else []))
+        if (localai_web_enabled and localai_smtp_host | length > 0) else [])
      + (['--no-tuning'] if not localai_tuning_enabled else
           ['--tuning-profile', localai_tuning_profile]
         + (['--tune-include', localai_tuning_include | join(',')] if localai_tuning_include | length > 0 else [])

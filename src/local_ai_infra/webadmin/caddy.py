@@ -62,9 +62,13 @@ def load_versions() -> dict[str, Any]:
     path = data_dir() / "web-versions.toml"
     try:
         with path.open("rb") as handle:
-            return tomllib.load(handle)
+            versions = tomllib.load(handle)
     except (OSError, tomllib.TOMLDecodeError) as exc:
         raise ConfigError(f"{path}: {exc}") from exc
+    # Pin written by a component update (components.pins.caddy of config.yaml).
+    from local_ai_infra.components.pins import overlay_web_versions
+
+    return overlay_web_versions(versions)
 
 
 # -- paths ----------------------------------------------------------------------------

@@ -1,0 +1,58 @@
+{
+  "@meta": {
+    "language": "de",
+    "review_status": "machine-translated, needs native review"
+  },
+  "%(num)d new vulnerability%(detail)s on %(host)s": [
+    "%(num)d neue Schwachstelle%(detail)s auf %(host)s",
+    "%(num)d neue Schwachstellen%(detail)s auf %(host)s"
+  ],
+  "... and %(num)d more.": [
+    "... und %(num)d weitere.",
+    "... und %(num)d weitere."
+  ],
+  "; %(num)d known exploited (CISA KEV): patch it first": [
+    "; %(num)d bekanntermaßen ausgenutzt (CISA KEV): zuerst beheben",
+    "; %(num)d bekanntermaßen ausgenutzt (CISA KEV): zuerst beheben"
+  ],
+  "Advice": "Empfehlung",
+  "Advice:": "Empfehlung:",
+  "An account was created for you on the local-ai chat (%(url)s). Your user name is: %(username)s": "Für Sie wurde ein Konto im local-ai-Chat (%(url)s) angelegt. Ihr Benutzername lautet: %(username)s",
+  "An administrator reset the two-factor authentication of the account %(username)s (for example after a lost device).": "Ein Administrator hat die Zwei-Faktor-Authentifizierung des Kontos %(username)s zurückgesetzt (zum Beispiel nach dem Verlust eines Geräts).",
+  "An administrator started a password reset for the account %(username)s.": "Ein Administrator hat das Zurücksetzen des Passworts für das Konto %(username)s eingeleitet.",
+  "At your next sign-in on %(url)s you may have to enroll an authenticator again.": "Bei Ihrer nächsten Anmeldung auf %(url)s müssen Sie möglicherweise erneut eine Authenticator-App einrichten.",
+  "Choose a new password with this link (valid %(hours)s hours, usable once):": "Wählen Sie über diesen Link ein neues Passwort (gültig für %(hours)s Stunden, einmal verwendbar):",
+  "Choose your password with this link (valid %(hours)s hours, usable once):": "Wählen Sie über diesen Link Ihr Passwort (gültig für %(hours)s Stunden, einmal verwendbar):",
+  "Component": "Komponente",
+  "Contact your administrator if you think this is a mistake.": "Wenden Sie sich an Ihren Administrator, wenn Sie dies für einen Fehler halten.",
+  "Fixed in": "Behoben in",
+  "Full report, SBOM and suppressions:": "Vollständiger Bericht, SBOM und Ausnahmen:",
+  "Hello %(name)s,": "Hallo %(name)s,",
+  "ID": "ID",
+  "If you did not ask for it, contact your administrator at once.": "Wenn Sie dies nicht angefordert haben, wenden Sie sich umgehend an Ihren Administrator.",
+  "If you did not ask for it, contact your administrator.": "Wenn Sie dies nicht angefordert haben, wenden Sie sich an Ihren Administrator.",
+  "If you did not expect this message, ignore it: nothing happens without the link.": "Wenn Sie diese Nachricht nicht erwartet haben, ignorieren Sie sie: Ohne den Link geschieht nichts.",
+  "If you read it, the SMTP settings work.": "Wenn Sie dies lesen, funktionieren die SMTP-Einstellungen.",
+  "Installed": "Installiert",
+  "New or changed findings: %(count)s (%(tally)s)": "Neue oder geänderte Befunde: %(count)s (%(tally)s)",
+  "Reset your local-ai chat password": "Setzen Sie Ihr Passwort für den local-ai-Chat zurück",
+  "Scan time (UTC): %(time)s": "Scanzeit (UTC): %(time)s",
+  "Server: %(host)s": "Server: %(host)s",
+  "Severity (CVSS)": "Schweregrad (CVSS)",
+  "Sources": "Quellen",
+  "TEST:": "TEST:",
+  "THIS IS A TEST ALERT: the finding below is fake (CVE-0000-TEST).": "DIES IST EIN TESTALARM: Der folgende Befund ist fiktiv (CVE-0000-TEST).",
+  "The account %(username)s was disabled by an administrator. Its sessions and personal API tokens no longer work.": "Das Konto %(username)s wurde von einem Administrator deaktiviert. Seine Sitzungen und persönlichen API-Tokens funktionieren nicht mehr.",
+  "This e-mail lists only findings that are new since the last alert; findings already reported are not repeated. Suppressed findings are never alerted.": "Diese E-Mail listet nur Befunde auf, die seit der letzten Warnung neu sind; bereits gemeldete Befunde werden nicht wiederholt. Für ausgenommene Befunde wird nie gewarnt.",
+  "This is a test message sent by the local-ai console of %(host)s.": "Dies ist eine Testnachricht, gesendet von der local-ai-Konsole auf %(host)s.",
+  "Your local-ai chat account": "Ihr Konto im local-ai-Chat",
+  "Your local-ai chat account was disabled": "Ihr Konto im local-ai-Chat wurde deaktiviert",
+  "Your two-factor authentication was reset": "Ihre Zwei-Faktor-Authentifizierung wurde zurückgesetzt",
+  "critical": "kritisch",
+  "fixed:": "behoben:",
+  "high": "hoch",
+  "local-ai test e-mail": "local-ai-Test-E-Mail",
+  "low": "niedrig",
+  "medium": "mittel",
+  "no finding": "kein Befund"
+}

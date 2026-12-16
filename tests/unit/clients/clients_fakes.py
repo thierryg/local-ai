@@ -16,6 +16,19 @@ import httpx
 SECRET = "lai_THIS-IS-THE-SECRET-TOKEN-VALUE-0123456789"  # noqa: S105 - fake value
 MODEL = "qwen3-coder"
 
+#: Self-signed CA certificate (public part only, EC P-256, generated for the unit tests).
+TEST_CA_PEM = b"""-----BEGIN CERTIFICATE-----
+MIIBXjCCAQSgAwIBAgIBATAKBggqhkjOPQQDAjAtMSswKQYDVQQDDCJsb2NhbC1h
+aSB0ZXN0IENBICh1bml0IHRlc3RzIG9ubHkpMCAXDTI2MDEwMTAwMDAwMFoYDzIw
+NTUxMjI1MDAwMDAwWjAtMSswKQYDVQQDDCJsb2NhbC1haSB0ZXN0IENBICh1bml0
+IHRlc3RzIG9ubHkpMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEn2Boo6xdTnxu
+9blb9RC94VPIutbpRh8QgTtFRvndpBF59RU9bQgTPxxBIna3OBlDapKaOfRmThjx
+h64ROXh+dqMTMBEwDwYDVR0TAQH/BAUwAwEB/zAKBggqhkjOPQQDAgNIADBFAiBK
+7z247ZLhdVuD8vp1n0Kcwo+WRI8H/yM0BRzRigECugIhAP6syMtzY+K/A+ZYbw4y
+B3RSN9T/Qe52sJzSZ3vsbhlt
+-----END CERTIFICATE-----
+"""
+
 
 def _sse(events: list[tuple[str | None, Any]]) -> bytes:
     chunks = []

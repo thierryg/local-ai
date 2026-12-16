@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{{ _("AI overview") }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ _("AI overview") }}</h1>
+<p class="muted">{{ _("Service KPIs over the last 5 minutes (Prometheus), runtime health, alerts and recent changes.") }}</p>
+{{ m.poll_select(15) }}</div>
+<div id="ai-overview" data-poll="/admin/ai/partials/overview">{% include "ai/_overview.html" %}</div>
+{% endblock %}

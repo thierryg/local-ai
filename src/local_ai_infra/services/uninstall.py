@@ -7,13 +7,26 @@ Rules
   file edited since (or never written by local-ai) is kept and reported, unless ``--force``
   (a backup is still kept in ``/var/backups/local-ai/<op-id>/``).
 * Components are removed in the reverse order of installation:
-  ``web -> api -> monitoring -> runtime -> tuning``. Units are stopped and disabled
-  (``systemctl disable --now``, undo ``enable --now``) before their file is removed, then
-  ``systemctl daemon-reload`` runs once.
+  ``firewall -> chat -> security -> updates -> components -> web -> api -> monitoring ->
+  runtime -> tuning``. Units are stopped and disabled (``systemctl disable --now``, undo
+  ``enable --now``) before their file is removed, then ``systemctl daemon-reload`` runs once.
 * Kept by default: models (``--purge-models``), configuration, tokens and state
   (``--purge-config``), backups, the journal, logs, release binaries under
   ``/opt/local-ai`` (not tracked as managed files: reported), the service account and
   distribution packages.
+* The web chat (``chat``) is removed by :func:`local_ai_infra.webchat.deploy.uninstall_chat`:
+  front end (units, containers, images), ``local-ai-chat.service``, the Caddy chat site (then
+  a Caddy reload), the chat gateway token (revoked). Its data (history, third-party
+  databases, session key) is deleted unless ``--keep-data``; the chat accounts
+  (``/etc/local-ai/chat/users.json``) are kept unless ``--purge-config``. In the same
+  transaction ``chat.enabled`` is set to ``false`` in ``config.yaml`` (line edited in place:
+  comments, other keys and mode kept), so a later ``install`` does not reinstall the chat;
+  a config.yaml edited since local-ai wrote it is left alone unless ``--force``.
+* Automatic OS updates (``updates``) are removed by
+  :func:`local_ai_infra.updates.config.uninstall_updates`: ``local-ai-update*`` units and the
+  native drop-ins are removed, and the distribution's own update timers that the installer
+  disabled (``dnf-automatic``...) are re-enabled. History and ``updates.yaml`` are kept
+  (``--purge-config`` removes ``updates.yaml``).
 * Tuning is reverted through :func:`local_ai_infra.tuning.revert_optimizations` (recorded
   previous values restored).
 * Everything runs in ONE transaction named ``uninstall``: a failure rolls back, and
@@ -26,12 +39,16 @@ Exit codes: 0 OK, 2 USAGE, 6 APPLY (rolled back), 7 ROLLBACK, 12 PERMISSION, 15 
 from __future__ import annotations
 
 import fnmatch
+import importlib
 import os
+import re
 import shutil
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
+
+import yaml
 
 from local_ai_infra.core.context import AppContext
 from local_ai_infra.core.errors import UsageError
@@ -39,12 +56,19 @@ from local_ai_infra.core.transaction import ManagedFiles, Transaction, sha256_fi
 from local_ai_infra.models.store import ModelLock
 from local_ai_infra.runtimes import systemd
 
-COMPONENTS = ("firewall", "web", "api", "monitoring", "runtime", "tuning")
+COMPONENTS = (
+    "firewall", "chat", "security", "updates", "components", "web", "api", "monitoring",
+    "runtime", "tuning",
+)  # fmt: skip
 """Removal order (reverse of installation)."""
 
 CADDY_UNIT = "local-ai-caddy.service"
 API_UNIT = "local-ai-api.service"
 OLLAMA_UNIT = "ollama.service"
+CHAT_UNIT = "local-ai-chat.service"
+CHAT_MODULE = "local_ai_infra.webchat.deploy"
+UPDATES_MODULE = "local_ai_infra.updates.config"
+LOCAL_CA_MODULE = "local_ai_infra.services.localca"
 
 
 @dataclass(frozen=True)
@@ -62,11 +86,43 @@ class ComponentSpec:
 SPECS: dict[str, ComponentSpec] = {
     # objects are found by the firewall backend itself (table, chains, rules, services)
     "firewall": ComponentSpec(kept=("rules of other tools and the firewall manager itself",)),
+    # units, containers, Caddy site and gateway token: webchat.deploy.uninstall_chat
+    "chat": ComponentSpec(
+        config=("/etc/local-ai/chat/*",),
+        kept=("the chat: section of config.yaml (only chat.enabled is set to false)",),
+    ),
+    # scheduled vulnerability scan (services/scantimer.py); reports and alert state are kept
+    "security": ComponentSpec(
+        units=("local-ai-security-scan.timer", "local-ai-security-scan.service"),
+        kept=(
+            "/var/lib/local-ai/security (scan reports, CVE alert state)",
+            "/var/cache/local-ai/security (feed cache)",
+        ),
+    ),
+    # units, drop-ins and native timers: updates.config.uninstall_updates; history is kept
+    "updates": ComponentSpec(
+        config=("/etc/local-ai/updates.yaml",),
+        kept=("/var/lib/local-ai/updates (update reports, state)",),
+    ),
+    # model/component update units (components/timer.py); history and pins are kept
+    "components": ComponentSpec(
+        units=(
+            "local-ai-component-check.timer",
+            "local-ai-component-check.service",
+            "local-ai-component-update.service",
+        ),
+        kept=(
+            "/var/lib/local-ai/components (updates.json history, check cache)",
+            "/var/lib/local-ai-components (results of the console's update requests)",
+            "components.pins / components.model_revisions in config.yaml",
+        ),
+    ),
     "web": ComponentSpec(
         units=(
             "local-ai-cert-check.timer",
             "local-ai-cert-check.service",
             "local-ai-cert-renew.service",
+            "local-ai-time-apply.service",
             "local-ai-web.service",
             CADDY_UNIT,
         ),
@@ -75,7 +131,12 @@ SPECS: dict[str, ComponentSpec] = {
             "/etc/polkit-1/rules.d/50-local-ai-web.rules",
         ),
         config=("/etc/local-ai/web.yaml", "/etc/local-ai/web/*", "/etc/local-ai/caddy/tls/*"),
-        kept=("/opt/local-ai/caddy", "/var/lib/local-ai-caddy", "/var/lib/local-ai-cert"),
+        kept=(
+            "/opt/local-ai/caddy",
+            "/var/lib/local-ai-caddy",
+            "/var/lib/local-ai-cert",
+            "/var/lib/local-ai-time (results of the console's date and time requests)",
+        ),
     ),
     "api": ComponentSpec(
         units=(API_UNIT,),
@@ -127,7 +188,8 @@ MODELS_DATA = ("/var/lib/local-ai/models.lock", "/var/lib/local-ai/catalog/*")
 @dataclass(frozen=True)
 class Step:
     component: str
-    kind: str  # unit | file | tuning | models | keep | reload
+    # unit | file | tuning | models | keep | reload | firewall | chat | config | updates | localca
+    kind: str
     target: str
     action: str  # remove | disable+remove | revert | keep | reload
     detail: str = ""
@@ -238,8 +300,80 @@ class Planner:
                 steps.append(Step(component, "keep", str(path), "keep", reason))
         return steps
 
+    def _chat_installed(self) -> bool:
+        p = self.ctx.paths
+        return any(
+            path.exists()
+            for path in (
+                p.systemd_units / CHAT_UNIT,
+                p.etc / "caddy/conf.d/chat.caddy",
+                p.state / "chat/deployed.json",
+            )
+        )
+
+    def _chat_steps(self, keep_data: bool) -> list[Step]:
+        if not self._chat_installed():
+            return []
+        try:
+            importlib.import_module(CHAT_MODULE)
+        except ImportError as exc:
+            return [Step("chat", "keep", "web chat", "keep", f"module unavailable ({exc})")]
+        detail = "data kept (--keep-data)" if keep_data else "history and front-end data deleted"
+        return [Step("chat", "chat", "web chat (units, containers, site, gateway token)",
+                     "remove", detail)]  # fmt: skip
+
+    def _chat_config_steps(self) -> list[Step]:
+        """``chat.enabled: false`` in config.yaml, so a later ``install`` does not reinstall
+        the chat. Only a file local-ai wrote and nobody edited since (or ``--force``)."""
+        path = self.ctx.paths.config_file
+        if not path.is_file():
+            return []
+        try:
+            text = path.read_text(encoding="utf-8")
+            data = yaml.safe_load(text) or {}
+        except (OSError, yaml.YAMLError) as exc:
+            return [Step("chat", "keep", str(path), "keep", f"unreadable ({exc})")]
+        section = data.get("chat") if isinstance(data, dict) else None
+        if not (isinstance(section, dict) and section.get("enabled") is True):
+            return []
+        recorded = self.managed.get(str(path))
+        if not self.ctx.force and (recorded is None or sha256_file(path) != recorded):
+            origin = "not created by local-ai" if recorded is None else "modified since"
+            return [Step("chat", "keep", str(path), "keep",
+                         f"{origin}: set chat.enabled: false by hand (or --force)")]  # fmt: skip
+        return [Step("chat", "config", str(path), "set chat.enabled: false",
+                     "a later install does not reinstall the chat")]  # fmt: skip
+
+    def _updates_steps(self) -> list[Step]:
+        """One step when the updates module is installed and something of it is present."""
+        try:
+            module: Any = importlib.import_module(UPDATES_MODULE)
+        except ImportError:
+            return []
+        units = self.ctx.paths.systemd_units
+        if not any((units / name).exists() for name in module.UNITS):
+            return []
+        detail = "native update timers disabled by the installer are restored"
+        return [Step("updates", "updates", "local-ai-update.timer and drop-ins", "remove", detail)]
+
+    def _local_ca_steps(self) -> list[Step]:
+        """The public copy of Caddy's local CA (re-created by ``local-ai web setup``)."""
+        try:
+            module: Any = importlib.import_module(LOCAL_CA_MODULE)
+        except ImportError:
+            return []
+        path = module.local_ca_path(self.ctx.paths)
+        if not path.exists():
+            return []
+        return [Step("web", "localca", str(path), "remove", "public copy of Caddy's local CA")]
+
     def plan(
-        self, components: Sequence[str], *, purge_models: bool, purge_config: bool
+        self,
+        components: Sequence[str],
+        *,
+        purge_models: bool,
+        purge_config: bool,
+        keep_data: bool = False,
     ) -> list[Step]:
         steps: list[Step] = []
         everything = set(components) == set(COMPONENTS)
@@ -249,6 +383,14 @@ class Planner:
                 steps.append(Step("tuning", "tuning", "recorded optimizations", "revert"))
             if component == "firewall":
                 steps.append(Step("firewall", "firewall", "local-ai firewall objects", "remove"))
+            if component == "updates":
+                steps += self._updates_steps()
+            if component == "web":
+                steps += self._local_ca_steps()
+            if component == "chat":
+                steps += self._chat_steps(keep_data)
+                if not (purge_config and everything):  # else config.yaml itself is removed
+                    steps += self._chat_config_steps()
             steps += self._unit_steps(component, spec.units)
             steps += self._file_steps(component, spec.files)
             if component == "runtime" and any(
@@ -285,6 +427,41 @@ class Planner:
         return steps
 
 
+_CHAT_BLOCK = re.compile(r"^chat:[ \t]*(?:#.*)?$")
+_CHAT_ENABLED = re.compile(r"^(?P<indent>[ \t]+)enabled:[ \t]*(?:true|True|TRUE|yes|on)\b")
+
+
+def disable_chat(text: str) -> str:
+    """``chat.enabled: false`` in a config.yaml text, keeping comments, order and layout.
+
+    Edits the ``enabled:`` line of the top-level block ``chat:`` in place; other layouts
+    (flow style ``chat: {enabled: true}``...) are re-serialized as a fallback."""
+    lines = text.splitlines(keepends=True)
+    in_chat, indent = False, None
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if not line[0].isspace():
+            in_chat, indent = _CHAT_BLOCK.match(line) is not None, None
+            continue
+        if not in_chat:
+            continue
+        current = len(line) - len(line.lstrip())
+        indent = current if indent is None else indent
+        match = _CHAT_ENABLED.match(line)
+        if current == indent and match:
+            end = match.end()
+            lines[i] = f"{match['indent']}enabled: false{line[end:]}"
+            edited = "".join(lines)
+            if (yaml.safe_load(edited) or {}).get("chat", {}).get("enabled") is False:
+                return edited
+            break
+    data = yaml.safe_load(text) or {}
+    data.setdefault("chat", {})["enabled"] = False
+    return yaml.safe_dump(data, sort_keys=False)
+
+
 TuningRevert = Callable[[AppContext, Transaction], list[str]]
 
 
@@ -304,14 +481,23 @@ class Uninstaller:
         self.ctx = ctx
         self.tuning_revert = tuning_revert
         self._trash: list[Path] = []
+        self.keep_data = False
 
     def run(
-        self, components: Sequence[str], *, purge_models: bool = False, purge_config: bool = False
+        self,
+        components: Sequence[str],
+        *,
+        purge_models: bool = False,
+        purge_config: bool = False,
+        keep_data: bool = False,
     ) -> UninstallReport:
         ctx = self.ctx
         names = resolve_components(components)
         report = UninstallReport(names)
-        steps = Planner(ctx).plan(names, purge_models=purge_models, purge_config=purge_config)
+        self.keep_data = keep_data
+        steps = Planner(ctx).plan(
+            names, purge_models=purge_models, purge_config=purge_config, keep_data=keep_data
+        )
         report.steps = steps
         ctx.console.table(
             "Uninstall plan (reverse installation order)",
@@ -353,7 +539,11 @@ class Uninstaller:
             for step in actionable:
                 if step.kind == "reload":
                     self._reload(tx, step)
-            report.removed = sum(1 for s in actionable if s.kind in ("unit", "file", "models"))
+            report.removed = sum(
+                1
+                for s in actionable
+                if s.kind in ("unit", "file", "models", "chat", "updates", "localca")
+            )
         for trash in self._trash:
             shutil.rmtree(trash, ignore_errors=True)
         if not ctx.dry_run:
@@ -385,6 +575,22 @@ class Uninstaller:
 
             done = remove_firewall_objects(ctx, tx)
             ctx.console.info(f"firewall: {', '.join(done) or 'no local-ai object found'}")
+        elif step.kind == "chat":
+            deploy: Any = importlib.import_module(CHAT_MODULE)
+            deploy.uninstall_chat(ctx, tx, keep_data=self.keep_data)
+        elif step.kind == "config":
+            path = Path(step.target)
+            text = path.read_text(encoding="utf-8")
+            mode = path.stat().st_mode & 0o777
+            tx.write_file(path, disable_chat(text).encode(), mode=mode)
+        elif step.kind == "localca":
+            if not ctx.dry_run:
+                localca: Any = importlib.import_module(LOCAL_CA_MODULE)
+                localca.remove_local_ca(ctx.paths)
+        elif step.kind == "updates":
+            updates: Any = importlib.import_module(UPDATES_MODULE)
+            done = updates.uninstall_updates(ctx, tx)
+            ctx.console.info(f"automatic updates: {', '.join(done) or 'nothing to remove'}")
         elif step.kind == "tuning":
             done = self.tuning_revert(ctx, tx)
             ctx.console.info(f"tuning reverted: {', '.join(done) or 'nothing recorded'}")
@@ -430,8 +636,11 @@ def run_uninstall(
     *,
     purge_models: bool = False,
     purge_config: bool = False,
+    keep_data: bool = False,
 ) -> UninstallReport:
-    return Uninstaller(ctx).run(components, purge_models=purge_models, purge_config=purge_config)
+    return Uninstaller(ctx).run(
+        components, purge_models=purge_models, purge_config=purge_config, keep_data=keep_data
+    )
 
 
 __all__ = ["COMPONENTS", "Planner", "Step", "UninstallReport", "Uninstaller", "run_uninstall"]

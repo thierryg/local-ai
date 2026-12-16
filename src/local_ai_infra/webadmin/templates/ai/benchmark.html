@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Benchmark %(name)s", name=run.id) }}{% endblock %}
+{% block content %}
+{% set s = run.summary %}{% set c = run.config %}
+<div class="pagehead"><h1>{{ _("Benchmark %(name)s", name=c.label or run.id) }}</h1><p><a href="/admin/ai/benchmarks">&larr; {{ _("Benchmarks") }}</a></p></div>
+<section class="card"><dl class="kv">
+  <dt>{{ _("Model") }}</dt><dd>{{ c.model }}</dd><dt>{{ _("Load") }}</dt><dd>{{ _("%(concurrency)s concurrent · ~%(prompt)s prompt tokens · %(output)s output tokens · %(duration)s s", concurrency=c.concurrency, prompt=c.prompt_tokens, output=c.output_tokens, duration=c.duration_s) }}</dd>
+  <dt>{{ _("Started") }}</dt><dd>{{ _("%(time)s by %(user)s", time=run.started|time_tag, user=run.actor) }}{% if run.job %} · <a href="/admin/jobs/{{ run.job }}">{{ _("job") }}</a>{% endif %}</dd>
+  <dt>{{ _("Requests") }}</dt><dd>{{ _("%(ok)s ok / %(total)s (%(rate)s %% errors) · %(rps)s req/s", ok=s.succeeded, total=s.requests, rate="%.1f"|format(s.error_rate * 100), rps=s.requests_per_s) }}</dd>
+  <dt>{{ _("Throughput") }}</dt><dd>{{ _("%(rate)s output tokens/s (%(tokens)s tokens)", rate=s.output_tokens_per_s, tokens=s.output_tokens) }}</dd>
+</dl>
+{% if s.errors %}<h3>{{ _("Errors") }}</h3><ul>{% for e, n in s.errors.items() %}<li><code>{{ e }}</code> × {{ n }}</li>{% endfor %}</ul>{% endif %}
+</section>
+<section class="card"><div class="grid3"><figure>{{ ttft_chart }}</figure><figure>{{ latency_chart }}</figure><figure>{{ throughput_chart }}</figure></div>
+<div class="table-wrap"><table class="compact"><caption>{{ _("Table view") }}</caption><thead><tr><th scope="col">{{ _("Metric (ms)") }}</th><th scope="col">P50</th><th scope="col">P90</th><th scope="col">P99</th></tr></thead>
+<tbody>{% for key, label in [("ttft_ms", _("Time to first token")), ("latency_ms", _("End-to-end latency")), ("tpot_ms", _("Time per output token"))] %}<tr><th scope="row">{{ label }}</th><td>{{ s[key].p50 }}</td><td>{{ s[key].p90 }}</td><td>{{ s[key].p99 }}</td></tr>{% endfor %}</tbody></table></div></section>
+<form method="post" action="/admin/ai/benchmarks/{{ run.id }}/delete" class="inline" data-confirm="{{ _("Delete this benchmark?") }}">{{ m.csrf_field(csrf) }}<button class="btn danger" type="submit">{{ _("Delete") }}</button></form>
+{% endblock %}

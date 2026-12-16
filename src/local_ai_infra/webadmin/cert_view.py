@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Protocol
 
 from local_ai_infra.core.errors import LocalAIError
+from local_ai_infra.i18n import N_, gettext
 from local_ai_infra.webadmin import certrenew, certstatus
 from local_ai_infra.webadmin.certstatus import CertReport, CertStatusCache
 
@@ -23,6 +24,21 @@ if TYPE_CHECKING:
     from local_ai_infra.webadmin.jobs import JobHandle
 
 LEVEL_CLASS = {"OK": "ok", "WARNING": "warn", "CRITICAL": "crit", "UNKNOWN": "unknown"}
+BANNER_LEVELS = {"WARNING": N_("WARNING"), "CRITICAL": N_("CRITICAL")}
+"""Level word of the global banner (translated when the banner is built)."""
+SITE_LABELS = {"console": N_("Web console"), "api": N_("API front")}
+"""Translatable names of the checked sites (``certstatus.Site.label`` stays English)."""
+LEVEL_LABELS = {
+    "OK": N_("OK"),
+    "WARNING": N_("WARNING"),
+    "CRITICAL": N_("CRITICAL"),
+    "UNKNOWN": N_("UNKNOWN"),
+}
+
+
+def level_label(level: str) -> str:
+    """Level word shown on the pages (the level code stays English in records)."""
+    return gettext(LEVEL_LABELS[level]) if level in LEVEL_LABELS else level
 
 
 class CertPort(Protocol):
@@ -114,7 +130,13 @@ def _issuer_kind(details: certstatus.CertDetails, mode: str) -> str:
 def view(report: CertReport | None, now: float | None = None) -> dict[str, Any]:
     """Plain data for templates (and nothing the JSON API does not already expose)."""
     if report is None:
-        return {"level": "UNKNOWN", "level_class": "unknown", "sites": [], "checked": None}
+        return {
+            "level": "UNKNOWN",
+            "level_label": level_label("UNKNOWN"),
+            "level_class": "unknown",
+            "sites": [],
+            "checked": None,
+        }
     moment = time.time() if now is None else now
     sites = []
     for s in report.sites:
@@ -123,16 +145,19 @@ def view(report: CertReport | None, now: float | None = None) -> dict[str, Any]:
         sites.append(
             {
                 "name": s.site.name,
-                "label": s.site.label,
+                "label": gettext(SITE_LABELS[s.site.name])
+                if s.site.name in SITE_LABELS
+                else certstatus.localize(s.site.label),
                 "port": s.site.port,
                 "domain": s.site.server_name,
                 "mode": s.mode,
                 "level": s.level,
+                "level_label": level_label(s.level),
                 "level_class": LEVEL_CLASS.get(s.level, "unknown"),
-                "reasons": s.reasons,
+                "reasons": [certstatus.localize(r) for r in s.reasons],
                 "hints": s.hints,
-                "notes": s.notes,
-                "issuer": det.issuer_label if det else None,
+                "notes": [certstatus.localize(n) for n in s.notes],
+                "issuer": certstatus.localize(det.issuer_label) if det else None,
                 "issuer_kind": _issuer_kind(det, s.mode) if det else None,
                 "issuer_dn": det.issuer if det else None,
                 "subject": det.subject if det else None,
@@ -153,7 +178,7 @@ def view(report: CertReport | None, now: float | None = None) -> dict[str, Any]:
                 "renewal_due_now": bool(renewal.get("due")),
                 "renewal_source": renewal.get("source"),
                 "chain_length": s.served.chain_length,
-                "chain": s.served.chain,
+                "chain": [certstatus.localize(c) for c in s.served.chain],
                 "trusted": s.served.trusted,
                 "trust_error": s.served.trust_error,
                 "hostname_match": s.hostname_match,
@@ -164,6 +189,7 @@ def view(report: CertReport | None, now: float | None = None) -> dict[str, Any]:
     worst = report.level
     return {
         "level": worst,
+        "level_label": level_label(worst),
         "level_class": LEVEL_CLASS.get(worst, "unknown"),
         "mode": report.mode,
         "sites": sites,
@@ -174,15 +200,23 @@ def view(report: CertReport | None, now: float | None = None) -> dict[str, Any]:
 
 
 def banner(report: CertReport | None) -> dict[str, Any] | None:
-    """Global banner when any site is WARNING or CRITICAL."""
+    """Global banner when any site is WARNING or CRITICAL (texts in the request's language)."""
     if report is None or report.level not in ("WARNING", "CRITICAL"):
         return None
     worst = [s for s in report.sites if s.level == report.level]
     first = worst[0]
-    reason = first.reasons[0] if first.reasons else first.level
+    reason = certstatus.localize(first.reasons[0]) if first.reasons else first.level
+    level = gettext(BANNER_LEVELS[report.level])
+    label = SITE_LABELS.get(first.site.name)
     return {
-        "level": report.level,
+        "level": level,
         "kind": "error" if report.level == "CRITICAL" else "warn",
-        "message": f"TLS certificate {report.level}: {first.site.label} "
-        f"({first.site.server_name}:{first.site.port}): {reason}",
+        "message": gettext(
+            "TLS certificate %(level)s: %(site)s (%(server)s:%(port)s): %(reason)s",
+            level=level,
+            site=gettext(label) if label else first.site.label,
+            server=first.site.server_name,
+            port=first.site.port,
+            reason=reason,
+        ),
     }

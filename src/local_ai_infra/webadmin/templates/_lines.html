@@ -1,4 +1,4 @@
 {%- import "macros.html" as m -%}
 {{ m.unavailable(error) }}
-<pre class="log" tabindex="0" aria-label="Log lines">{% for line in lines %}{{ line }}
-{% else %}(no lines){% endfor %}</pre>
+<pre class="log" tabindex="0" aria-label="{{ _("Log lines") }}">{% for line in lines %}{{ line }}
+{% else %}{{ _("(no lines)") }}{% endfor %}</pre>

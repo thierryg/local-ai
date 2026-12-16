@@ -25,7 +25,8 @@ from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
-from local_ai_infra.core.errors import UsageError
+from local_ai_infra.core.errors import LocalAIError, UsageError
+from local_ai_infra.i18n import N_, gettext, ngettext, translate_known
 from local_ai_infra.webadmin.services import ServiceUnavailable
 
 if TYPE_CHECKING:
@@ -40,7 +41,7 @@ SBOM_MEDIA_TYPES = {
     "spdx": "application/spdx+json",
 }
 STALE_SCAN_SECONDS = 7 * 86400
-MODELS_NOTE = (
+MODELS_NOTE = N_(
     "Models rarely have CVE ids; these checks cover format, provenance, scan status and "
     "the vulnerabilities of the runtime that parses them."
 )
@@ -198,7 +199,7 @@ def finding_view(finding: Mapping[str, Any]) -> dict[str, Any]:
         "aliases": aliases,
         "severity": severity_of(finding),
         "kind": kind,
-        "kind_label": "CVE" if kind == "cve" else "advisory (not a CVE)",
+        "kind_label": "CVE" if kind == "cve" else N_("advisory (not a CVE)"),
         "confirmed": is_confirmed(finding),
         "kev": bool(
             finding.get("kev") or finding.get("known_exploited") or finding.get("cisa_kev")
@@ -319,7 +320,9 @@ class SecurityAdapter:
 
     def latest(self) -> dict[str, Any]:
         data = to_data(self._fn("latest_results")(self.ctx))
-        return data if isinstance(data, dict) else {}
+        data = data if isinstance(data, dict) else {}
+        data["cve_alerts"] = cve_alert_status(self.ctx)
+        return data
 
     def scan(self, job: JobHandle, *, offline: bool) -> dict[str, Any]:
         job.progress(5, "scanning installed components (SBOM + vulnerability databases)")
@@ -329,6 +332,9 @@ class SecurityAdapter:
         models = to_data(self._fn("scan_models")(self.ctx, offline=offline))
         totals = (report or {}).get("totals", {}) if isinstance(report, dict) else {}
         status = (report or {}).get("status") if isinstance(report, dict) else None
+        alert = (report or {}).get("alert") if isinstance(report, dict) else None
+        if isinstance(alert, dict):
+            job.log(alert_line(alert))
         job.set_result(status=status, totals=totals, models=len(models or []))
         job.progress(100, f"scan finished: {status or 'unknown'}")
         return {"report": report, "models": models}
@@ -406,23 +412,49 @@ def validate_suppression(form: Mapping[str, str], today: dt.date) -> dict[str, s
     justification = " ".join(form.get("justification", "").split())
     expires = form.get("expires", "").strip()
     if not VULN_ID_RE.match(vuln_id):
-        raise UsageError("vulnerability id: e.g. CVE-2026-12345 or GHSA-xxxx-xxxx-xxxx")
+        raise UsageError(N_("vulnerability id: e.g. CVE-2026-12345 or GHSA-xxxx-xxxx-xxxx"))
     if len(justification) < 20:
-        raise UsageError("a justification of at least 20 characters is mandatory")
+        raise UsageError(N_("a justification of at least 20 characters is mandatory"))
     if len(justification) > 1000 or len(component) > 200:
-        raise UsageError("justification or component too long")
+        raise UsageError(N_("justification or component too long"))
     try:
         date = dt.date.fromisoformat(expires)
     except ValueError as exc:
-        raise UsageError("expiry date: YYYY-MM-DD") from exc
+        raise UsageError(N_("expiry date: YYYY-MM-DD")) from exc
     if not today < date <= today + dt.timedelta(days=366):
-        raise UsageError("the expiry must be in the future and at most one year ahead")
+        raise UsageError(N_("the expiry must be in the future and at most one year ahead"))
     return {
         "vuln_id": vuln_id,
         "component": component or "*",
         "justification": justification,
         "expires": date.isoformat(),
     }
+
+
+def cve_alert_status(ctx: AppContext) -> dict[str, Any]:
+    """``notify.cve.status`` (never raises: the security page must render)."""
+    try:
+        from local_ai_infra.notify.cve import status
+
+        return status(ctx)
+    except (ImportError, LocalAIError, OSError) as exc:
+        return {"enabled": False, "recipients": 0, "last": None,
+                "warnings": [f"CVE alert e-mails: status unavailable ({exc})"]}  # fmt: skip
+
+
+def alert_line(alert: Mapping[str, Any]) -> str:
+    """One job-log line for the outcome of the CVE alert e-mail of a scan (no address)."""
+    status = str(alert.get("status"))
+    n = len(alert.get("findings") or [])
+    lines = {
+        "sent": f"CVE alert e-mailed to {alert.get('recipients')} recipient(s): {n} finding(s)",
+        "nothing-new": "CVE alert: no new finding since the last alert",
+        "disabled": "CVE alert e-mails are disabled (alerts.cve.enabled)",
+        "smtp-disabled": "CVE alert: SMTP not configured, no e-mail",
+        "no-recipients": f"CVE alert NOT sent: no recipient for {n} new finding(s)",
+        "rate-limited": f"CVE alert deferred: max_per_day reached ({n} finding(s))",
+    }
+    return lines.get(status, f"CVE alert e-mail FAILED: {alert.get('error')} (retried next scan)")
 
 
 def overview(latest: Mapping[str, Any], now: float) -> dict[str, Any]:
@@ -433,17 +465,36 @@ def overview(latest: Mapping[str, Any], now: float) -> dict[str, Any]:
     created = report.get("created_at") or latest.get("created_at")
     age = _age(created, now) if created else None
     status = str(report.get("status") or ("unknown" if not created else "ok")).lower()
-    alerts = []
+    # "alerts": English (JSON API); "alert_texts": the same in the page's language.
+    alerts, texts = [], []
     if created is None:
         alerts.append("No vulnerability scan has run yet: click Scan now.")
+        texts.append(gettext("No vulnerability scan has run yet: click Scan now."))
     elif age is not None and age > STALE_SCAN_SECONDS:
-        alerts.append(f"The last vulnerability scan is {int(age // 86400)} days old (> 7 days).")
+        days = int(age // 86400)
+        alerts.append(f"The last vulnerability scan is {days} days old (> 7 days).")
+        texts.append(gettext("The last vulnerability scan is %(days)s days old (> 7 days).",
+                             days=days))  # fmt: skip
     findings = [finding_view(f) for f in report.get("findings") or [] if isinstance(f, Mapping)]
     kev = sum(1 for f in findings if f["kev"] and f["confirmed"])
     if kev:
         alerts.append(f"{kev} finding(s) are known exploited (CISA KEV): patch first.")
+        texts.append(
+            ngettext(
+                "%(num)d finding is known exploited (CISA KEV): patch first.",
+                "%(num)d findings are known exploited (CISA KEV): patch first.",
+                kev,
+            )
+        )
     models = latest.get("models") or report.get("models") or []
+    cve_alerts = latest.get("cve_alerts")
+    if isinstance(cve_alerts, Mapping):
+        warnings = [str(w) for w in cve_alerts.get("warnings") or []]
+        alerts.extend(warnings)
+        texts.extend(translate_known(w) for w in warnings)  # notify.cve diagnostics
     return {
+        "alert_texts": texts,
+        "cve_alerts": cve_alerts if isinstance(cve_alerts, Mapping) else None,
         "status": status,
         "status_class": status_class(status),
         "totals": totals,

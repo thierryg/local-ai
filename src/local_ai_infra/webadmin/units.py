@@ -183,7 +183,8 @@ def cert_check_unit(*, python: str = "/opt/local-ai/venv/bin/python") -> str:
     return _cert_unit(
         "local-ai TLS certificate check",
         f"{python} -m local_ai_infra.cli.main --json web cert check --auto-renew",
-        f" {CADDY_STATE_DIR} /var/backups/local-ai",
+        # -/etc/local-ai/public: re-export of the internal CA after a rotation (services.localca).
+        f" {CADDY_STATE_DIR} /var/backups/local-ai -/etc/local-ai/public",
     )
 
 

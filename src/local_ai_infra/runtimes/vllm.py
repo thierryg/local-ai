@@ -53,6 +53,13 @@ ALLOWED_EXTRA_FLAGS = frozenset(
         "--enable-prefix-caching", "--no-enable-prefix-caching", "--enable-chunked-prefill",
         "--enforce-eager", "--swap-space", "--cpu-offload-gb", "--enable-auto-tool-choice",
         "--tool-call-parser", "--reasoning-parser", "--chat-template", "--seed",
+        # Console parameter editor (runtimes/params.py), verified against the v0.35.0 serve
+        # docs and engine/arg_utils.py on 2026-12-15 (dotted --speculative-config.<key>).
+        "--async-scheduling", "--no-async-scheduling", "--block-size", "--data-parallel-size",
+        "-dp", "-tp", "-pp", "-q", "--disable-chunked-prefill", "--disable-prefix-caching",
+        "--enable-expert-parallel", "-ep", "--kv-offloading-size",
+        "--long-prefill-token-threshold", "--max-logprobs", "--optimization-level",
+        "--speculative-config.method", "--speculative-config.num_speculative_tokens",
     }
 )  # fmt: skip
 

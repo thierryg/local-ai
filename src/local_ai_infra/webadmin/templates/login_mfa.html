@@ -1,0 +1,35 @@
+{%- import "macros.html" as m -%}
+<!DOCTYPE html>
+<html lang="{{ current_language() }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{{ _("Second factor") }} · local-ai admin</title>
+  <link rel="stylesheet" href="/admin/static/css/admin.css">
+</head>
+<body class="login-page">
+<main id="main" class="login-card">
+  <h1><span aria-hidden="true">&#9670;</span> local-ai <span class="muted">{{ _("admin console") }}</span></h1>
+  {% if error %}<div class="notice notice-error" role="alert"><span aria-hidden="true">&#10006;</span> <strong>{{ _("Error:") }}</strong> {{ error }}</div>{% endif %}
+  {% if enroll %}
+  <h2>{{ _("Set up a second factor") }}</h2>
+  <p>{{ _("A second factor is required for %(user)s. Add this account to an authenticator app (TOTP), then enter the 6-digit code it shows.", user=m.strong(mfa_user)) }}</p>
+  {% if qr %}<div class="qr" aria-label="{{ _("QR code of the authenticator setup") }}">{{ qr|safe }}</div>{% endif %}
+  <p class="small">{{ _("Secret key (manual entry): %(secret)s", secret=m.code(secret_text)) }}</p>
+  <p class="small muted">{{ _("Setup URI:") }} <code class="wrap">{{ otpauth }}</code></p>
+  {% else %}
+  <h2>{{ _("Second factor") }}</h2>
+  <p>{{ _("Enter the 6-digit code of your authenticator app for %(user)s, or one of your recovery codes.", user=m.strong(mfa_user)) }}</p>
+  {% endif %}
+  <form method="post" action="/admin/login/mfa" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <label for="code">{% if enroll %}{{ _("Code") }}{% else %}{{ _("Code or recovery code") }}{% endif %}</label>
+    <input id="code" name="code" required maxlength="64" autofocus autocomplete="one-time-code" inputmode="{{ 'numeric' if enroll else 'text' }}" spellcheck="false" autocapitalize="none">
+    <button class="btn primary wide" type="submit">{% if enroll %}{{ _("Confirm and sign in") }}{% else %}{{ _("Verify") }}{% endif %}</button>
+  </form>
+  <p class="muted small"><a href="/admin/login">{{ _("Start over") }}</a> · {{ _("All attempts are audited.") }}</p>
+</main>
+</body>
+</html>

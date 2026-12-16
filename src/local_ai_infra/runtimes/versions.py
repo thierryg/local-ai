@@ -278,7 +278,12 @@ def load_versions(path: Path | None = None) -> RuntimeVersions:
         raise ConfigError(f"runtime version pins not found: {target}") from exc
     except tomllib.TOMLDecodeError as exc:
         raise ConfigError(f"{target}: invalid TOML: {exc}") from exc
-    return parse_versions(data, target)
+    versions = parse_versions(data, target)
+    if path is None:  # pins written by a component update (components.pins of config.yaml)
+        from local_ai_infra.components.pins import overlay_runtime_versions  # noqa: PLC0415
+
+        versions = overlay_runtime_versions(versions)
+    return versions
 
 
 # --------------------------------------------------------------------------------------------

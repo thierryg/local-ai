@@ -1,0 +1,30 @@
+{%- import "macros.html" as m -%}
+{% set k = kpis["values"] %}
+{% if kpis.error %}{{ m.unavailable(kpis.error) }}{% endif %}
+{% if kpis.source == "demo" %}<p class="small muted">{{ _("Demo values (no Prometheus in development mode).") }}</p>{% endif %}
+<div class="kpis" role="list">
+{% for key, label, fmt in [("requests_per_s", _("Requests/s"), "%.2f"), ("tokens_per_s", _("Output tokens/s"), "%.0f"), ("ttft_p50_s", _("TTFT p50"), "ms"), ("ttft_p95_s", _("TTFT p95"), "ms"), ("error_rate", _("Error rate (5xx)"), "pct"), ("rate_limited_per_s", _("Rate-limited/s"), "%.2f"), ("active_clients", _("Active clients (15 min)"), "%.0f")] %}
+  {% set v = k.get(key) %}
+  <div class="kpi" role="listitem"><span class="kpi-label">{{ label }}</span>
+  <span class="kpi-value">{% if v is none %}<span class="muted">–</span>{% elif fmt == "ms" %}{{ "%.0f"|format(v * 1000) }} ms{% elif fmt == "pct" %}{{ (v * 100)|pct(2) }}{% else %}{{ fmt|format(v) }}{% endif %}</span></div>
+{% endfor %}
+  <div class="kpi" role="listitem"><span class="kpi-label">{{ _("GPU memory used") }}</span><span class="kpi-value">{% if gpu_mem_total %}{{ gpu_mem_used|bytes }} / {{ gpu_mem_total|bytes }}{% else %}<span class="muted">–</span>{% endif %}</span></div>
+</div>
+<div class="grid2">
+<section class="card"><h2>{{ _("Runtimes") }}</h2>
+  {{ m.unavailable(runtimes_error) }}
+  <div class="table-wrap"><table class="compact"><thead><tr><th scope="col">{{ _("Runtime") }}</th><th scope="col">{{ _("Status") }}</th><th scope="col">{{ _("Model") }}</th></tr></thead><tbody>
+  {% for r in runtimes %}<tr><th scope="row">{{ r.name }}</th><td>{{ m.runtime_status(r) }}</td><td>{{ r.served_model or "-" }}</td></tr>{% else %}<tr><td colspan="3" class="muted">{{ _("No runtime.") }}</td></tr>{% endfor %}
+  </tbody></table></div></section>
+<section class="card"><h2>{{ _("Alerts & security") }}</h2>
+  {% for a in alerts %}<p>{{ m.status("warn" if (a.severity or a.level or "") in ("warning", "warn") else "crit", a.title or a.name or a.message or _("alert")) }} <span class="small muted">{{ a.detail or a.message or "" }}</span></p>{% else %}<p>{{ m.status("ok", _("No active alert")) }}</p>{% endfor %}
+  {% if cert %}<p>{{ m.status("warn" if cert.kind == "warn" else "crit", cert.message) }} <a href="/admin/certificates">{{ _("Certificates") }}</a></p>{% endif %}
+  {% if security %}<p>{{ m.status(security.status_class or "unknown", _("CVE scan: %(status)s", status=security.status or _("status unknown"))) }} {% if security.age %}<span class="small muted">{{ security.age }}</span>{% endif %} <a href="/admin/security">{{ _("Details") }}</a></p>{% endif %}
+</section>
+</div>
+<div class="grid2">
+<section class="card"><h2>{{ _("Recent configuration changes") }}</h2>
+  <ul class="plain">{% for c in changes %}<li><a href="/admin/ai/history/{{ c.version }}">{{ _("v%(version)s", version=c.version) }}</a> · {{ c.summary }} · {{ c.actor }} <span class="badge">{{ c.source or "console" }}</span> {% if c.status != "applied" %}{{ m.status("crit", _("rolled back")) }}{% endif %}</li>{% else %}<li class="muted">{{ _("None yet.") }}</li>{% endfor %}</ul></section>
+<section class="card"><h2>{{ _("Recent AI jobs") }}</h2>
+  <ul class="plain">{% for j in jobs %}<li><a href="/admin/jobs/{{ j.id }}">{{ j.title }}</a> {{ m.job_status(j.status) }}</li>{% else %}<li class="muted">{{ _("No job yet.") }}</li>{% endfor %}</ul></section>
+</div>

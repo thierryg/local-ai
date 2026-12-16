@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Set up two-factor authentication") }}{% endblock %}
+{% set body_class = "narrow" %}
+{% block body %}
+<main class="card">
+  <h1>{{ _("Set up two-factor authentication") }}</h1>
+  {% if who.stage == "enroll" %}<p class="notice">{{ _("Your account requires a second factor. Set it up to continue.") }}</p>{% endif %}
+  <ol>
+    <li>{{ _("Open an authenticator app (TOTP) on your phone.") }}</li>
+    <li>{% if qr %}{{ _("Scan this code, or enter the secret below.") }}{% else %}{{ _("Add an account with the secret below (or open the link on the phone).") }}{% endif %}</li>
+    <li>{{ _("Type the 6-digit code the app shows.") }}</li>
+  </ol>
+  {% if qr %}<div class="qr">{{ qr }}</div>{% endif %}
+  <p>{{ _("Secret:") }} <code id="totp-secret">{{ secret }}</code>
+    <button type="button" class="copy small" data-copy="totp-secret">{{ _("Copy") }}</button></p>
+  <p class="small"><a href="{{ uri }}">{{ uri }}</a></p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/_auth/mfa/enroll">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label>{{ _("Code from the app") }} <input name="code" autocomplete="one-time-code" inputmode="numeric" maxlength="8" required autofocus></label>
+    <button type="submit">{{ _("Confirm") }}</button>
+  </form>
+</main>
+{% endblock %}

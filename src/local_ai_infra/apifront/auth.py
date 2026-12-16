@@ -8,6 +8,12 @@ without a restart. Every record is compared in constant time (no early exit).
 Optional per-token policy, read from ``TokenRecord.extra`` when present (the console does
 not write them yet; operators may add them): ``models`` (list of allowed model names or
 fnmatch patterns) and ``expires`` (ISO 8601 UTC).
+
+Chat gateway (decision C-4, ``docs/architecture/web-chat.md``): a token of scope
+``chat-gateway`` is only valid together with an identity header (``extra.user_header``,
+default ``X-Local-AI-User``) naming an enabled chat user of ``/etc/local-ai/chat/users.json``
+(:class:`ChatGatewayUsers`). The identity is then ``chat:<username>`` with the user's
+allowed models. Any other token's identity header is ignored, never trusted.
 """
 
 from __future__ import annotations
@@ -15,8 +21,10 @@ from __future__ import annotations
 import fnmatch
 import logging
 import os
+import re
 import threading
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -24,24 +32,59 @@ from local_ai_infra.core.errors import ConfigError
 from local_ai_infra.core.paths import Paths
 from local_ai_infra.webadmin import security
 from local_ai_infra.webadmin.stores import TokenRecord, TokenStore
+from local_ai_infra.webchat.frontends.base import GATEWAY_SCOPE, USER_HEADER
+from local_ai_infra.webchat.users import (
+    EMAIL_RE,
+    USERNAME_RE,
+    ChatGroup,
+    ChatUser,
+    ChatUserStore,
+    effective_models,
+)
 
 log = logging.getLogger("local_ai.apifront")
 
 BOOTSTRAP_ID = "bootstrap"
+CHAT_LABEL_PREFIX = "chat:"
+_HEADER_NAME_RE = re.compile(r"^X-[A-Za-z0-9-]{1,62}$")
+MAX_IDENTITY_VALUE = 254
+
+
+def _allowed(patterns: tuple[str, ...] | None, model: str) -> bool:
+    if patterns is None:
+        return True
+    return any(fnmatch.fnmatchcase(model, pattern) for pattern in patterns)
 
 
 @dataclass(frozen=True)
 class ClientIdentity:
-    """Who is calling. ``label`` is what logs and metrics show (never the secret)."""
+    """Who is calling. ``label`` is what logs and metrics show (never the secret).
+
+    For the chat gateway, ``id`` stays the token id, ``user`` is the chat user, ``label`` is
+    ``chat:<user>`` and both the token's and the user's model lists apply."""
 
     id: str
     label: str
     allowed_models: tuple[str, ...] | None = None
+    scope: str = "inference"
+    user_header: str | None = None
+    """Gateway tokens only: the header carrying the chat user (from ``extra.user_header``)."""
+    user: str | None = None
+    user_models: tuple[str, ...] | None = None
+    owner: str | None = None
+    """Personal tokens only: the chat user the token belongs to (``extra.owner``)."""
+
+    @property
+    def gateway(self) -> bool:
+        return self.scope == GATEWAY_SCOPE
+
+    @property
+    def bucket(self) -> str:
+        """Rate-limit and stream-cap key: per chat user behind the shared gateway token."""
+        return f"{self.id}:{self.label}" if self.user else self.id
 
     def may_use(self, model: str) -> bool:
-        if self.allowed_models is None:
-            return True
-        return any(fnmatch.fnmatchcase(model, pattern) for pattern in self.allowed_models)
+        return _allowed(self.allowed_models, model) and _allowed(self.user_models, model)
 
 
 def credential_path(path: Path, environ: dict[str, str] | None = None) -> Path:
@@ -140,12 +183,115 @@ class TokenAuthenticator:
         if found is not None:
             if not found.active or found.scope not in self.scopes or _expired(found, now):
                 return None
-            models = found.extra.get("models") if isinstance(found.extra, dict) else None
+            extra = found.extra if isinstance(found.extra, dict) else {}
+            models = extra.get("models")
             allowed = tuple(str(m) for m in models) if isinstance(models, list) else None
-            return ClientIdentity(found.id, found.client, allowed)
+            header = None
+            if found.scope == GATEWAY_SCOPE:
+                header = str(extra.get("user_header") or USER_HEADER)
+            owner = extra.get("owner")
+            return ClientIdentity(
+                found.id,
+                found.client,
+                allowed,
+                scope=found.scope,
+                user_header=header,
+                owner=str(owner) if owner else None,
+            )
         if boot_match:
             return ClientIdentity(BOOTSTRAP_ID, BOOTSTRAP_ID)
         return None
+
+
+class GatewayDenied(Exception):
+    """A gateway request without a usable chat identity (answered 403)."""
+
+    def __init__(self, message: str, reason: str) -> None:
+        super().__init__(message)
+        self.message = message
+        self.reason = reason
+
+
+class ChatGatewayUsers:
+    """Resolve the chat user of a gateway request from ``/etc/local-ai/chat/users.json``.
+
+    The store (users and groups, one file) is re-read when the file changes (mtime, size,
+    inode), so a user disabled or deleted in the console is refused at the next request
+    (decision C-8). The identity is a username or the user's e-mail address."""
+
+    def __init__(self, paths: Paths) -> None:
+        self.store = ChatUserStore(paths)
+        self._cache = _FileCache(self.store.path)
+        self._users: dict[str, ChatUser] = {}
+        self._groups: dict[str, ChatGroup] = {}
+        self._lock = threading.Lock()
+
+    def users(self) -> dict[str, ChatUser]:
+        return self.snapshot()[0]
+
+    def snapshot(self) -> tuple[dict[str, ChatUser], dict[str, ChatGroup]]:
+        with self._lock:
+            if self._cache.changed():
+                try:
+                    users, groups = self.store.load(), self.store.load_groups()
+                    self._users, self._groups = users, groups
+                    log.info("chat user store loaded: %d user(s)", len(self._users))
+                except ConfigError as exc:
+                    # Keep the last good set, as for tokens: a half-written file must not
+                    # lock every chat user out (writers replace the file atomically anyway).
+                    log.warning("chat user store unreadable, keeping previous users: %s", exc)
+                except OSError as exc:
+                    log.warning("chat user store not readable by this service: %s", exc)
+                    self._users, self._groups = {}, {}  # fail closed
+            return dict(self._users), dict(self._groups)
+
+    def resolve(self, identity: ClientIdentity, values: Sequence[str]) -> ClientIdentity:
+        """The chat identity carried by the identity header ``values`` (all its copies).
+
+        Raises :class:`GatewayDenied` when the header is missing, repeated with different
+        values, malformed, or names an unknown or disabled user."""
+        header = identity.user_header or USER_HEADER
+        if not _HEADER_NAME_RE.match(header):
+            raise GatewayDenied("chat gateway token misconfigured", "bad-header-name")
+        cleaned = {v.strip() for v in values}
+        if not cleaned or cleaned == {""}:
+            raise GatewayDenied(f"chat gateway requests require the {header} header", "missing")
+        if len(cleaned) != 1:
+            raise GatewayDenied(f"conflicting {header} headers", "conflict")
+        raw = cleaned.pop()
+        if not _well_formed(raw):
+            raise GatewayDenied(f"invalid {header} header", "malformed")
+        return self._bind(identity, raw)
+
+    def resolve_owner(self, identity: ClientIdentity) -> ClientIdentity:
+        """A personal token: its owner must exist and be enabled; the owner's models apply."""
+        owner = identity.owner or ""
+        if identity.gateway or not USERNAME_RE.match(owner):
+            raise GatewayDenied("personal token misconfigured", "bad-owner")
+        return self._bind(identity, owner)
+
+    def _bind(self, identity: ClientIdentity, login: str) -> ClientIdentity:
+        users, groups = self.snapshot()
+        user = self.store.find(login, users)
+        if user is None or user.disabled:
+            # Same answer for unknown and disabled: no account enumeration.
+            raise GatewayDenied("chat user unknown or disabled", "unknown-or-disabled")
+        allowed = effective_models(user, groups)
+        return replace(
+            identity,
+            label=CHAT_LABEL_PREFIX + user.username,
+            user=user.username,
+            user_models=tuple(allowed) if allowed is not None else None,
+        )
+
+
+def _well_formed(raw: str) -> bool:
+    """A username (exact, lowercase) or an e-mail address (case-insensitive)."""
+    if len(raw) > MAX_IDENTITY_VALUE:
+        return False
+    if "@" in raw:
+        return bool(EMAIL_RE.match(raw))
+    return bool(USERNAME_RE.match(raw))
 
 
 def _expired(record: TokenRecord, now: datetime | None) -> bool:

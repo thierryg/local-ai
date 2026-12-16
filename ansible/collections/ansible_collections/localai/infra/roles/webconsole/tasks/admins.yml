@@ -1,0 +1,45 @@
+---
+# Additional console administrators (localai_admins): created when absent with
+# `local-ai web set-password --user U --password-file F` (0600 file removed right after).
+# Existing accounts are never changed (passwords and 2FA are then managed in the console).
+- name: List the console administrators
+  ansible.builtin.command:
+    argv: ["{{ localai_cli }}", --json, --no-color, web, status]
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  register: localai_admins_status
+  changed_when: false
+  check_mode: false
+  become: true
+  tags: [localai_users]
+
+- name: Compute the administrators to create
+  ansible.builtin.set_fact:
+    localai_admins_missing: >-
+      {{ localai_admins | rejectattr('username', 'in',
+           (localai_admins_status.stdout | localai.infra.cli_json).admins | default([])) | list }}
+  no_log: true
+  tags: [localai_users]
+
+- name: Find administrators without an initial password
+  ansible.builtin.set_fact:
+    localai_admins_no_password: >-
+      {{ localai_admins_missing | rejectattr('password', 'truthy') | map(attribute='username') | list }}
+  no_log: true
+  tags: [localai_users]
+
+- name: Require an initial password (vault) for each new administrator
+  ansible.builtin.assert:
+    that:
+      - localai_admins_no_password | length == 0
+    fail_msg: "empty password (vault variable missing?) for: {{ localai_admins_no_password | join(', ') }}"
+    quiet: true
+  tags: [localai_users]
+
+- name: Create the missing administrators
+  ansible.builtin.include_tasks: admin.yml
+  loop: "{{ localai_admins_missing }}"
+  loop_control:
+    loop_var: localai_admin
+    label: "{{ localai_admin.username }}"
+  tags: [localai_users]

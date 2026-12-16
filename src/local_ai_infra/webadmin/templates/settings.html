@@ -1,36 +1,95 @@
 {% extends "base.html" %}
-{% block title %}Settings{% endblock %}
+{% block title %}{{ _("Settings") }}{% endblock %}
 {% block content %}
-<div class="pagehead"><h1>Settings</h1></div>
+<div class="pagehead"><h1>{{ _("Settings") }}</h1></div>
 <div class="grid">
 <section class="card" aria-labelledby="h-web">
-  <h2 id="h-web">Web console (read-only)</h2>
+  <h2 id="h-web">{{ _("Web console (read-only)") }}</h2>
   <dl class="kv">
     <dt>URL</dt><dd><code>{{ url }}</code></dd>
-    <dt>HTTPS port</dt><dd>{{ web.public_port }}</dd>
-    <dt>HTTP port</dt><dd>{{ web.http_port }} <span class="muted small">(redirect{% if web.tls_mode == "letsencrypt" %} + ACME HTTP-01{% endif %})</span></dd>
-    <dt>Names</dt><dd>{{ web.server_names()|join(", ") }}</dd>
-    <dt>TLS mode</dt><dd>{{ web.tls_mode }}{% if web.tls_mode == "letsencrypt" and web.acme_staging %} <span class="badge warn">staging CA</span>{% endif %}</dd>
-    <dt>Session</dt><dd>idle {{ web.session_idle_minutes }} min, absolute {{ web.session_absolute_hours }} h</dd>
-    <dt>Grafana</dt><dd>{{ web.grafana_url or "disabled" }}{% if web.grafana_url and web.grafana_proxy %} (published under <code>/grafana/</code>){% endif %}</dd>
+    <dt>{{ _("HTTPS port") }}</dt><dd>{{ web.public_port }}</dd>
+    <dt>{{ _("HTTP port") }}</dt><dd>{{ web.http_port }} <span class="muted small">{% if web.tls_mode == "letsencrypt" %}{{ _("(redirect + ACME HTTP-01)") }}{% else %}{{ _("(redirect)") }}{% endif %}</span></dd>
+    <dt>{{ _("Names") }}</dt><dd>{{ web.server_names()|join(", ") }}</dd>
+    <dt>{{ _("TLS mode") }}</dt><dd>{{ web.tls_mode }}{% if web.tls_mode == "letsencrypt" and web.acme_staging %} <span class="badge warn">{{ _("staging CA") }}</span>{% endif %}</dd>
+    <dt>{{ _("Session") }}</dt><dd>{{ _("idle %(idle)s min, absolute %(absolute)s h", idle=web.session_idle_minutes, absolute=web.session_absolute_hours) }}</dd>
+    <dt>Grafana</dt><dd>{{ web.grafana_url or _("disabled") }}{% if web.grafana_url and web.grafana_proxy %} {{ _("(published under %(path)s)", path=m.code("/grafana/")) }}{% endif %}</dd>
   </dl>
-  <p class="muted small">These values are set by the installer. Change them on the server, for example:<br>
+  <p class="muted small">{{ _("These values are set by the installer. Change them on the server, for example:") }}<br>
   <code>sudo local-ai web setup --port 9443 --tls-mode letsencrypt --domain ai.example.org --acme-email ops@example.org</code></p>
 </section>
+<section class="card" aria-labelledby="h-lang">
+  <h2 id="h-lang">{{ _("Language") }}</h2>
+  <p class="small">{{ _("Language of this console for your account. It also sets the language of the e-mails sent to you (CVE alerts).") }}</p>
+  <form method="post" action="/admin/language" class="row">
+    {{ m.csrf_field(csrf) }}
+    <input type="hidden" name="next" value="/admin/settings">
+    <label for="my-language">{{ _("My language") }}</label>
+    <select id="my-language" name="language">
+      <option value=""{% if not admin_language %} selected{% endif %}>{{ _("Automatic (browser language, then the server default)") }}</option>
+      {% for code, name in language_choices() %}<option value="{{ code }}" lang="{{ code }}"{% if code == admin_language %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+    <button class="btn small" type="submit">{{ _("Save") }}</button>
+  </form>
+  <dl class="kv">
+    <dt>{{ _("Console default") }}</dt><dd><span lang="{{ console_default_language }}">{{ console_default_language_name }}</span> <span class="muted small"><code>web.default_language</code></span></dd>
+    <dt>{{ _("Chat default") }}</dt><dd>{% if chat_default_language %}<span lang="{{ chat_default_language }}">{{ chat_default_language_name }}</span> <span class="muted small"><code>chat.default_language</code></span>{% else %}<span class="muted">{{ _("not available") }}</span>{% endif %}</dd>
+  </dl>
+  <p class="muted small">{{ _("Server default languages are set by the installer (or on the server with %(command)s).", command=m.code("local-ai config set")) }}</p>
+</section>
 <section class="card" aria-labelledby="h-pw">
-  <h2 id="h-pw">Change my password</h2>
+  <h2 id="h-pw">{{ _("Change my password") }}</h2>
   <form method="post" action="/admin/settings/password" class="form">
     <input type="hidden" name="csrf_token" value="{{ csrf }}">
     <input type="text" name="username" value="{{ user }}" autocomplete="username" hidden>
-    <label for="pw-cur">Current password</label>
+    <label for="pw-cur">{{ _("Current password") }}</label>
     <input id="pw-cur" type="password" name="current" autocomplete="current-password" required maxlength="1024">
-    <label for="pw-new">New password <span class="muted small">(12+ characters, not your user name)</span></label>
+    <label for="pw-new">{{ _("New password") }} <span class="muted small">{{ _("(12+ characters, not your user name)") }}</span></label>
     <input id="pw-new" type="password" name="new" autocomplete="new-password" required minlength="12" maxlength="1024">
-    <label for="pw-again">Repeat the new password</label>
+    <label for="pw-again">{{ _("Repeat the new password") }}</label>
     <input id="pw-again" type="password" name="confirm" autocomplete="new-password" required minlength="12" maxlength="1024">
-    <button class="btn primary" type="submit">Change password</button>
+    <button class="btn primary" type="submit">{{ _("Change password") }}</button>
   </form>
-  <p class="muted small">Administrators: {{ admins|join(", ") }}. Add one on the server with <code>sudo local-ai web set-password --user NAME</code>.</p>
+  <p class="muted small">{{ _("Administrators: %(names)s. Add one on the server with %(command)s.", names=admins|join(", "), command=m.code("sudo local-ai web set-password --user NAME")) }}</p>
+</section>
+<section class="card" aria-labelledby="h-email">
+  <h2 id="h-email">{{ _("Alert e-mail") }}</h2>
+  <p class="small">{{ _("Security alerts (new CVEs found by a vulnerability scan) are e-mailed to the administrators that set an address here, when <a href=\"/admin/smtp\">SMTP</a> is configured. Optional.") }}</p>
+  <form method="post" action="/admin/credentials/admins/{{ user }}/email" class="row">
+    {{ m.csrf_field(csrf) }}
+    <input type="hidden" name="back" value="/admin/settings">
+    <label for="my-email">{{ _("Your e-mail") }}</label><input id="my-email" type="email" name="email" value="{{ admin_email }}" maxlength="254" placeholder="{{ _("none") }}" autocomplete="email">
+    <button class="btn small" type="submit">{{ _("Save") }}</button>
+  </form>
+</section>
+<section class="card" aria-labelledby="h-mfa">
+  <h2 id="h-mfa">{{ _("Second factor (TOTP)") }}</h2>
+  <p>{% if mfa_policy == "required" %}{{ _("Policy: %(policy)s (every administrator).", policy=m.strong(mfa_policy)) }}{% elif mfa_policy == "off" %}{{ _("Policy: %(policy)s (never asked).", policy=m.strong(mfa_policy)) }}{% else %}{{ _("Policy: %(policy)s (asked from administrators who enrolled).", policy=m.strong(mfa_policy)) }}{% endif %}
+  {{ _("Your account:") }} {{ m.status("ok", _("Enrolled")) if mfa_mine else m.status("off", _("Not enrolled")) }}</p>
+  {{ m.unavailable(mfa_error) }}
+  {% if mfa_policy != "off" %}
+  <form method="post" action="/admin/settings/mfa/start" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <button class="btn primary" type="submit">{% if mfa_mine %}{{ _("Replace my authenticator") }}{% else %}{{ _("Set up a second factor") }}{% endif %}</button>
+  </form>
+  {% endif %}
+  {% if mfa_mine and mfa_policy != "required" %}
+  <form method="post" action="/admin/settings/mfa/disable" class="form">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <input type="text" name="username" value="{{ user }}" autocomplete="username" hidden>
+    <label for="mfa-cur">{{ _("Current password") }}</label>
+    <input id="mfa-cur" type="password" name="current" autocomplete="current-password" required maxlength="1024">
+    <button class="btn danger" type="submit">{{ _("Remove my second factor") }}</button>
+  </form>
+  {% endif %}
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">{{ _("Administrator") }}</th><th scope="col">{{ _("Second factor") }}</th><th scope="col"></th></tr></thead>
+    <tbody>
+    {% for a in admins %}
+      <tr><td>{{ a }}</td><td>{{ m.status("ok", _("Enrolled")) if mfa_enrolled.get(a) else m.status("off", _("None")) }}</td>
+      <td>{% if a != user and mfa_enrolled.get(a) %}{{ m.action_form("/admin/settings/mfa/reset/" ~ a, csrf, _("Reset (lost device)"), {}, danger=true) }}{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
 </section>
 </div>
 {% endblock %}

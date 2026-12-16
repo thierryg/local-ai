@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}{{ _("My account") }}{% endblock %}
+{% set body_class = "narrow wide-card" %}
+{% macro code_tag(text) %}<code>{{ text }}</code>{% endmacro %}
+{% macro guide_link() %}<a href="/_auth/guide#install-and-connect-cli-clients">{{ _("Install and connect CLI clients") }}</a>{% endmacro %}
+{#- Re-authentication of a single sign-on account (it has no local password). -#}
+{% macro sso_confirm() -%}
+{% if sso.fresh %}<p class="muted small">{{ _("Confirmed by your recent single sign-on.") }}</p>{% else %}<p class="notice">{{ _("Confirm your identity first:") }} <a href="/_auth/sso/start?reauth=1&amp;next=/_auth/account">{{ _("sign in again with %(provider)s", provider=sso.display_name) }}</a>.</p>{% endif %}
+{%- endmacro %}
+{% block body %}
+<main class="card">
+  <h1>{{ _("My account") }}</h1>
+  <dl class="profile">
+    <dt>{{ _("User name") }}</dt><dd>{{ user.username }}</dd>
+    <dt>{{ _("Name") }}</dt><dd>{{ user.display_name }}</dd>
+    <dt>{{ _("E-mail") }}</dt><dd>{{ user.email }}</dd>
+    {% if user.is_sso %}<dt>{{ _("Sign-in") }}</dt><dd>{{ _("single sign-on (%(provider)s); your password is managed there", provider=sso.display_name or _("identity provider")) }}</dd>
+    {% else %}<dt>{{ _("Password") }}</dt><dd>{% if user.password_changed %}{{ _("changed %(when)s", when=user.password_changed|time_tag) }}{% else %}{{ _("changed %(when)s", when="-") }}{% endif %} &middot; <a href="/_auth/password">{{ _("change it") }}</a></dd>{% endif %}
+  </dl>
+  {% for problem in errors %}<p class="error" role="alert">{{ problem }}</p>{% endfor %}
+  {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+
+  <h2>{{ _("Language") }}</h2>
+  <form method="post" action="/_auth/language" class="grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <input type="hidden" name="next" value="/_auth/account">
+    <label>{{ _("Language of the pages") }}
+      <select name="language">
+        <option value=""{% if not user.language %} selected{% endif %}>{{ _("Automatic (browser language, then the server default)") }}</option>
+        {% for code, name in language_choices() %}<option value="{{ code }}" lang="{{ code }}"{% if code == user.language %} selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select></label>
+    <p class="muted small">{{ _("It also sets the language of the e-mails you receive.") }}</p>
+    <button type="submit">{{ _("Save") }}</button>
+  </form>
+
+  {% if mfa_policy != "off" %}
+  <h2>{{ _("Two-factor authentication") }}</h2>
+  {% if codes %}
+  <section class="secret">
+    <p class="notice">{{ _("New recovery codes: shown only once, the previous ones no longer work.") }}</p>
+    <pre id="recovery-codes"><code>{% for code in codes %}{{ code }}
+{% endfor %}</code></pre>
+    <button type="button" class="copy" data-copy="recovery-codes">{{ _("Copy the codes") }}</button>
+  </section>
+  {% endif %}
+  {% if user.mfa_enabled %}
+  <p>{% if mfa_required %}{{ _("Enabled (required for your account).") }}{% else %}{{ _("Enabled.") }}{% endif %}</p>
+  <details>
+    <summary>{{ _("Generate new recovery codes") }}</summary>
+    <form method="post" action="/_auth/account/mfa/recovery" class="grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <input type="text" name="username" value="{{ user.username }}" autocomplete="username" hidden>
+      {% if sso.user %}{{ sso_confirm() }}{% else %}<label>{{ _("Current password") }} <input type="password" name="current_password" autocomplete="current-password" required></label>{% endif %}
+      <label>{{ _("Code from the app") }} <input name="code" autocomplete="one-time-code" maxlength="32" required></label>
+      <button type="submit">{{ _("Generate") }}</button>
+    </form>
+  </details>
+  {% if not mfa_required %}
+  <details>
+    <summary>{{ _("Disable two-factor authentication") }}</summary>
+    <form method="post" action="/_auth/account/mfa/disable" class="grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <input type="text" name="username" value="{{ user.username }}" autocomplete="username" hidden>
+      {% if sso.user %}{{ sso_confirm() }}{% else %}<label>{{ _("Current password") }} <input type="password" name="current_password" autocomplete="current-password" required></label>{% endif %}
+      <label>{{ _("Code from the app (or a recovery code)") }} <input name="code" autocomplete="one-time-code" maxlength="32" required></label>
+      <button type="submit" class="danger">{{ _("Disable") }}</button>
+    </form>
+  </details>
+  {% endif %}
+  {% else %}
+  <p>{{ _("Not enabled. A second factor protects your account if your password leaks.") }}</p>
+  <p><a class="button" href="/_auth/mfa/enroll?next=/_auth/account">{{ _("Enable two-factor authentication") }}</a></p>
+  {% endif %}
+  {% endif %}
+
+  {% if personal_tokens %}
+  <h2>{{ _("Personal API tokens") }}</h2>
+  <p class="muted">{{ _("A personal token lets a command-line or IDE client (OpenCode, Aider, Codex, ...) use the models allowed to your account. It acts as you: keep it secret, give it the shortest useful validity, and revoke it when you stop using it. Tokens stop working when your account is disabled or deleted.") }}</p>
+
+  {% if secret %}
+  <section class="secret" aria-live="polite">
+    <h3>{{ _("Token \"%(label)s\" created", label=created.label) }}</h3>
+    <p class="notice">{{ _("Copy it now: it is shown only once and cannot be recovered.") }}</p>
+    <div class="copyline"><code id="new-token">{{ secret }}</code>
+      <button type="button" class="copy" data-copy="new-token">{{ _("Copy") }}</button></div>
+    <h3>{{ _("Set up a client") }}</h3>
+    {#- Commands stay untranslated (client_setup.client_setup_info()). -#}
+    {% set tls_labels = {"internal": _("private certificate authority (internal)"), "letsencrypt": "Let's Encrypt", "provided": _("certificate provided by the administrator")} %}
+    <dl class="profile">
+      <dt>{{ _("API address") }}</dt><dd><code>{{ setup.api_base }}</code></dd>
+      <dt>{{ _("API port") }}</dt><dd>{{ setup.api_port }}</dd>
+      {% if setup.tls_mode %}<dt>TLS</dt><dd>{{ tls_labels.get(setup.tls_mode, setup.tls_mode) }}</dd>{% endif %}
+      {% if setup.ca %}<dt>{{ _("CA fingerprint (SHA-256)") }}</dt><dd>{% if setup.ca.sha256 %}<code id="ca-fingerprint">{{ setup.ca.sha256 }}</code>{% else %}{{ _("unknown: ask your administrator") }}{% endif %}</dd>{% endif %}
+    </dl>
+    {% if setup.ca %}
+    <p class="notice">{{ _("This server uses a private certificate authority. Cross-check its fingerprint with your administrator before you trust it.") }}
+      {% if setup.ca.downloadable %}<a href="{{ setup.ca.path }}" download>{{ _("Download the CA certificate") }}</a>{% endif %}</p>
+    {% endif %}
+    <p>{{ _("1. Install the local-ai tool on your workstation (Linux or macOS; on Windows, use WSL2):") }}</p>
+    <div class="copyline"><code id="setup-install">{{ setup.commands.install_tool }}</code>
+      <button type="button" class="copy small" data-copy="setup-install">{{ _("Copy") }}</button></div>
+    <p>{{ _("2. Sign in and paste the token when asked (the input is hidden):") }}</p>
+    <div class="copyline"><code id="setup-login">{{ setup.commands.login }}</code>
+      <button type="button" class="copy small" data-copy="setup-login">{{ _("Copy") }}</button></div>
+    <p>{{ _("3. Set up and install the clients:") }}</p>
+    <pre id="client-setup"><code>{{ setup.commands.setup }}
+{{ setup.commands.install_all }}</code></pre>
+    <button type="button" class="copy" data-copy="client-setup">{{ _("Copy the setup") }}</button>
+    <p class="muted small">{{ _("Step by step: the guide chapter %(chapter)s. Complete guide for your administrator: %(doc)s.", chapter=guide_link(), doc=code_tag(setup.docs)) }}</p>
+  </section>
+  {% endif %}
+
+  {% if tokens %}
+  {% set status_labels = {"active": _("active"), "revoked": _("revoked"), "expired": _("expired")} %}
+  <table class="tokens">
+    <thead><tr><th>{{ _("Label") }}</th><th>{{ _("Token") }}</th><th>{{ _("Created") }}</th><th>{{ _("Expires") }}</th><th>{{ _("Status") }}</th><th></th></tr></thead>
+    <tbody>
+    {% for t in tokens %}
+      <tr class="{{ t.status }}">
+        <td>{{ t.label }}</td><td><code>{{ t.hint }}</code></td><td>{{ t.created|time_tag }}</td>
+        <td>{{ t.expires|time_tag }}</td><td>{{ status_labels.get(t.status, t.status) }}</td>
+        <td>{% if t.status == "active" %}
+          <form method="post" action="/_auth/account/tokens/{{ t.id }}/revoke" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+            <button type="submit" class="danger small">{{ _("Revoke") }}</button>
+          </form>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <form method="post" action="/_auth/account/tokens/revoke-all">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <button type="submit" class="danger">{{ _("Revoke all my tokens") }}</button>
+  </form>
+  {% else %}
+  <p class="muted">{{ _("You have no personal token.") }}</p>
+  {% endif %}
+
+  <h3>{{ _("Create a token") }}</h3>
+  <form method="post" action="/_auth/account/tokens" class="grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <input type="text" name="username" value="{{ user.username }}" autocomplete="username" hidden>
+    <label>{{ _("Label") }} <input name="label" maxlength="48" placeholder="{{ _("laptop opencode") }}" pattern="[A-Za-z0-9 ._\-]{1,48}" required></label>
+    <label>{{ _("Valid for (days, at most %(max)s)", max=max_days) }}
+      <input type="number" name="days" min="1" max="{{ max_days }}" value="{{ [30, max_days]|min }}" required></label>
+    {% if sso.user %}{{ sso_confirm() }}{% else %}<label>{{ _("Current password (confirmation)") }}
+      <input type="password" name="current_password" autocomplete="current-password" required></label>{% endif %}
+    <p class="muted">{{ ngettext("At most %(num)d active token per account.", "At most %(num)d active tokens per account.", max_tokens) }}</p>
+    <button type="submit">{{ _("Create token") }}</button>
+  </form>
+  {% endif %}
+
+  <h2>{{ _("Recent logins") }}</h2>
+  {% if logins %}
+  <table class="tokens logins">
+    <thead><tr><th>{{ _("Time") }}</th><th>{{ _("Address") }}</th><th>{{ _("Browser") }}</th><th>{{ _("2FA") }}</th><th>{{ _("Result") }}</th></tr></thead>
+    <tbody>
+    {% for l in logins %}
+      <tr><td>{{ l.created_iso|time_tag }}</td>
+        <td>{{ l.ip or "-" }}</td><td class="agent">{{ l.user_agent or "-" }}</td>
+        <td>{{ _("yes") if l.mfa else _("no") }}</td><td>{{ login_result(l.result) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">{{ _("No login recorded yet.") }}</p>{% endif %}
+</main>
+{% endblock %}

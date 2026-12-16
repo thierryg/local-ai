@@ -18,15 +18,32 @@
 | openai-responses | native (used by local-ai) |
 | anthropic-messages | not-supported |
 
-## Install (official)
+## Install
+
+Official (vendor documentation):
 
 ```bash
 npm install -g @openai/codex
 ```
 
+With local-ai (current user, never sudo; prerequisites checked first; vendor scripts are downloaded, their SHA-256 shown, and run only after confirmation):
+
+```bash
+local-ai clients install codex          # --dry-run to preview
+local-ai clients uninstall codex        # npm / uv / pipx / brew routes
+```
+
+Routes tried in this order (the first whose prerequisites are met is used):
+
+| Route | Equivalent command | Version | Platforms | Prerequisites |
+|---|---|---|---|---|
+| npm | `npm install -g @openai/codex@0.177.4` | 0.177.4 | linux, darwin | Node.js >= 16 + npm |
+| script | `curl -fsSL https://chatgpt.com/codex/install.sh \| sh -s -- --release 0.177.4` | 0.177.4 | linux, darwin | sh, curl |
+| brew | `brew install --cask codex` | latest (cannot pin) | darwin | Homebrew |
+
 ## Adaptation steps
 
-1. Store your API token in `~/.config/local-ai/token` (one line, mode 0600) or pass `--token-file`.
+1. `local-ai clients login --server https://<host>:8443` stores your personal token in `~/.config/local-ai/token` (mode 0600; or pass `--token-file`).
 2. `local-ai clients check-backend` must show the `openai-responses` protocol as served.
 3. `local-ai clients configure codex --model <served-model> --print` to review, then without `--print` to write (diff shown, confirmation asked, backup kept).
 4. Run the client through `~/.local/bin/codex-local`: it reads the token file and execs the client, so the token is never stored in a dotfile.
@@ -39,13 +56,14 @@ None.
 ### Setup steps as shown by the web console
 
 1. Install (official): `npm install -g @openai/codex`
-2. Store your API token in `~/.config/local-ai/token` (one line, mode 0600). It is never written into the generated files.
-3. Check the server: `local-ai clients check-backend` must report `openai-responses` as served (API conformance only).
-4. Generate the configuration: `local-ai clients configure codex --model local-model` (review with `--print`; existing files are merged with a backup, never overwritten silently).
-5. Endpoint to use: `https://127.0.0.1:8443/v1` - model `local-model`.
-6. Run the client through `~/.local/bin/codex-local` (reads the token file, then execs `codex`).
-7. Verify: `local-ai clients test codex --model local-model` must print PASS (smoke test: the answer contains `LOCAL-AI-OK`; not a full validation).
-8. UNVERIFIED: Whether codex exec requires a git repository in the working directory.
+2. Or let local-ai install it for your user (no sudo): `local-ai clients install codex`.
+3. Sign in: `local-ai clients login --server <server URL>` stores your personal API token in `~/.config/local-ai/token` (one line, mode 0600). It is never written into the generated files.
+4. Check the server: `local-ai clients check-backend` must report `openai-responses` as served (API conformance only).
+5. Generate the configuration: `local-ai clients configure codex --model local-model` (review with `--print`; existing files are merged with a backup, never overwritten silently).
+6. Endpoint to use: `https://127.0.0.1:8443/v1` - model `local-model`.
+7. Run the client through `~/.local/bin/codex-local` (reads the token file, then execs `codex`).
+8. Verify: `local-ai clients test codex --model local-model` must print PASS (smoke test: the answer contains `LOCAL-AI-OK`; not a full validation).
+9. UNVERIFIED: Whether codex exec requires a git repository in the working directory.
 
 ## Generated files
 
@@ -61,6 +79,25 @@ Examples with placeholder values (`https://127.0.0.1:8443`, model `local-model`,
 ```bash
 export LOCAL_AI_API_KEY="$(cat /home/YOUR_USER/.config/local-ai/token)"
 ```
+
+## Run
+
+```bash
+~/.local/bin/codex-local           # interactive session
+~/.local/bin/codex-local --help    # the client's own options pass through
+```
+
+With `~/.local/bin` on `PATH`, `codex-local` alone works. The wrapper reads the token file, exports the variables above and runs `codex`. Running `codex` directly does NOT use the local server unless you `eval "$(local-ai clients env codex)"` first.
+
+## Private CA (server TLS mode `internal`)
+
+After `local-ai clients login --fetch-ca` (or `--ca-file`), the wrapper and `clients env`/`clients test` also export (runtime `rust`, UNVERIFIED for this client (runtime-level behavior of rust, not stated in the vendor documentation)):
+
+```bash
+SSL_CERT_FILE=/home/YOUR_USER/.config/local-ai/ca-bundle.pem
+```
+
+`ca-bundle.pem` is the system roots plus the server CA: this variable REPLACES the default roots, so other HTTPS destinations keep working only thanks to it.
 
 ## Verification
 

@@ -1,0 +1,21 @@
+---
+localai_chat_dry_run: "{{ ansible_check_mode or (localai_install_mode | default('apply')) == 'dry-run' }}"
+localai_chat_active: "{{ localai_chat_enabled and localai_web_enabled }}"
+localai_chat_password_file: "{{ localai_ansible_secrets_dir }}/chat-user-password"
+# Declared SSO settings (null values dropped: the console's value or the tool default stays).
+localai_chat_sso_document: >-
+  {{ ({'enabled': localai_chat_sso_enabled, 'issuer': localai_chat_sso_issuer,
+       'client_id': localai_chat_sso_client_id, 'display_name': localai_chat_sso_display_name,
+       'base_url': localai_chat_sso_base_url, 'group_mapping': localai_chat_sso_group_mapping,
+       'default_groups': localai_chat_sso_default_groups,
+       'allow_local_login': localai_chat_sso_allow_local_login,
+       'break_glass_users': localai_chat_sso_break_glass_users, 'mfa': localai_chat_sso_mfa | default(none, true),
+       'required_acr': localai_chat_sso_required_acr,
+       'provisioning': localai_chat_sso_provisioning | default(none, true), 'ca_file': localai_chat_sso_ca_file,
+       'sync': {'adapter': localai_chat_sso_sync_adapter | default(none, true), 'client_id': localai_chat_sso_sync_client_id,
+                'admin_url': localai_chat_sso_sync_admin_url, 'realm': localai_chat_sso_sync_realm,
+                'interval_minutes': localai_chat_sso_sync_interval_minutes,
+                'max_disable_ratio': localai_chat_sso_sync_max_disable_ratio},
+       'logout': {'rp_initiated': localai_chat_sso_logout_rp_initiated,
+                  'backchannel': localai_chat_sso_logout_backchannel}}
+      | localai.infra.prune) | combine(localai_chat_sso_extra, recursive=true) }}

@@ -1,0 +1,53 @@
+# Pinned container images of the third-party chat front ends (decision C-6).
+#
+# Read by local_ai_infra.webchat.frontends.containers. Research and sources:
+# docs/research/chat-frontends.md. Operator procedure to bump a pin:
+# docs/administration/chat-frontends.md ("Upgrades").
+#
+# `digest` is the registry manifest digest (`docker-content-digest` of the tag, an OCI image
+# index covering linux/amd64 and linux/arm64) read from the registry API on `verified`.
+# Units always run `image@digest`; the tag is informational. An image without a digest is
+# refused by the installer.
+
+schema = 1
+
+[images.openwebui]
+# Open WebUI v0.14.0 (GitHub release published 2026-12-07T23:23:39Z), "-slim" variant: no
+# bundled embedding / Whisper models, no build toolchain (Dockerfile USE_SLIM=true). The web
+# chat reaches models only through the API front, so the local model runtimes of the full
+# image (1.5 GB compressed vs 0.22 GB) are unused attack surface.
+# License: Open WebUI License (BSD-3-Clause + branding clause 4) since v0.6.6.
+name = "Open WebUI"
+image = "ghcr.io/open-webui/open-webui"
+tag = "v0.14.0-slim"
+version = "0.14.0"
+digest = "sha256:a1f53f3eef2c36ea9881940691eeed6a99fea48288485b78a8d3eba860814a1e"
+license = "Open WebUI License (BSD-3-Clause + branding clause)"
+source = "https://github.com/open-webui/open-webui/releases/tag/v0.14.0"
+verified = "2026-12-15"
+
+[images.librechat]
+# LibreChat v0.8.9 (GitHub release published 2026-11-17T14:25:11Z; every LibreChat release is
+# flagged "pre-release" on GitHub, so /releases/latest returns 404). Single image (API and the
+# built web client, root Dockerfile, runs as user `node`, uid 1000).
+# registry.librechat.ai/librechat-ai/* is served from ghcr.io/librechat-ai/* (same digests).
+name = "LibreChat"
+image = "ghcr.io/librechat-ai/librechat"
+tag = "v0.8.9"
+version = "0.8.9"
+digest = "sha256:4a3967a47031c1fdba8302a6a341be7671101e40b617f7934ba25aac69fcea2b"
+license = "MIT"
+source = "https://github.com/LibreChat-AI/LibreChat/releases/tag/v0.8.9"
+verified = "2026-12-15"
+
+[images.mongodb]
+# The MongoDB version LibreChat v0.8.9 pins in its own docker-compose.yml (mongo:8.0.20).
+# Requires a CPU with AVX on x86-64 (MongoDB >= 5.0). Server Side Public License v1.
+name = "MongoDB (LibreChat database)"
+image = "docker.io/library/mongo"
+tag = "8.0.20"
+version = "8.0.20"
+digest = "sha256:098862b1339f031900ca66cf8fef799e616d6324fa41b9a263f2ec899552c1ef"
+license = "SSPL-1.0"
+source = "https://github.com/LibreChat-AI/LibreChat/blob/v0.8.9/docker-compose.yml"
+verified = "2026-12-15"

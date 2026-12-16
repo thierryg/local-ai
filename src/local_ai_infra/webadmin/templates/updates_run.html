@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{{ _("OS update run") }}{% endblock %}
+{% block content %}
+{% set r = report %}
+<div class="pagehead"><h1>{{ _("OS update run") }} <code>{{ r.id }}</code></h1>
+<p><a href="/admin/updates">{{ _("Back to OS updates") }}</a></p></div>
+{% for e in r.errors or [] %}{{ m.notice("error", e) }}{% endfor %}
+{% for w in r.warnings or [] %}{{ m.notice("warn", w) }}{% endfor %}
+<div class="grid">
+<section class="card" aria-labelledby="h-sum">
+  <h2 id="h-sum">{{ _("Summary") }}</h2>
+  <dl class="kv">
+    <dt>{{ _("Result") }}</dt><dd>{{ r.result }}</dd>
+    <dt>{{ _("Trigger") }}</dt><dd>{{ r.trigger }}{% if r.actor %} ({{ r.actor }}){% endif %}</dd>
+    <dt>{{ _("Scope") }}</dt><dd>{{ r.scope }}{% if r.requested_packages %}: {{ r.requested_packages|join(", ") }}{% endif %}</dd>
+    <dt>{{ _("Mode") }}</dt><dd>{{ r.mode }} · {{ r.mechanism }}</dd>
+    <dt>{{ _("Started") }}</dt><dd>{{ r.started }} ({{ r.duration_s }} s)</dd>
+    <dt>{{ _("Reboot") }}</dt><dd>{{ r.reboot.required }} {{ r.reboot.reason }} [{{ r.reboot.action }}] {{ r.reboot.detail }}</dd>
+    <dt>{{ _("E-mail") }}</dt><dd>{{ (r.email or {}).status or "-" }}</dd>
+    <dt>{{ _("Vulnerability re-scan") }}</dt><dd>{{ r.rescan or "-" }}</dd>
+    <dt>{{ _("Advisories") }}</dt><dd>{{ (r.advisories or [])|join(", ") or "-" }}</dd>
+    <dt>{{ _("Log on the server") }}</dt><dd><code>{{ r.log or "-" }}</code></dd>
+  </dl>
+</section>
+<section class="card" aria-labelledby="h-checks">
+  <h2 id="h-checks">{{ _("Checks") }}</h2>
+  <div class="table-wrap"><table class="compact">
+    <thead><tr><th scope="col">{{ _("Check") }}</th><th scope="col">{{ _("Before") }}</th><th scope="col">{{ _("After") }}</th><th scope="col">{{ _("Detail") }}</th></tr></thead>
+    <tbody>
+    {% for c in r.prechecks or [] %}<tr><td>{{ c.name }}</td><td>{{ m.status("ok", _("passed")) if c.ok else m.status("crit", _("failed")) }}</td><td>-</td><td>{{ c.detail }}</td></tr>{% endfor %}
+    {% for c in r.postchecks or [] %}<tr><td>{{ c.name }}</td><td>{{ c.before }}</td><td>{% if c.regression %}{{ m.status("crit", _("regression")) }}{% else %}{{ c.after }}{% endif %}</td><td>{{ c.detail }}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+</div>
+<section class="card" aria-labelledby="h-changed">
+  <h2 id="h-changed">{{ _("What changed") }}</h2>
+  {% set pk = r.packages or {} %}
+  {% if pk.upgraded or pk.installed or pk.removed %}
+  <div class="table-wrap"><table class="compact">
+    <thead><tr><th scope="col">{{ _("Package") }}</th><th scope="col">{{ _("From") }}</th><th scope="col">{{ _("To") }}</th></tr></thead>
+    <tbody>
+    {% for x in pk.upgraded or [] %}<tr><td><code>{{ x.name }}</code></td><td>{{ x.from }}</td><td>{{ x.to }}</td></tr>{% endfor %}
+    {% for x in pk.installed or [] %}<tr><td><code>{{ x.name }}</code></td><td>{{ _("(new)") }}</td><td>{{ x.to }}</td></tr>{% endfor %}
+    {% for x in pk.removed or [] %}<tr><td><code>{{ x.name }}</code></td><td>{{ x.from }}</td><td>{{ _("(removed)") }}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">{{ _("Nothing changed.") }}</p>{% endif %}
+  {% if (r.restarts or {}).restarted %}<p>{{ _("Restarted (replaced libraries):") }} {{ r.restarts.restarted|join(", ") }}</p>{% endif %}
+  {% if (r.restarts or {}).pending %}<p>{{ _("Restart pending (runtimes reload their model):") }} {{ r.restarts.pending|join(", ") }}</p>{% endif %}
+  {% if r.result == "failed" %}<h3>{{ _("Manual recovery") }}</h3><p>{{ r.recovery }}</p>{% endif %}
+</section>
+<section class="card" aria-labelledby="h-native">
+  <h2 id="h-native">{{ _("Native updater output") }}</h2>
+  {% for n in r.native or [] %}<p><code>{{ n.argv|join(" ") }}</code> → {{ n.rc }}</p><pre class="log">{{ (n.tail or [])|join("\n") }}</pre>{% else %}<p class="muted">{{ _("Not run.") }}</p>{% endfor %}
+</section>
+{% endblock %}

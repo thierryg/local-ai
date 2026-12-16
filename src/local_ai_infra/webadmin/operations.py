@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from local_ai_infra.core.errors import ApplyError, ConfigError, UsageError, VerificationError
+from local_ai_infra.i18n import N_
 from local_ai_infra.services import model_switch as _switch
 from local_ai_infra.settings import load_settings
 from local_ai_infra.webadmin.services import RuntimesAdapter
@@ -39,6 +40,7 @@ class Field:
     key: str
     kind: str  # "bool" | "int" | "float" | "str" | "choice"
     label: str
+    """English message key (``N_``), translated by the template."""
     choices: tuple[str, ...] = ()
 
 
@@ -48,26 +50,29 @@ RUNTIME_FIELDS: Mapping[str, tuple[str, tuple[Field, ...]]] = {
     "llama.cpp": (
         "llama_cpp",
         (
-            Field("enabled", "bool", "Enabled"),
-            Field("models_max", "int", "Max simultaneously loaded models (router mode)"),
+            Field("enabled", "bool", N_("Enabled")),
+            Field("models_max", "int", N_("Max simultaneously loaded models (router mode)")),
             Field(
-                "backend", "choice", "Backend", ("auto", "cpu", "cuda", "rocm", "vulkan", "sycl")
+                "backend",
+                "choice",
+                N_("Backend"),
+                ("auto", "cpu", "cuda", "rocm", "vulkan", "sycl"),
             ),
         ),
     ),
     "vllm": (
         "vllm",
         (
-            Field("enabled", "bool", "Enabled"),
-            Field("gpu_memory_utilization", "float", "GPU memory utilization (0.1-1.0)"),
+            Field("enabled", "bool", N_("Enabled")),
+            Field("gpu_memory_utilization", "float", N_("GPU memory utilization (0.1-1.0)")),
         ),
     ),
     "ollama": (
         "ollama",
         (
-            Field("enabled", "bool", "Enabled"),
-            Field("max_loaded_models", "int", "Max loaded models"),
-            Field("keep_alive", "str", "Keep-alive (e.g. 5m)"),
+            Field("enabled", "bool", N_("Enabled")),
+            Field("max_loaded_models", "int", N_("Max loaded models")),
+            Field("keep_alive", "str", N_("Keep-alive (e.g. 5m)")),
         ),
     ),
 }

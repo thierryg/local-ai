@@ -26,6 +26,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from local_ai_infra.core.errors import ConfigError, UsageError
+from local_ai_infra.i18n import gettext
 
 MIN_PASSWORD_LENGTH = 12
 MAX_PASSWORD_LENGTH = 1024
@@ -45,18 +46,25 @@ def _hasher() -> object:
 
 
 def check_password_policy(username: str, password: str) -> list[str]:
-    """Return the list of policy violations (empty = acceptable)."""
+    """Return the list of policy violations (empty = acceptable).
+
+    The messages are shown to users by both web UIs: they are in the current request's
+    language (English outside a request, e.g. in the CLI)."""
     problems: list[str] = []
     if len(password) < MIN_PASSWORD_LENGTH:
-        problems.append(f"must be at least {MIN_PASSWORD_LENGTH} characters long")
+        problems.append(
+            gettext("must be at least %(length)d characters long", length=MIN_PASSWORD_LENGTH)
+        )
     if len(password) > MAX_PASSWORD_LENGTH:
-        problems.append(f"must be at most {MAX_PASSWORD_LENGTH} characters long")
+        problems.append(
+            gettext("must be at most %(length)d characters long", length=MAX_PASSWORD_LENGTH)
+        )
     if password.strip().lower() == username.strip().lower():
-        problems.append("must not be equal to the user name")
+        problems.append(gettext("must not be equal to the user name"))
     if password and len(set(password)) < 4:
-        problems.append("must contain at least 4 distinct characters")
+        problems.append(gettext("must contain at least %(count)d distinct characters", count=4))
     if any(ch in password for ch in "\r\n\x00"):
-        problems.append("must not contain line breaks or NUL characters")
+        problems.append(gettext("must not contain line breaks or NUL characters"))
     return problems
 
 
@@ -137,6 +145,13 @@ class Session:
     last_seen: float
     user: str | None = None
     flash: list[tuple[str, str]] = field(default_factory=list)
+    mfa_user: str | None = None
+    """Password verified, second factor pending (``user`` stays ``None``: no admin access)."""
+    mfa_enroll: bool = False
+    """The pending login must enroll a second factor first (``web.admin_mfa: required``)."""
+    mfa_secret: str | None = None
+    """TOTP secret being enrolled (server side only, until the first code confirms it)."""
+    mfa_next: str = "/admin/"
 
 
 class SessionManager:

@@ -24,6 +24,16 @@ Cursor is NOT SUPPORTED with a private local server: requests are routed through
 
 `local-ai clients configure cursor` refuses to generate anything (exit code 3).
 
+## Install
+
+Official (vendor documentation):
+
+```bash
+See the vendor documentation.
+```
+
+`local-ai clients install` does not handle this client: support level not-supported: Cursor is NOT SUPPORTED with a private local server: requests are routed through the vendor's servers, which cannot reach localhost or your LAN; custom keys cover chat models only.
+
 ## Setup steps
 
 1. **Not supported.** Cursor is NOT SUPPORTED with a private local server: requests are routed through the vendor's servers, which cannot reach localhost or your LAN; custom keys cover chat models only.

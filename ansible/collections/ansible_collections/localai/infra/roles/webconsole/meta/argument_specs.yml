@@ -28,3 +28,52 @@ argument_specs:
         type: bool
         default: false
         description: Pass --skip-verify.
+  admins:
+    short_description: Create the missing console administrators (localai_admins) with local-ai web set-password
+    options:
+      localai_admins:
+        type: list
+        elements: dict
+        default: []
+        description: Administrators to create when absent; see role common.
+        options:
+          username: {type: str, required: true, description: Login.}
+          password: {type: str, required: true, no_log: true, description: Initial password (vault).}
+          email: {type: str, description: Alert e-mail (applied by entry point alerts).}
+  alerts:
+    short_description: CVE alert e-mail policy and administrators' alert addresses (local-ai security alerts)
+    options:
+      localai_admins:
+        type: list
+        elements: dict
+        default: []
+        description: Administrators; the C(email) of each existing one is applied (idempotent).
+        options:
+          username: {type: str, required: true, description: Login.}
+          password: {type: str, required: true, no_log: true, description: Initial password (vault; not used here).}
+          email: {type: str, description: Alert e-mail.}
+      localai_smtp_alert_recipients:
+        type: list
+        elements: str
+        default: []
+        description: Extra CVE alert recipients (shared mailboxes); empty = recipients left as set in the console.
+      localai_cve_alert_enabled:
+        type: bool
+        description: CVE alert e-mails; unset (null) = on when SMTP is enabled.
+      localai_cve_alert_min_severity:
+        type: str
+        choices: [critical, high, medium, low]
+        default: high
+        description: Lowest severity that alerts (CISA KEV findings always alert).
+      localai_cve_alert_digest:
+        type: bool
+        default: true
+        description: One e-mail per scan (false = one e-mail per finding).
+      localai_cve_alert_max_per_day:
+        type: int
+        default: 6
+        description: Alert e-mails per rolling 24 hours (1-100, checked by the tool).
+      localai_cve_alert_include_models:
+        type: bool
+        default: true
+        description: Also alert on AI models rated high or critical risk.

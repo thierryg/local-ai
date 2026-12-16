@@ -1,55 +1,55 @@
 {% extends "base.html" %}
-{% block title %}Certificates{% endblock %}
+{% block title %}{{ _("Certificates") }}{% endblock %}
 {% block content %}
-<div class="pagehead"><h1>TLS certificates</h1>
-<p class="muted">What clients see on each HTTPS port served by Caddy (handshake on the loopback interface), how long it stays valid and when Caddy renews it. Results are cached {{ web.cert_check_cache_seconds // 60 }} min; <code>local-ai-cert-check.timer</code> also checks twice a day.</p></div>
+<div class="pagehead"><h1>{{ _("TLS certificates") }}</h1>
+<p class="muted">{{ _("What clients see on each HTTPS port served by Caddy (handshake on the loopback interface), how long it stays valid and when Caddy renews it.") }} {{ _("Results are cached %(minutes)s min; %(timer)s also checks twice a day.", minutes=web.cert_check_cache_seconds // 60, timer=m.code("local-ai-cert-check.timer")) }}</p></div>
 <section class="card" aria-labelledby="h-certs">
-  <h2 id="h-certs">Served certificates</h2>
+  <h2 id="h-certs">{{ _("Served certificates") }}</h2>
   {% include "_certificates.html" %}
 </section>
 <div class="grid">
 {% if web.tls_mode == "letsencrypt" %}
 <section class="card" aria-labelledby="h-renew">
-  <h2 id="h-renew">Renewal</h2>
-  <p>Caddy renews Let's Encrypt certificates <strong>automatically</strong> when a third of their lifetime remains{% if web.cert_auto_renew %}; if that is overdue, the check timer restarts Caddy once a day so it retries{% endif %}. Use these buttons only when renewal is overdue or the certificate must be replaced.</p>
+  <h2 id="h-renew">{{ _("Renewal") }}</h2>
+  <p>{% if web.cert_auto_renew %}{{ _("Caddy renews Let's Encrypt certificates <strong>automatically</strong> when a third of their lifetime remains; if that is overdue, the check timer restarts Caddy once a day so it retries.") }}{% else %}{{ _("Caddy renews Let's Encrypt certificates <strong>automatically</strong> when a third of their lifetime remains.") }}{% endif %} {{ _("Use these buttons only when renewal is overdue or the certificate must be replaced.") }}</p>
   {% for s in certs.sites %}
   <p><strong>{{ s.label }}</strong> ({{ s.domain }}:{{ s.port }})<br>
-  {{ m.action_form("/admin/certificates/renew", csrf, "Renew now", {"site": s.name}, cls="btn primary") }}
-  {{ m.action_form("/admin/certificates/renew", csrf, "Force renewal", {"site": s.name, "force": "1"}, danger=true) }}</p>
+  {{ m.action_form("/admin/certificates/renew", csrf, _("Renew now"), {"site": s.name}, cls="btn primary") }}
+  {{ m.action_form("/admin/certificates/renew", csrf, _("Force renewal"), {"site": s.name, "force": "1"}, danger=true) }}</p>
   {% endfor %}
-  <p class="small muted">Sites with the same name share one certificate. {{ rate_limits }}</p>
-  <p class="small muted">{{ staging_note }}</p>
+  <p class="small muted">{{ _("Sites with the same name share one certificate.") }} {{ _(rate_limits) }}</p>
+  <p class="small muted">{{ _(staging_note) }}</p>
 </section>
 {% elif web.tls_mode == "provided" %}
 <section class="card" aria-labelledby="h-upload">
-  <h2 id="h-upload">Replace the certificate</h2>
-  <p>Nothing renews a provided certificate: upload the new one before it expires. It is validated (PEM, key matches, names cover <code>{{ web.server_names()|join(", ") }}</code>, not expired, chain order), installed with a backup, Caddy is restarted and the previous certificate is restored if Caddy does not serve the new one.</p>
+  <h2 id="h-upload">{{ _("Replace the certificate") }}</h2>
+  <p>{{ _("Nothing renews a provided certificate: upload the new one before it expires.") }} {{ _("It is validated (PEM, key matches, names cover %(names)s, not expired, chain order), installed with a backup, Caddy is restarted and the previous certificate is restored if Caddy does not serve the new one.", names=m.code(web.server_names()|join(", "))) }}</p>
   <form method="post" action="/admin/certificates/upload" enctype="multipart/form-data" class="form">
     {{ m.csrf_field(csrf) }}
-    <label for="up-cert">Certificate chain (PEM, leaf first)</label>
+    <label for="up-cert">{{ _("Certificate chain (PEM, leaf first)") }}</label>
     <input id="up-cert" type="file" name="cert" accept=".pem,.crt,.cer" required>
-    <label for="up-key">Private key (unencrypted PEM)</label>
+    <label for="up-key">{{ _("Private key (unencrypted PEM)") }}</label>
     <input id="up-key" type="file" name="key" accept=".pem,.key" required>
-    <label><input type="checkbox" name="confirmed" value="1" required> Restart Caddy to serve it (a few seconds of downtime)</label>
-    <button class="btn primary" type="submit">Validate and install</button>
+    <label><input type="checkbox" name="confirmed" value="1" required> {{ _("Restart Caddy to serve it (a few seconds of downtime)") }}</label>
+    <button class="btn primary" type="submit">{{ _("Validate and install") }}</button>
   </form>
-  <p class="small muted">The key is sent over this HTTPS session, kept 0600 only until the root service installs it, then deleted from the request area. CLI equivalent: <code>sudo local-ai web cert install --cert FILE --key FILE</code>.</p>
+  <p class="small muted">{{ _("The key is sent over this HTTPS session, kept 0600 only until the root service installs it, then deleted from the request area.") }} {{ _("CLI equivalent: %(command)s.", command=m.code("sudo local-ai web cert install --cert FILE --key FILE")) }}</p>
 </section>
 {% else %}
 <section class="card" aria-labelledby="h-internal">
-  <h2 id="h-internal">Renewal</h2>
-  <p>{{ m.status("info", "Automatic") }} Caddy's local CA issues and renews these certificates by itself; nothing to do. Clients trust them only once the local CA root is installed on them.</p>
+  <h2 id="h-internal">{{ _("Renewal") }}</h2>
+  <p>{{ m.status("info", _("Automatic")) }} {{ _("Caddy's local CA issues and renews these certificates by itself; nothing to do.") }} {{ _("Clients trust them only once the local CA root is installed on them.") }}</p>
 </section>
 {% endif %}
 <section class="card" aria-labelledby="h-levels">
-  <h2 id="h-levels">Status levels</h2>
+  <h2 id="h-levels">{{ _("Status levels") }}</h2>
   <dl class="kv">
-    <dt>{{ m.status("ok", "OK") }}</dt><dd>valid, trusted, covers the name, renewal on schedule</dd>
-    <dt>{{ m.status("warn", "WARNING") }}</dt><dd>less than {{ web.cert_warn_days }} days left ({{ web.cert_provided_warn_days }} for provided certificates; at most 1/4 of the lifetime), renewal overdue, or staging CA configured</dd>
-    <dt>{{ m.status("crit", "CRITICAL") }}</dt><dd>less than {{ web.cert_critical_days }} days left, expired, untrusted, wrong name, or a staging certificate in production</dd>
-    <dt>{{ m.status("unknown", "UNKNOWN") }}</dt><dd>the TLS handshake failed (Caddy down, port closed)</dd>
+    <dt>{{ m.status("ok", _("OK")) }}</dt><dd>{{ _("valid, trusted, covers the name, renewal on schedule") }}</dd>
+    <dt>{{ m.status("warn", _("WARNING")) }}</dt><dd>{{ _("less than %(days)s days left (%(provided)s for provided certificates; at most 1/4 of the lifetime), renewal overdue, or staging CA configured", days=web.cert_warn_days, provided=web.cert_provided_warn_days) }}</dd>
+    <dt>{{ m.status("crit", _("CRITICAL")) }}</dt><dd>{{ _("less than %(days)s days left, expired, untrusted, wrong name, or a staging certificate in production", days=web.cert_critical_days) }}</dd>
+    <dt>{{ m.status("unknown", _("UNKNOWN")) }}</dt><dd>{{ _("the TLS handshake failed (Caddy down, port closed)") }}</dd>
   </dl>
-  <p class="small">Automation: <code>GET /admin/api/certificates</code> (admin token) · CLI <code>local-ai web cert status --json</code>.</p>
+  <p class="small">{{ _("Automation: %(api)s (admin token) · CLI %(cli)s.", api=m.code("GET /admin/api/certificates"), cli=m.code("local-ai web cert status --json")) }}</p>
 </section>
 </div>
 {% endblock %}

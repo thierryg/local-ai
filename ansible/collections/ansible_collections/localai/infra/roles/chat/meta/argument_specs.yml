@@ -1,0 +1,159 @@
+---
+argument_specs:
+  main:
+    short_description: Create web chat groups and accounts with local-ai chat (idempotent)
+    description:
+      - The front end is installed by C(local-ai install) (role server); this role only creates missing groups and accounts.
+      - Existing groups and accounts are left unchanged (they are managed in the console afterwards); personal API tokens are never created by Ansible.
+    options:
+      localai_chat_groups:
+        type: list
+        elements: dict
+        default: []
+        description: Chat groups to create when absent (created before the users).
+        options:
+          name:
+            type: str
+            required: true
+            description: "Group name, pattern C(^[a-z0-9][a-z0-9_.-]{0,31}$)."
+          allowed_models:
+            type: list
+            elements: str
+            description: Model names or patterns the members may use (absent = no restriction from this group).
+          mfa_required:
+            type: bool
+            default: false
+            description: Members must enroll a second factor (TOTP).
+      localai_chat_users:
+        type: list
+        elements: dict
+        default: []
+        description: Chat accounts to create when absent.
+        options:
+          username:
+            type: str
+            required: true
+            description: "Login, pattern C(^[a-z_][a-z0-9_.-]{0,31}$)."
+          email:
+            type: str
+            required: true
+            description: E-mail address (unique; used for invitations and resets).
+          first_name:
+            type: str
+            required: true
+            description: First name.
+          last_name:
+            type: str
+            required: true
+            description: Last name.
+          groups:
+            type: list
+            elements: str
+            default: []
+            description: Groups of the user (from localai_chat_groups or the console).
+          allowed_models:
+            type: list
+            elements: str
+            description: User-level model allow-list (overrides the groups' lists).
+          mfa_required:
+            type: bool
+            default: false
+            description: Force a second factor for this user.
+          password:
+            type: str
+            no_log: true
+            description:
+              - Initial password (Ansible Vault), passed by file; the user changes it at first login.
+              - Omitted or empty, an invitation link is e-mailed instead (needs SMTP, see localai_smtp_host).
+      localai_chat_sso_enabled:
+        type: bool
+        default: false
+        description: "Single sign-on for chat users (local accounts stay available unless allow_local_login is false)."
+      localai_chat_sso_issuer:
+        type: str
+        description: "OIDC issuer URL (https; Keycloak https://HOST/realms/REALM). Required when enabled."
+      localai_chat_sso_client_id:
+        type: str
+        description: "OIDC client id of the chat. Required when enabled."
+      localai_chat_sso_display_name:
+        type: str
+        description: "Label of the login button (1-64 characters)."
+      localai_chat_sso_base_url:
+        type: str
+        description: "Public URL of the chat (origin only), base of the redirect URI."
+      localai_chat_sso_group_mapping:
+        type: dict
+        description: "IdP group or role -> list of local chat groups."
+      localai_chat_sso_default_groups:
+        type: list
+        elements: str
+        description: "Local groups of every SSO user."
+      localai_chat_sso_allow_local_login:
+        type: bool
+        default: true
+        description: "Local password logins stay allowed (false needs break_glass_users)."
+      localai_chat_sso_break_glass_users:
+        type: list
+        elements: str
+        description: "Local accounts that can still log in when local login is off (IdP down)."
+      localai_chat_sso_mfa:
+        type: str
+        choices: ["", idp-or-local, idp, local]
+        default: ""
+        description: "Second factor: idp-or-local, idp or local."
+      localai_chat_sso_required_acr:
+        type: list
+        elements: str
+        description: "acr values the IdP must assert (empty = none)."
+      localai_chat_sso_provisioning:
+        type: str
+        choices: ["", jit, jit+pull]
+        default: ""
+        description: "jit (account at first login) or jit+pull (also synchronized from the IdP)."
+      localai_chat_sso_sync_adapter:
+        type: str
+        choices: ["", none, keycloak]
+        default: ""
+        description: "Pull-sync adapter (provisioning jit+pull)."
+      localai_chat_sso_sync_client_id:
+        type: str
+        description: "Service-account client allowed to read users (pull sync)."
+      localai_chat_sso_sync_admin_url:
+        type: str
+        description: "Keycloak admin API URL (empty = derived from the issuer)."
+      localai_chat_sso_sync_realm:
+        type: str
+        description: "Keycloak realm (empty = derived from the issuer)."
+      localai_chat_sso_sync_interval_minutes:
+        type: int
+        description: "Pull-sync period (5-1440)."
+      localai_chat_sso_sync_max_disable_ratio:
+        type: float
+        description: "Safety net: a sync disabling more than this share of SSO users changes nothing."
+      localai_chat_sso_logout_rp_initiated:
+        type: bool
+        description: "Sign out from the IdP too (RP-Initiated Logout)."
+      localai_chat_sso_logout_backchannel:
+        type: bool
+        description: "Accept OIDC Back-Channel Logout."
+      localai_chat_sso_ca_file:
+        type: path
+        description: "CA bundle of the IdP (absolute host path)."
+      localai_chat_sso_extra:
+        type: dict
+        default: {}
+        description: Any other key of C(chat.sso) (scopes, claims, client_auth...), merged over the variables above. No secret here.
+      localai_chat_sso_client_secret:
+        type: str
+        default: ""
+        no_log: true
+        description: OIDC client secret (Ansible Vault), written 0600 to C(/etc/local-ai/secrets/chat-sso-client-secret) by the tool.
+      localai_chat_sso_sync_secret:
+        type: str
+        default: ""
+        no_log: true
+        description: Keycloak service-account secret for pull sync (Ansible Vault; sent only with provisioning jit+pull).
+      localai_chat_sso_replace_secrets:
+        type: bool
+        default: false
+        description: Send the secrets even when the host already has them (rotation). Otherwise only missing secrets are sent.

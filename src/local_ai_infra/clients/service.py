@@ -32,9 +32,16 @@ from local_ai_infra.clients.base import (
     MergeMode,
     Scope,
     TokenRef,
+    TrustRef,
 )
 from local_ai_infra.clients.merge import MergeError, merge_text, unified_diff
 from local_ai_infra.clients.probe import BackendCapabilities, Status, derive_compatibility
+from local_ai_infra.clients.profile import (
+    ClientProfile,
+    ProfilePaths,
+    load_profile,
+    write_private,
+)
 from local_ai_infra.clients.registry import all_adapters
 from local_ai_infra.core.context import AppContext
 from local_ai_infra.core.errors import (
@@ -143,6 +150,30 @@ class ClientService:
         self.environ = dict(os.environ if environ is None else environ)
         self.user_paths = UserPaths(Path("/"), home)
         self.managed = ManagedFiles(self.user_paths)
+        self.profile_paths = ProfilePaths(home)
+
+    # -- workstation profile (``local-ai clients login``) -----------------------------------
+    @cached_property
+    def profile(self) -> ClientProfile | None:
+        return load_profile(self.profile_paths)
+
+    def save_default_model(self, model: str) -> None:
+        """Remember the model chosen by ``setup`` / ``configure`` in ``client.toml``."""
+        profile = self.profile
+        if profile is None or profile.default_model == model or self.ctx.dry_run:
+            return
+        profile.default_model = model
+        write_private(self.profile_paths.profile, profile.to_toml().encode())
+
+    def trust(self, ca_file: Path | None = None) -> TrustRef | None:
+        """``--ca-file`` (alone), else the CA stored by ``login``, else ``None``."""
+        if ca_file is not None:
+            return TrustRef(ca_file.expanduser().resolve())
+        profile = self.profile
+        if profile is not None and profile.ca_file:
+            bundle = Path(profile.ca_bundle) if profile.ca_bundle else None
+            return TrustRef(Path(profile.ca_file), bundle)
+        return None
 
     # -- configuration inputs ------------------------------------------------------------
     @cached_property
@@ -156,10 +187,20 @@ class ClientService:
             return load_settings(Path("/nonexistent"), environ=self.environ)
 
     def endpoint(self, url: str | None = None) -> Endpoint:
+        """``--url``, else the server stored by ``login``, else the settings."""
+        profile = self.profile
+        if url is None and profile is not None and profile.server:
+            url = profile.server
         return endpoint_from_settings(self.settings, url)
 
     def token_ref(self, token_file: Path | None = None) -> TokenRef:
-        return TokenRef(token_file or default_token_file(self.home, self.environ))
+        """``--token-file``, ``$LOCAL_AI_TOKEN_FILE``, the login profile, the default file."""
+        if token_file is not None:
+            return TokenRef(token_file)
+        profile = self.profile
+        if TOKEN_FILE_ENV not in self.environ and profile is not None and profile.token_file:
+            return TokenRef(Path(profile.token_file))
+        return TokenRef(default_token_file(self.home, self.environ))
 
     def read_token(self, ref: TokenRef) -> str:
         try:
@@ -176,6 +217,8 @@ class ClientService:
     def resolve_model(self, model: str | None) -> str:
         if model:
             return model
+        if self.profile is not None and self.profile.default_model:
+            return self.profile.default_model
         if self.settings.clients.default_model:
             return self.settings.clients.default_model
         caps = self.load_capabilities()
@@ -183,8 +226,8 @@ class ClientService:
             return caps.model
         raise UsageError(
             "no model given",
-            hint="pass --model, set clients.default_model, or run "
-            "`local-ai clients check-backend` to discover the served models",
+            hint="pass --model (`local-ai clients login` lists the models of your account), "
+            "or run `local-ai clients setup` to choose one",
         )
 
     # -- capability cache --------------------------------------------------------------
@@ -251,6 +294,7 @@ class ClientService:
         scope: Scope = Scope.USER,
         endpoint: Endpoint | None = None,
         token_ref: TokenRef | None = None,
+        trust: TrustRef | None = None,
     ) -> list[GeneratedFile]:
         self._require_supported(adapter)
         if scope is Scope.PROJECT and not adapter.project_scope:
@@ -259,7 +303,11 @@ class ClientService:
             )
             scope = Scope.USER
         return adapter.render(
-            endpoint or self.endpoint(), model, token_ref or self.token_ref(), scope=scope
+            endpoint or self.endpoint(),
+            model,
+            token_ref or self.token_ref(),
+            scope=scope,
+            trust=trust if trust is not None else self.trust(),
         )
 
     def plan(
@@ -334,6 +382,10 @@ class ClientService:
         self._save_state(adapter, state)
         return changes
 
+    def configured_files(self, adapter: ClientAdapter) -> list[str]:
+        """Paths written by ``configure`` for ``adapter`` (sorted)."""
+        return sorted(self._load_state(adapter)["files"])
+
     def _load_state(self, adapter: ClientAdapter) -> dict[str, Any]:
         path = self.state_file(adapter)
         if not path.exists():
@@ -404,6 +456,7 @@ class ClientService:
         token_ref: TokenRef,
         timeout: float = DEFAULT_SMOKE_TIMEOUT,
         expect: str = SMOKE_MARKER,
+        trust: TrustRef | None = None,
     ) -> SmokeResult:
         if not adapter.supported:
             return SmokeResult(adapter.name, Status.SKIP, adapter.explain())
@@ -421,7 +474,7 @@ class ClientService:
                 adapter.name, Status.SKIP, f"not installed ({adapter.binary} not on PATH)", argv
             )
         token = self.read_token(token_ref)
-        env = {"HOME": str(self.home), **adapter.env(endpoint, model)}
+        env = {"HOME": str(self.home), **adapter.env(endpoint, model), **adapter.trust_env(trust)}
         env.update({var: "" for var in adapter.unset_env})
         secret = {var: token for var in adapter.token_env}
         try:

@@ -1,0 +1,18 @@
+{%- import "macros.html" as m -%}
+{% if not gpus %}<p class="muted">{% if source %}{{ _("No GPU reported (%(source)s).", source=source) }}{% else %}{{ _("No GPU reported.") }}{% endif %}</p>{% endif %}
+<div class="gpus">
+{% for g in gpus %}
+<section class="card gpu"><h3>GPU {{ g.index }} · {{ g.name }}</h3>
+  <dl class="kv kv-inline small">
+    <dt>{{ _("Memory") }}</dt><dd>{{ (g.mem_used or 0)|bytes }} / {{ (g.mem_total or 0)|bytes }} {{ m.meter(ratio(g.mem_used, g.mem_total), _("memory used")) }}</dd>
+    <dt>{{ _("Utilization") }}</dt><dd>{{ g.util|pct if g.util is not none else "-" }} {{ m.meter(g.util, _("GPU utilization")) }}</dd>
+    <dt>{{ _("Temperature") }}</dt><dd>{{ g.temp if g.temp is not none else "-" }} °C</dd>
+    <dt>{{ _("Power") }}</dt><dd>{{ g.power if g.power is not none else "-" }} W{% if g.power_limit %} / {{ g.power_limit }} W{% endif %}</dd>
+    {% if g.clock_sm is defined and g.clock_sm %}<dt>{{ _("SM clock") }}</dt><dd>{{ "%s MHz"|format(g.clock_sm) }}</dd>{% endif %}
+  </dl>
+</section>
+{% endfor %}
+</div>
+<h3>{{ _("Processes on GPUs") }}</h3>
+{{ m.unavailable(procs_error) }}
+{% if procs %}{{ m.rows_table(procs) }}{% else %}<p class="muted">{{ _("No process.") }}</p>{% endif %}

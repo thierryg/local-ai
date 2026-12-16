@@ -17,10 +17,13 @@ Stable API for other front-ends (web console)::
         client.env(endpoint, model)                   # dict[str, str], no secret
         client.limitations, client.unverified, client.sources   # Sequence[str]
         client.smoke_argv(prompt, model=None)         # list[str] | None
+        client.terminal_cli, client.install_methods   # what `clients install` can do
+        client.trust_env(TrustRef(ca_file, bundle))   # CA variables for its TLS runtime
 
 ``render`` and ``setup_steps`` perform no I/O; ``GeneratedFile.content`` never contains a
 token value (only the token file path or an environment variable name), so each file can be
-offered as a download. See docs/clients/README.md for the procedure and honesty rules.
+offered as a download. See docs/clients/README.md for the procedure and honesty rules, and
+docs/users/cli-quickstart.md for the end-user workflow (login, install, setup).
 """
 
 from __future__ import annotations
@@ -34,6 +37,7 @@ from local_ai_infra.clients.base import (
     Scope,
     SupportLevel,
     TokenRef,
+    TrustRef,
 )
 from local_ai_infra.clients.probe import BackendCapabilities, BackendProbe, Compatibility
 from local_ai_infra.clients.registry import all_adapters, get_adapter
@@ -53,6 +57,7 @@ __all__ = [
     "Scope",
     "SupportLevel",
     "TokenRef",
+    "TrustRef",
     "all_adapters",
     "get_adapter",
     "get_client",

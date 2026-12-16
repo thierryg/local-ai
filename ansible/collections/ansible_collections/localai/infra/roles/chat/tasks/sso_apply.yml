@@ -1,0 +1,85 @@
+---
+# Included by sso.yml when the tool provides `local-ai chat sso`.
+- name: Read the effective SSO settings
+  ansible.builtin.command:
+    argv: ["{{ localai_cli }}", --json, --no-color, chat, sso, status]
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  register: localai_chat_sso_status
+  changed_when: false
+  check_mode: false
+  become: true
+
+- name: Compute the SSO changes
+  ansible.builtin.set_fact:
+    localai_chat_sso_plan:
+      assignments: >-
+        {{ localai_chat_sso_document | localai.infra.sso_assignments(
+             (localai_chat_sso_status.stdout | localai.infra.cli_json).settings | default({})) }}
+      client_secret: >-
+        {{ (localai_chat_sso_client_secret | length > 0)
+           and (localai_chat_sso_replace_secrets | bool
+                or not (localai_chat_sso_status.stdout | localai.infra.cli_json).client_secret_set | default(false)) }}
+      sync_secret: >-
+        {{ (localai_chat_sso_sync_secret | length > 0)
+           and (localai_chat_sso_document.provisioning
+                | default((localai_chat_sso_status.stdout | localai.infra.cli_json).settings.provisioning | default('jit'))) == 'jit+pull'
+           and (localai_chat_sso_replace_secrets | bool
+                or not (localai_chat_sso_status.stdout | localai.infra.cli_json).sync_secret_set | default(false)) }}
+  no_log: true
+
+- name: Apply the SSO settings (secrets passed by file, never logged)
+  when: >-
+    localai_chat_sso_plan.assignments | length > 0
+    or localai_chat_sso_plan.client_secret | bool or localai_chat_sso_plan.sync_secret | bool
+  become: true
+  block:
+    - name: Write the SSO client secret file
+      ansible.builtin.copy:
+        content: "{{ localai_chat_sso_client_secret }}"
+        dest: "{{ localai_ansible_secrets_dir }}/chat-sso-client-secret"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      check_mode: false
+      changed_when: false
+      when: localai_chat_sso_plan.client_secret | bool
+
+    - name: Write the SSO pull-sync secret file
+      ansible.builtin.copy:
+        content: "{{ localai_chat_sso_sync_secret }}"
+        dest: "{{ localai_ansible_secrets_dir }}/chat-sso-sync-secret"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      check_mode: false
+      changed_when: false
+      when: localai_chat_sso_plan.sync_secret | bool
+
+    - name: Run local-ai chat sso set
+      ansible.builtin.command:
+        argv: >-
+          {{ [localai_cli, '--json', '--yes', '--no-color', 'chat', 'sso', 'set']
+             + (['--dry-run'] if localai_chat_dry_run | bool or ansible_check_mode else [])
+             + (['--client-secret-file', localai_ansible_secrets_dir ~ '/chat-sso-client-secret']
+                if localai_chat_sso_plan.client_secret | bool else [])
+             + (['--sync-secret-file', localai_ansible_secrets_dir ~ '/chat-sso-sync-secret']
+                if localai_chat_sso_plan.sync_secret | bool else [])
+             + localai_chat_sso_plan.assignments }}
+        stdin: ""
+      environment: "{{ localai_cli_environment }}"
+      register: localai_chat_sso_set
+      check_mode: false
+      changed_when: localai_chat_sso_set.rc == 0 and not (localai_chat_dry_run | bool or ansible_check_mode)
+      failed_when: localai_chat_sso_set.rc != 0
+
+  always:
+    - name: Remove the SSO secret files
+      ansible.builtin.file:
+        path: "{{ localai_ansible_secrets_dir }}/{{ item }}"
+        state: absent
+      loop: [chat-sso-client-secret, chat-sso-sync-secret]
+      check_mode: false
+      changed_when: false

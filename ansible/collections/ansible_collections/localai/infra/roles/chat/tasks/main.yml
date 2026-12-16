@@ -1,0 +1,94 @@
+---
+- name: Skip when the chat is not installed by this inventory
+  ansible.builtin.debug:
+    msg: >-
+      web chat disabled (localai_chat_enabled={{ localai_chat_enabled }},
+      localai_web_enabled={{ localai_web_enabled }}): no chat account managed
+  when: not localai_chat_active | bool
+  tags: [localai_chat]
+
+- name: Manage the chat groups and accounts
+  when: localai_chat_active | bool
+  tags: [localai_chat]
+  block:
+    - name: Check that this tool version provides `local-ai chat users`
+      ansible.builtin.command:
+        argv: ["{{ localai_cli }}", chat, users, --help]
+      environment: "{{ localai_cli_environment }}"
+      register: localai_chat_help
+      changed_when: false
+      check_mode: false
+      failed_when: localai_chat_help.rc not in [0, 2]
+
+    - name: Fail clearly when the command is missing
+      ansible.builtin.assert:
+        that:
+          - localai_chat_help.rc == 0
+        fail_msg: >-
+          the installed local-ai ({{ localai_tool_installed_version | default('?') }}) has no `chat users` command;
+          upgrade the tool (role tool) before managing chat accounts.
+        quiet: true
+
+    - name: Configure single sign-on (OIDC)
+      ansible.builtin.include_tasks: sso.yml
+
+    - name: List the existing chat groups
+      ansible.builtin.command:
+        argv: ["{{ localai_cli }}", --json, --no-color, chat, groups, list]
+      environment: "{{ localai_cli_environment }}"
+      register: localai_chat_group_list
+      changed_when: false
+      check_mode: false
+      when: localai_chat_groups | length > 0
+      become: true
+
+    - name: Create the missing chat groups
+      ansible.builtin.command:
+        argv: >-
+          {{ [localai_cli, '--json', '--yes', '--no-color'] + (['--dry-run'] if localai_chat_dry_run | bool else [])
+             + ['chat', 'groups', 'add', item.name]
+             + (['--models', item.allowed_models | join(',')] if item.allowed_models is defined and item.allowed_models is not none else [])
+             + (['--mfa-required'] if item.mfa_required | default(false) else []) }}
+        stdin: ""
+      environment: "{{ localai_cli_environment }}"
+      loop: >-
+        {{ localai_chat_groups | rejectattr('name', 'in',
+              localai_chat_group_list.stdout | default('[]') | localai.infra.cli_json | localai.infra.chat_names('groups', 'name')) | list }}
+      loop_control:
+        label: "{{ item.name }}"
+      register: localai_chat_group_add
+      check_mode: false
+      changed_when: localai_chat_group_add.rc == 0 and not localai_chat_dry_run | bool
+      failed_when: localai_chat_group_add.rc != 0
+      become: true
+
+    - name: List the existing chat accounts
+      ansible.builtin.command:
+        argv: ["{{ localai_cli }}", --json, --no-color, chat, users, list]
+      environment: "{{ localai_cli_environment }}"
+      register: localai_chat_list
+      changed_when: false
+      check_mode: false
+      become: true
+
+    - name: Compute the accounts to create
+      ansible.builtin.set_fact:
+        localai_chat_existing: "{{ localai_chat_list.stdout | localai.infra.cli_json | localai.infra.chat_names('users', 'username') }}"
+        localai_chat_missing: >-
+          {{ localai_chat_users | rejectattr('username', 'in',
+                localai_chat_list.stdout | localai.infra.cli_json | localai.infra.chat_names('users', 'username')) | list }}
+
+    - name: Create the missing chat accounts
+      ansible.builtin.include_tasks: user.yml
+      loop: "{{ localai_chat_missing }}"
+      loop_control:
+        loop_var: localai_chat_user
+        label: "{{ localai_chat_user.username }}"
+
+    - name: Report the chat accounts
+      ansible.builtin.debug:
+        msg:
+          existing: "{{ localai_chat_existing }}"
+          created: "{{ localai_chat_missing | map(attribute='username') | list if not localai_chat_dry_run | bool else [] }}"
+          would_create: "{{ localai_chat_missing | map(attribute='username') | list if localai_chat_dry_run | bool else [] }}"
+          next_step: manage accounts, groups and personal tokens in the console (/admin/chat-users, /admin/credentials)

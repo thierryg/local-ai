@@ -248,3 +248,33 @@ groups:
         annotations:
           summary: "TLS certificate check failing or stale for {{ $labels.site }} ({{ $labels.domain }})"
           description: "The served certificate could not be read (handshake failed) or local-ai-cert-check.timer has not run for 26 h: systemctl status local-ai-cert-check.timer local-ai-caddy; journalctl -u local-ai-cert-check -e."
+
+  # ---------------------------------------------------------------------------------
+  # Clock synchronization (docs/administration/time.md). node_exporter timex collector,
+  # enabled by default (collector/timex.go, verified 2026-12-15):
+  #   node_timex_sync_status      "Is clock synchronized to a reliable server (1 = yes, 0 = no)"
+  #   node_timex_maxerror_seconds  maximum error (16 s = the kernel's "unsynchronized" value)
+  #   node_timex_offset_seconds   "Time offset in between local system and reference clock"
+  # The kernel offset is meaningful with systemd-timesyncd and ntpd (kernel PLL); chrony
+  # disciplines the clock itself and keeps it near 0: use 'local-ai time status' there.
+  # 0.1 s = default time.ntp.max_offset_ms.
+  # ---------------------------------------------------------------------------------
+  - name: local-ai-time
+    rules:
+      - alert: LocalAIClockNotSynchronized
+        expr: min_over_time(node_timex_sync_status[5m]) == 0 and node_timex_maxerror_seconds >= 16
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Clock of {{ $labels.instance }} is not synchronized (NTP)"
+          description: "No NTP client keeps the clock synchronized: TLS, two-factor codes and log timestamps drift. Check 'local-ai time status' (console: Date & time), outbound UDP 123 and the NTP servers."
+
+      - alert: LocalAIClockOffsetHigh
+        expr: abs(node_timex_offset_seconds) > 0.1
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Clock offset of {{ $labels.instance }} is {{ $value | humanizeDuration }}"
+          description: "The kernel reports an offset above 100 ms for 15 minutes. 'local-ai time status'; 'sudo local-ai time sync-now' steps the clock (chrony)."

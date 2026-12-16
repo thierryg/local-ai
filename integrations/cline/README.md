@@ -18,15 +18,30 @@
 | openai-responses | - |
 | anthropic-messages | native |
 
-## Install (official)
+## Install
+
+Official (vendor documentation):
 
 ```bash
 npm i -g cline
 ```
 
+With local-ai (current user, never sudo; prerequisites checked first; vendor scripts are downloaded, their SHA-256 shown, and run only after confirmation):
+
+```bash
+local-ai clients install cline          # --dry-run to preview
+local-ai clients uninstall cline        # npm / uv / pipx / brew routes
+```
+
+Routes tried in this order (the first whose prerequisites are met is used):
+
+| Route | Equivalent command | Version | Platforms | Prerequisites |
+|---|---|---|---|---|
+| npm | `npm install -g cline@3.0.76` | 3.0.76 | linux, darwin | Node.js + npm (no minimum declared) |
+
 ## Adaptation steps
 
-1. Store your API token in `~/.config/local-ai/token` (one line, mode 0600) or pass `--token-file`.
+1. `local-ai clients login --server https://<host>:8443` stores your personal token in `~/.config/local-ai/token` (mode 0600; or pass `--token-file`).
 2. `local-ai clients check-backend` must show the `openai-chat` protocol as served.
 3. `local-ai clients configure cline --model <served-model> --print` to review, then without `--print` to write (diff shown, confirmation asked, backup kept).
 4. No wrapper script: see the manual steps.
@@ -43,17 +58,18 @@ npm i -g cline
 ### Setup steps as shown by the web console
 
 1. Install (official): `npm i -g cline`
-2. Store your API token in `~/.config/local-ai/token` (one line, mode 0600). It is never written into the generated files.
-3. Check the server: `local-ai clients check-backend` must report `openai-chat` as served (API conformance only).
-4. No settings file possible: configuration is done in the application UI; no documented file format.
-5. Endpoint to use: `https://127.0.0.1:8443/v1` - model `local-model`.
-6. Provider: 'OpenAI Compatible'.
-7. Base URL: the OpenAI base URL printed by `local-ai clients env cline`.
-8. API Key: the content of your token file.
-9. Model ID: the served model name; set Context Window to the server's value.
-10. Enable 'Use Compact Prompt' for local models [20].
-11. Verify: `local-ai clients test cline --model local-model` must print PASS (smoke test: the answer contains `LOCAL-AI-OK`; not a full validation).
-12. UNVERIFIED: Tool-call format (native vs prompt-based) with OpenAI-compatible servers.
+2. Or let local-ai install it for your user (no sudo): `local-ai clients install cline`.
+3. Sign in: `local-ai clients login --server <server URL>` stores your personal API token in `~/.config/local-ai/token` (one line, mode 0600). It is never written into the generated files.
+4. Check the server: `local-ai clients check-backend` must report `openai-chat` as served (API conformance only).
+5. No settings file possible: configuration is done in the application UI; no documented file format.
+6. Endpoint to use: `https://127.0.0.1:8443/v1` - model `local-model`.
+7. Provider: 'OpenAI Compatible'.
+8. Base URL: the OpenAI base URL printed by `local-ai clients env cline`.
+9. API Key: the content of your token file.
+10. Model ID: the served model name; set Context Window to the server's value.
+11. Enable 'Use Compact Prompt' for local models [20].
+12. Verify: `local-ai clients test cline --model local-model` must print PASS (smoke test: the answer contains `LOCAL-AI-OK`; not a full validation).
+13. UNVERIFIED: Tool-call format (native vs prompt-based) with OpenAI-compatible servers.
 
 ## Generated files
 
@@ -66,6 +82,16 @@ Examples with placeholder values (`https://127.0.0.1:8443`, model `local-model`,
 ```bash
 # (no environment variable needed)
 ```
+
+## Private CA (server TLS mode `internal`)
+
+After `local-ai clients login --fetch-ca` (or `--ca-file`), the wrapper and `clients env`/`clients test` also export (runtime `node`, UNVERIFIED for this client (runtime-level behavior of node, not stated in the vendor documentation)):
+
+```bash
+NODE_EXTRA_CA_CERTS=/home/YOUR_USER/.config/local-ai/ca.pem
+```
+
+This variable ADDS the server CA to the bundled roots.
 
 ## Verification
 

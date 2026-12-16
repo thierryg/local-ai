@@ -1,3 +1,6 @@
 ---
+- name: Test vault
+  ansible.builtin.import_playbook: ../shared/load-test-secrets.yml
+
 - name: Deploy with the production playbook
   ansible.builtin.import_playbook: ../../../../ansible/playbooks/deploy.yml
