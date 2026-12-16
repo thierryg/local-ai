@@ -21,6 +21,9 @@ localai_install_allow_unverified_download: false
 localai_gpu_driver: auto
 # Remove NVIDIA driver packages of another branch (never done otherwise).
 localai_gpu_driver_replace: false
+# SSH brute-force protection: fail2ban sshd jail (firewall.ssh_guard; incremental bans,
+# current SSH sessions never banned). false passes --no-ssh-guard.
+localai_ssh_guard: true
 # Global --force: replace files not managed by local-ai (a backup is kept by the tool).
 localai_install_force: false
 localai_install_extra_args: []

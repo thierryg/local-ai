@@ -245,6 +245,7 @@ class Harness:
         ctx = ctx or self.make_ctx()
         options.setdefault("health_timeout", 0.0)
         options.setdefault("catalog_refresh", False)  # no model hub queries in unit tests
+        options.setdefault("no_ssh_guard", True)  # tested in tests/unit/firewall/test_ssh_guard.py
         return Installer(ctx, InstallOptions(**options), sleep=lambda _s: None).run()
 
     def first_run_script(self) -> None:

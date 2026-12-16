@@ -47,6 +47,13 @@ PACKAGE_MAP: dict[str, dict[Family, tuple[str, ...]]] = {
         Family.ARCH: ("vulkan-icd-loader",),
         Family.ALPINE: ("vulkan-loader", "mesa-vulkan-ati", "mesa-vulkan-intel"),
     },
+    # SSH brute-force protection: fail2ban with its systemd journal backend.
+    "fail2ban": {
+        Family.DEBIAN: ("fail2ban", "python3-systemd"),
+        Family.REDHAT: ("fail2ban-server", "fail2ban-systemd"),  # EPEL on RHEL clones
+        Family.SUSE: ("fail2ban",),
+        Family.ARCH: ("fail2ban", "python-systemd"),
+    },
     "smartmontools": {
         f: ("smartmontools",)
         for f in (Family.DEBIAN, Family.REDHAT, Family.SUSE, Family.ARCH, Family.ALPINE)

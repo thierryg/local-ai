@@ -31,6 +31,29 @@ def _cidrs(values: tuple[str, ...]) -> tuple[str, ...]:
     return tuple(out)
 
 
+class SshGuardSettings(StrictModel):
+    """SSH brute-force protection (fail2ban ``sshd`` jail), docs/administration/firewall.md.
+
+    Bans are incremental: ``ban_time`` for a first offence, doubled for each new ban of the
+    same address up to ``ban_time_max``. Loopback and the addresses of the SSH sessions open
+    when the installer runs are never banned (anti-lockout), nor ``ignore_sources``."""
+
+    enabled: bool = True
+    max_retry: int = Field(default=5, ge=1, le=100)
+    """Failures within ``find_time`` that trigger a ban."""
+    find_time: str = Field(default="10m", pattern=r"^\d+[smhdw]$")
+    ban_time: str = Field(default="1h", pattern=r"^\d+[smhdw]$")
+    ban_time_max: str = Field(default="1w", pattern=r"^\d+[smhdw]$")
+    ignore_sources: tuple[str, ...] = ()
+    """Networks never banned (an administration bastion...). Keep it narrow: a whole LAN
+    here means attackers on that LAN are never banned."""
+
+    @field_validator("ignore_sources")
+    @classmethod
+    def _valid_cidrs(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        return _cidrs(value)
+
+
 class FirewallSettings(StrictModel):
     enabled: bool = True
     """Manage firewall rules for local-ai (``local-ai firewall apply`` and the installer)."""
@@ -73,6 +96,8 @@ class FirewallSettings(StrictModel):
     50052 is the default port of llama.cpp ``rpc-server`` (unauthenticated; ai-security §7.4)."""
     confirm_timeout: int = Field(default=300, ge=30, le=3600)
     """Seconds before an unconfirmed change is rolled back automatically."""
+    ssh_guard: SshGuardSettings = Field(default_factory=SshGuardSettings)
+    """SSH brute-force protection (fail2ban)."""
 
     @field_validator("allowed_sources", "ssh_sources", "egress_destinations")
     @classmethod

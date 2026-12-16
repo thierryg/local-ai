@@ -208,6 +208,32 @@ printed right away and again in the installation summary. A failed installation 
 does not undo the firewall operation: without confirmation, its timer does. `--no-firewall`
 skips the step. `--firewall-sources` lists the client networks.
 
+### 4.1 SSH brute-force protection (fail2ban)
+
+The per-source SSH rate limit (`ssh_rate_limit`) slows guessing down; it does not stop a
+patient attacker. The installer therefore also configures **fail2ban** (`firewall.ssh_guard`,
+on by default; `--no-ssh-guard` skips it, Ansible `localai_ssh_guard: false`):
+
+| Item | Value |
+|---|---|
+| Packages | Debian/Ubuntu `fail2ban` + `python3-systemd`; Fedora/RHEL `fail2ban-server` + `fail2ban-systemd` (EPEL on RHEL clones); SUSE/Arch `fail2ban` |
+| File written | `/etc/fail2ban/jail.d/local-ai.conf` only (journaled, backed up, removed on rollback); `jail.conf` and other `jail.d` files are never touched |
+| Jail | `sshd`, `mode = aggressive`, `backend = systemd`, journal match `ssh.service`/`sshd.service`, `sshd`/`sshd-session` (OpenSSH ≥ 9.8) |
+| Bans | `maxretry` 5 failures in `findtime` 10m → ban `bantime` 1h, doubled at each new ban of the same address (`bantime.increment`) up to `ban_time_max` 1w |
+| Ban action | follows the firewall manager: ufw → `ufw`, firewalld → `firewallcmd-rich-rules`, nftables → `nftables-multiport`, iptables → `iptables-multiport` |
+| Never banned | loopback, the source addresses of the SSH sessions open while the installer runs, `firewall.ssh_sources`, `firewall.ssh_guard.ignore_sources` |
+| Checks | `fail2ban-client -t` before the restart (a rejected configuration rolls the installation back); `fail2ban-client status sshd` at verify (warning) |
+
+The whole client LAN is deliberately **not** in the ignore list: an attacker on the LAN would
+then never be banned. Add a bastion or an administration workstation to
+`firewall.ssh_guard.ignore_sources` if needed.
+
+```bash
+sudo fail2ban-client status sshd                 # failures, current bans
+sudo fail2ban-client set sshd unbanip 172.16.0.2 # lift a ban
+sudo local-ai config set firewall.ssh_guard.max_retry 3   # then: sudo local-ai install ...
+```
+
 ## 5. Containers: Docker/Podman-published ports bypass these rules
 
 A container port published as `-p 8080:80` is DNAT-ed in `nat PREROUTING`, then traverses

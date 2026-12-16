@@ -216,6 +216,8 @@ class InstallOptions:
     gpu_driver_replace: bool = False
     # host firewall (docs/administration/firewall.md)
     no_firewall: bool = False
+    # SSH brute-force protection (fail2ban sshd jail, firewall.ssh_guard)
+    no_ssh_guard: bool = False
     firewall_sources: tuple[str, ...] = ()
     # post-checks
     health_timeout: float = 300.0
@@ -354,6 +356,7 @@ class _State:
     api_site_changed: bool = False
     firewall_plan: Any = None
     firewall_result: Any = None
+    ssh_guard_plan: Any = None
     time_api: tuple[Callable[..., Any], ...] | None = None
     time_plan: list[Any] = field(default_factory=list)
     updates_api: tuple[Callable[..., Any], ...] | None = None
@@ -584,6 +587,7 @@ class Installer:
         self._time_questions()
         self._updates_questions()
         self._firewall_plan()
+        self._ssh_guard_plan()
 
     def _models_selection(self) -> None:
         ctx = self.ctx
@@ -700,6 +704,54 @@ class Installer:
             self._warn(f"firewall module unavailable ({exc}); no firewall rules", degrade=False)
         except LocalAIError as exc:  # several managers, invalid firewall settings...
             self._warn(f"firewall rules not planned: {exc.message}")
+
+    def _ssh_guard_plan(self) -> None:
+        """SSH brute-force protection (``firewall/ssh_guard.py``): fail2ban sshd jail whose
+        ban action follows the firewall manager local-ai uses."""
+        if self.options.no_ssh_guard:
+            self.ctx.console.skip("SSH brute-force protection disabled (--no-ssh-guard)")
+            return
+        from local_ai_infra.distributions.packages import PACKAGE_MAP  # noqa: PLC0415
+        from local_ai_infra.firewall.ssh import detect_ssh  # noqa: PLC0415
+        from local_ai_infra.firewall.ssh_guard import (  # noqa: PLC0415
+            LOGICAL_PACKAGE,
+            plan_ssh_guard,
+        )
+
+        distro = _required(self.state.distro, "distribution")
+        if distro.family not in PACKAGE_MAP[LOGICAL_PACKAGE]:
+            self._warn(f"SSH brute-force protection: no fail2ban package mapping for "
+                       f"{distro.pretty_name}; install and configure it manually",
+                       degrade=False)  # fmt: skip
+            return
+        fw = self.state.firewall_plan
+        backend = None if fw is None or fw.skipped else fw.backend
+        try:
+            facts = detect_ssh(self.ctx, self.ctx.settings.firewall.ssh_ports)
+            ports, sessions = facts.ports, facts.sessions
+        except (OSError, LocalAIError) as exc:
+            self.ctx.console.verbose(f"SSH facts unavailable ({exc}); port 22 assumed")
+            ports, sessions = (), ()
+        plan = plan_ssh_guard(self.ctx, backend=backend, ssh_ports=ports, sessions=sessions)
+        if not plan.enabled:
+            self.ctx.console.skip(plan.summary())
+            return
+        self.state.ssh_guard_plan = plan
+        if LOGICAL_PACKAGE not in self.state.packages:
+            self.state.packages.append(LOGICAL_PACKAGE)
+
+    def _apply_ssh_guard(self, tx: Transaction) -> None:
+        plan = self.state.ssh_guard_plan
+        if plan is None:
+            return
+        from local_ai_infra.firewall.ssh_guard import apply_ssh_guard  # noqa: PLC0415
+
+        self.ctx.console.step("SSH brute-force protection (fail2ban)")
+        if apply_ssh_guard(self.ctx, tx, plan):
+            self.ctx.console.ok(plan.summary())
+        else:
+            self.ctx.console.verbose(f"unchanged: {plan.summary()}")
+        self.report.components["ssh_guard"] = "fail2ban sshd jail"
 
     def _api_front_question(self) -> None:
         if self.options.no_api_front or not self.ctx.settings.api_front.enabled:
@@ -1533,6 +1585,10 @@ class Installer:
             steps.append(PlannedStep("smtp", f"{smtp.host}:{smtp.port}", "configure",
                                      f"{smtp.security}, from {smtp.from_address or '-'}, "
                                      f"password {password}"))  # fmt: skip
+        guard = self.state.ssh_guard_plan
+        if guard is not None:
+            steps.append(PlannedStep("ssh-guard", "fail2ban sshd jail", "configure",
+                                     guard.summary()))  # fmt: skip
         firewall = self.state.firewall_plan
         if firewall is not None:
             for port, service, action, sources, reason in firewall.rows():
@@ -1789,6 +1845,7 @@ class Installer:
         self._apply_updates(tx)
         self._restart_on_new_code(tx)
         self._reload_caddy_for_api(tx)
+        self._apply_ssh_guard(tx)
         hooks.discard_if_alone()
         self._apply_firewall()
 
@@ -2125,6 +2182,17 @@ class Installer:
                 "rolled back unless --no-rollback was given",
             )
         self._verify_optional()
+        self._verify_ssh_guard()
+
+    def _verify_ssh_guard(self) -> None:
+        """A jail that did not load is a warning (SSH keeps working, unprotected)."""
+        plan = self.state.ssh_guard_plan
+        if plan is None:
+            return
+        from local_ai_infra.firewall.ssh_guard import verify_ssh_guard  # noqa: PLC0415
+
+        for failure in verify_ssh_guard(self.ctx, plan):
+            self._warn(f"{failure}: see 'journalctl -u fail2ban -e'")
 
     def _verify_runtime(self, runtime: Runtime) -> list[str]:
         failures: list[str] = []
@@ -2283,6 +2351,9 @@ class Installer:
                 "firewall": self.state.firewall_plan.summary()
                 if self.state.firewall_plan is not None
                 else "not managed (--no-firewall)",
+                "SSH guard": self.state.ssh_guard_plan.summary()
+                if self.state.ssh_guard_plan is not None
+                else "not managed",
                 "reboot required for": report.requires_reboot,
             },
         )

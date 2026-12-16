@@ -233,6 +233,12 @@ def install(  # noqa: PLR0917 - one parameter per CLI option (Typer)
     no_firewall: Annotated[
         bool, typer.Option("--no-firewall", help="Do not add local-ai firewall rules.")
     ] = False,
+    no_ssh_guard: Annotated[
+        bool,
+        typer.Option(
+            "--no-ssh-guard", help="Do not configure the fail2ban SSH brute-force protection."
+        ),
+    ] = False,
     firewall_sources: Annotated[
         list[str] | None,
         typer.Option(
@@ -304,6 +310,7 @@ def install(  # noqa: PLR0917 - one parameter per CLI option (Typer)
             gpu_driver=gpu_driver,
             gpu_driver_replace=gpu_driver_replace,
             no_firewall=no_firewall,
+            no_ssh_guard=no_ssh_guard,
             firewall_sources=_csv(firewall_sources),
             tuning_profile=tuning_profile,
             tune_include=_csv(tune_include),

@@ -19,6 +19,7 @@ Run local-ai install (check, plan, apply, verify, rollback on failure)
 | `localai_install_allow_unverified_download` | bool | `false` | Pass --allow-unverified-download (not recommended). |
 | `localai_gpu_driver` | str | `auto` | GPU driver step (`--gpu-driver`): auto (install the NVIDIA driver only for a GPU supported for inference without a working driver), none, or a Debian/Ubuntu package name. A driver install requires a reboot, then a second run switches to the GPU. |
 | `localai_gpu_driver_replace` | bool | `false` | Pass --gpu-driver-replace (remove NVIDIA driver packages of another branch). |
+| `localai_ssh_guard` | bool | `true` | SSH brute-force protection: fail2ban sshd jail written by the installer (incremental bans, ban action of the active firewall manager, current SSH sessions never banned). false passes `--no-ssh-guard`. Tuning: firewall.ssh_guard in localai_config_extra. |
 | `localai_install_force` | bool | `false` | Global --force (replace files not managed by local-ai; backups kept). |
 | `localai_install_extra_args` | list[str] | `[]` | Extra install options appended verbatim (new tool options). |
 | `localai_install_timeout` | int | `7200` | Seconds before Ansible stops waiting for the install. |

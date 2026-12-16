@@ -34,6 +34,13 @@ argument_specs:
         type: bool
         default: false
         description: Pass --gpu-driver-replace (remove NVIDIA driver packages of another branch).
+      localai_ssh_guard:
+        type: bool
+        default: true
+        description: >-
+          SSH brute-force protection: fail2ban sshd jail written by the installer (incremental
+          bans, ban action of the active firewall manager, current SSH sessions never banned).
+          false passes C(--no-ssh-guard). Tuning: firewall.ssh_guard in localai_config_extra.
       localai_install_force:
         type: bool
         default: false
