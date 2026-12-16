@@ -6,7 +6,8 @@ CSRF-protected and audited):
 ==========================  =====================================================================
 ``/admin/ai/overview``      KPIs (Prometheus when available), runtime health, alerts, changes
 ``/admin/ai/runtimes``      typed runtime parameter editor (llama.cpp, vLLM, Ollama)
-``/admin/ai/presets``       per-model generation defaults applied by the API front
+``/admin/ai/presets``       per-model generation defaults applied by the API front, profiles
+``/admin/ai/adapters``      LoRA adapters (fine-tuning): register, attach, detach, remove
 ``/admin/ai/routing``       aliases, default model, enabled models, API front limits
 ``/admin/ai/playground``    prompt one model or compare up to three, with TTFT and tokens/s
 ``/admin/ai/benchmarks``    short load tests (background jobs), history and comparison
@@ -39,6 +40,7 @@ NAV_ENTRIES: tuple[tuple[str, str, str, str, int], ...] = (
     ("ai-overview", N_("AI overview"), "/admin/ai/overview", "overview", 20),
     ("ai-params", N_("Runtime parameters"), "/admin/ai/runtimes", "inference", 15),
     ("ai-presets", N_("Model presets"), "/admin/ai/presets", "inference", 30),
+    ("ai-adapters", N_("Adapters (fine-tuning)"), "/admin/ai/adapters", "inference", 35),
     ("ai-routing", N_("Routing & limits"), "/admin/ai/routing", "inference", 40),
     ("ai-playground", N_("Playground"), "/admin/ai/playground", "inference", 50),
     ("ai-bench", N_("Benchmarks"), "/admin/ai/benchmarks", "inference", 60),
@@ -57,7 +59,11 @@ def register(
     submit_job: Callable[..., str],
 ) -> AiConsole:
     """Add the AI console pages and APIs; returns the console context (``app.state.ai``)."""
-    from local_ai_infra.webadmin.ai import views_config, views_tools  # noqa: PLC0415
+    from local_ai_infra.webadmin.ai import (  # noqa: PLC0415
+        views_config,
+        views_models,
+        views_tools,
+    )
 
     console = AiConsole(state)
     app.state.ai = console
@@ -68,7 +74,8 @@ def register(
         "confirm_page": confirm_page,
         "submit_job": submit_job,
     }
-    views_config.register(app, console, **deps)
+    helpers = views_config.register(app, console, **deps)
+    views_models.register(app, console, helpers, render=render)
     views_tools.register(app, console, **deps)
     return console
 

@@ -369,3 +369,273 @@ def switch(  # noqa: PLR0917 - Typer options
             app_ctx, model_id, runtime=runtime, revision=revision, health_timeout=health_timeout
         )
         app_ctx.console.result({"ok": True} | result.to_dict())
+
+
+# -- local import ---------------------------------------------------------------------------
+@app.command("import")
+def import_(  # noqa: PLR0917 - Typer options
+    ctx: typer.Context,
+    path: Annotated[
+        str,
+        typer.Argument(
+            metavar="PATH", help="GGUF file or safetensors directory in the import directory."
+        ),
+    ],
+    name: Annotated[str, typer.Option("--name", help="Model id (used by 'models switch').")],
+    license_id: Annotated[
+        str | None, typer.Option("--license", help="SPDX id or license name.")
+    ] = None,
+    license_file: Annotated[
+        str | None, typer.Option("--license-file", help="License text (kept next to the files).")
+    ] = None,
+    base_model: Annotated[
+        str | None, typer.Option("--base-model", help="Model it was fine-tuned from (recorded).")
+    ] = None,
+    accept_license: Annotated[
+        bool, typer.Option("--accept-license", help="Accept a license that needs acceptance.")
+    ] = False,
+) -> None:
+    """Copy a local model (fine-tuned, converted...) into the verified store and models.lock.
+
+    The source must be in /var/lib/local-ai/import (symlinks, code and pickle files are
+    refused); serve it afterwards with 'local-ai models switch NAME'.
+    """
+    from pathlib import Path  # noqa: PLC0415
+
+    from local_ai_infra.models import importer  # noqa: PLC0415
+
+    app_ctx = get_ctx(ctx)
+    with handle_errors(app_ctx):
+        if not app_ctx.dry_run:
+            app_ctx.require_root("importing models")
+        entry = importer.import_model(
+            app_ctx,
+            Path(path),
+            name=name,
+            license_id=license_id,
+            license_file=Path(license_file) if license_file else None,
+            base_model=base_model,
+            accept_license=accept_license,
+        )
+        app_ctx.console.result({"ok": True, "imported": entry.model_dump() if entry else None})
+
+
+# -- LoRA adapters --------------------------------------------------------------------------
+adapters_app = typer.Typer(
+    help="LoRA adapters (fine-tuning): register, attach to a served model, detach, remove.",
+    no_args_is_help=True,
+)
+app.add_typer(adapters_app, name="adapters")
+
+_ActorOpt = Annotated[str | None, typer.Option("--actor", help="Who (history).")]
+_ReasonOpt = Annotated[str, typer.Option("--reason", "-m", help="Why (history).")]
+_OriginOpt = Annotated[
+    str, typer.Option("--change-source", help="History source: cli, ansible, ...")
+]
+
+
+def _apply_adapters(  # noqa: PLR0917
+    app_ctx: Any, new: Any, summary: str, actor: str | None, reason: str, origin: str
+) -> dict[str, Any]:
+    from local_ai_infra import configstore as cs  # noqa: PLC0415
+    from local_ai_infra.cli.config import run_change  # noqa: PLC0415
+    from local_ai_infra.models import adapters  # noqa: PLC0415
+
+    files = adapters.config_files(cs.read_managed(app_ctx).get(cs.CONFIG), new)
+    return run_change(
+        app_ctx, "adapters", summary, dict(files), actor=actor, reason=reason, source=origin
+    )
+
+
+@adapters_app.command("list")
+def adapters_list(ctx: typer.Context) -> None:
+    """Registered adapters, their base model, runtime and public name."""
+    from local_ai_infra.models import adapters  # noqa: PLC0415
+
+    app_ctx = get_ctx(ctx)
+    with handle_errors(app_ctx):
+        rows = adapters.to_rows(app_ctx.settings)
+        if not app_ctx.console.json_mode:
+            app_ctx.console.table(
+                "LoRA adapters",
+                ("Name", "Base", "Runtime", "Format", "Rank", "Public name", "Attached"),
+                [
+                    (
+                        r["name"],
+                        r["base"],
+                        r["runtime"] or "-",
+                        r["format"],
+                        r["rank"] or "-",
+                        r["public"],
+                        "yes" if r["attached"] else "",
+                    )
+                    for r in rows
+                ],
+            )
+        app_ctx.console.result({"ok": True, "adapters": rows})
+
+
+@adapters_app.command("add")
+def adapters_add(  # noqa: PLR0917 - Typer options
+    ctx: typer.Context,
+    name: Annotated[str, typer.Argument(metavar="NAME")],
+    base: Annotated[str, typer.Option("--base", help="Selected base model (id or alias).")],
+    source: Annotated[
+        str,
+        typer.Option(
+            "--source", help="hf:<org>/<repo>@<40-hex commit>, or a path (store or import dir)."
+        ),
+    ],
+    fmt: Annotated[str, typer.Option("--format", help="peft (vLLM) or gguf (llama.cpp).")],
+    scale: Annotated[float, typer.Option("--scale", min=0.0, max=4.0)] = 1.0,
+    license_id: Annotated[str | None, typer.Option("--license", help="SPDX id.")] = None,
+    expose_as: Annotated[
+        str | None, typer.Option("--expose-as", help="Public name (default base+name).")
+    ] = None,
+    allow_user: Annotated[
+        list[str] | None, typer.Option("--allow-user", help="Restrict to this user.")
+    ] = None,
+    allow_group: Annotated[
+        list[str] | None, typer.Option("--allow-group", help="Restrict to this group.")
+    ] = None,
+    file: Annotated[str | None, typer.Option("--file", help="hf: glob of the file(s).")] = None,
+    accept_license: Annotated[bool, typer.Option("--accept-license")] = False,
+    attach: Annotated[
+        bool | None,
+        typer.Option("--attach/--no-attach", help="Serve it (default: unchanged; new: no)."),
+    ] = None,
+    actor: _ActorOpt = None,
+    reason: _ReasonOpt = "",
+    origin: _OriginOpt = "cli",
+) -> None:
+    """Register an adapter (idempotent: an identical registration only updates scale,
+    public name, allow-lists and attachment)."""
+    from local_ai_infra.models import adapters  # noqa: PLC0415
+
+    app_ctx = get_ctx(ctx)
+    with handle_errors(app_ctx):
+        current = app_ctx.settings.models.adapters
+        existing = next((a for a in current if a.name == name), None)
+        mutable = {
+            "scale": scale,
+            "expose_as": expose_as,
+            "allowed_users": tuple(allow_user or ()),
+            "allowed_groups": tuple(allow_group or ()),
+            "attached": attach if attach is not None else bool(existing and existing.attached),
+        }
+        if existing is not None:
+            # hf: the pinned source must match; local: the files were copied into the store
+            # at registration (re-hashed by 'adapters verify'), the import path is not kept.
+            pinned = adapters.parse_source(source)
+            same_source = existing.source == source if pinned else existing.source == "local"
+            if existing.base != base or existing.format != fmt or not same_source:
+                raise UsageError(
+                    f"adapter {name} is registered with another base, format or source",
+                    hint=f"local-ai models adapters remove {name} first",
+                )
+            new = adapters.updated(current, name, **mutable)
+        else:
+            if not app_ctx.dry_run:
+                app_ctx.require_root("registering adapters")
+            entry = adapters.register(
+                app_ctx,
+                name=name,
+                base=base,
+                source=source,
+                fmt=fmt,
+                scale=scale,
+                license_id=license_id,
+                expose_as=expose_as,
+                allowed_users=tuple(allow_user or ()),
+                allowed_groups=tuple(allow_group or ()),
+                file_pattern=file,
+                accept_license=accept_license,
+            )
+            new = (*current, entry.model_copy(update={"attached": bool(attach)}))
+        result = _apply_adapters(app_ctx, new, f"adapter {name}: add", actor, reason, origin)
+        app_ctx.console.result({"ok": True} | result)
+
+
+def _simple(  # noqa: PLR0917
+    ctx: typer.Context, name: str, action: str, actor: Any, reason: str, origin: str, **changes: Any
+) -> None:
+    from local_ai_infra.models import adapters  # noqa: PLC0415
+
+    app_ctx = get_ctx(ctx)
+    with handle_errors(app_ctx):
+        current = app_ctx.settings.models.adapters
+        if action == "remove":
+            if not any(a.name == name for a in current):
+                app_ctx.console.result({"ok": True, "changed": False})
+                return
+            new = adapters.without(current, name)
+        else:
+            new = adapters.updated(current, name, **changes)
+        result = _apply_adapters(app_ctx, new, f"adapter {name}: {action}", actor, reason, origin)
+        app_ctx.console.result({"ok": True} | result)
+
+
+@adapters_app.command("attach")
+def adapters_attach(  # noqa: PLR0917
+    ctx: typer.Context,
+    name: Annotated[str, typer.Argument(metavar="NAME")],
+    scale: Annotated[float | None, typer.Option("--scale", min=0.0, max=4.0)] = None,
+    actor: _ActorOpt = None,
+    reason: _ReasonOpt = "",
+    origin: _OriginOpt = "cli",
+) -> None:
+    """Serve the adapter (restarts the base model's runtime and the API front; rollback
+    on failure)."""
+    changes: dict[str, Any] = {"attached": True}
+    if scale is not None:
+        changes["scale"] = scale
+    _simple(ctx, name, "attach", actor, reason, origin, **changes)
+
+
+@adapters_app.command("detach")
+def adapters_detach(
+    ctx: typer.Context,
+    name: Annotated[str, typer.Argument(metavar="NAME")],
+    actor: _ActorOpt = None,
+    reason: _ReasonOpt = "",
+    origin: _OriginOpt = "cli",
+) -> None:
+    """Stop serving the adapter (files and registration are kept)."""
+    _simple(ctx, name, "detach", actor, reason, origin, attached=False)
+
+
+@adapters_app.command("remove")
+def adapters_remove(
+    ctx: typer.Context,
+    name: Annotated[str, typer.Argument(metavar="NAME")],
+    actor: _ActorOpt = None,
+    reason: _ReasonOpt = "",
+    origin: _OriginOpt = "cli",
+) -> None:
+    """Unregister the adapter (its files stay in the store: 'models remove' for hf ones)."""
+    _simple(ctx, name, "remove", actor, reason, origin)
+
+
+@adapters_app.command("verify")
+def adapters_verify(
+    ctx: typer.Context,
+    name: Annotated[str | None, typer.Argument(metavar="[NAME]")] = None,
+) -> None:
+    """Re-hash adapter files against the recorded SHA-256 (exit 10 on mismatch)."""
+    from local_ai_infra.models import adapters  # noqa: PLC0415
+
+    app_ctx = get_ctx(ctx)
+    with handle_errors(app_ctx):
+        problems: dict[str, list[str]] = {}
+        for adapter in app_ctx.settings.models.adapters:
+            if name and adapter.name != name:
+                continue
+            problems[adapter.name] = adapters.verify(adapter)
+            if problems[adapter.name]:
+                app_ctx.console.fail(f"{adapter.name}: " + "; ".join(problems[adapter.name]))
+            else:
+                app_ctx.console.ok(f"{adapter.name}: {len(adapter.files)} file(s) verified")
+        bad = [k for k, v in problems.items() if v]
+        app_ctx.console.result({"ok": not bad, "problems": problems})
+        if bad:
+            exit_with(ExitCode.INTEGRITY)

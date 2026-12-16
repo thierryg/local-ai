@@ -179,6 +179,9 @@ def test_filter_module_exports_everything() -> None:
         "iac_patterns",
         "sso_assignments",
         "alert_set_args",
+        "adapter_plan",
+        "adapter_errors",
+        "adapter_add_args",
     }
 
 
@@ -294,3 +297,86 @@ def test_iac_patterns_component_entries() -> None:
         "config.yaml:components.pins.caddy",
         "config.yaml:components.pins.llama_cpp",
     ]
+
+
+# -- LoRA adapters (role models, localai_lora_adapters) --------------------------------------
+_SHA = "a" * 40
+
+
+def _row(**kw: object) -> dict[str, object]:
+    row: dict[str, object] = {
+        "name": "sql", "base": "qwen3-8b", "format": "gguf", "source": f"hf:org/sql@{_SHA}",
+        "scale": 1.0, "expose_as": None, "allowed_users": [], "allowed_groups": [],
+        "attached": True,
+    }  # fmt: skip
+    row.update(kw)
+    return row
+
+
+def _item(**kw: object) -> dict[str, object]:
+    item: dict[str, object] = {"name": "sql", "base_model": "qwen3-8b", "format": "gguf",
+                               "source": f"hf:org/sql@{_SHA}"}  # fmt: skip
+    item.update(kw)
+    return item
+
+
+def test_adapter_plan_add_update_noop_remove() -> None:
+    assert f.adapter_plan([_item()], {"adapters": []})["add"] == [_item()]
+    same = f.adapter_plan([_item()], {"adapters": [_row()]})
+    assert same == {"add": [], "update": [], "remove": [], "conflicts": []}
+    scaled = f.adapter_plan([_item(scale=0.5)], {"adapters": [_row()]})
+    assert scaled["update"] == [_item(scale=0.5)]
+    detached = f.adapter_plan([_item(attached=False)], {"adapters": [_row()]})
+    assert len(detached["update"]) == 1
+    groups = f.adapter_plan([_item(allowed_groups=["b", "a"])],
+                            {"adapters": [_row(allowed_groups=["a", "b"])]})  # fmt: skip
+    assert groups["update"] == []
+    extra = {"adapters": [_row(), _row(name="old")]}
+    assert f.adapter_plan([_item()], extra)["remove"] == []
+    assert f.adapter_plan([_item()], extra, True)["remove"] == ["old"]
+
+
+def test_adapter_plan_conflicts() -> None:
+    other = f.adapter_plan([_item(source=f"hf:org/sql@{'b' * 40}")], {"adapters": [_row()]})
+    assert other["conflicts"]
+    assert not other["update"]
+    base = f.adapter_plan([_item(base_model="other")], {"adapters": [_row()]})
+    assert "remove it first" in base["conflicts"][0]
+    local = f.adapter_plan([_item(source="/var/lib/local-ai/import/sql.gguf")],
+                           {"adapters": [_row(source="local")]})  # fmt: skip
+    assert local["conflicts"] == []
+
+
+def test_adapter_add_args() -> None:
+    args = f.adapter_add_args(_item(scale=0.5, license="apache-2.0", allowed_groups=["data"],
+                                    attached=False))  # fmt: skip
+    assert args[:4] == ["models", "adapters", "add", "sql"]
+    assert args[args.index("--scale") + 1] == "0.5"
+    assert args[args.index("--allow-group") + 1] == "data"
+    assert args[-1] == "--no-attach"
+    assert "--attach" in f.adapter_add_args(_item())
+
+
+@pytest.mark.parametrize(
+    ("item", "message"),
+    [
+        (_item(source="hf:org/sql@main"), "40-hex"),
+        (_item(source="hf:org/sql@0123abc"), "40-hex"),
+        (_item(source="hf:org/sql"), "40-hex"),
+        (_item(source="relative/x.gguf", license="mit"), "absolute"),
+        (_item(source="/var/lib/local-ai/import/../x.gguf", license="mit"), "absolute"),
+        (_item(source="/var/lib/local-ai/import/x.gguf"), "license"),
+        (_item(format="lora"), "format"),
+        (_item(scale=9), "scale"),
+        (_item(name="../x"), "invalid name"),
+    ],
+)
+def test_adapter_errors(item: dict[str, object], message: str) -> None:
+    errors = f.adapter_errors([item])
+    assert errors
+    assert message in errors[0], errors
+
+
+def test_adapter_errors_valid_and_duplicates() -> None:
+    assert f.adapter_errors([_item(), _item(name="b", source="/srv/b.gguf", license="mit")]) == []
+    assert "twice" in f.adapter_errors([_item(), _item()])[0]

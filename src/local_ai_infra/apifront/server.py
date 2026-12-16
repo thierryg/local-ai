@@ -83,7 +83,21 @@ def build_state(
         allowed_hosts=allowed_hosts(ctx, cfg),
         chat_users=ChatGatewayUsers(ctx.paths),
         policy=AiPolicy.for_etc(ctx.paths.etc),
+        adapters=_adapter_routes(ctx),
     )
+
+
+def _adapter_routes(ctx: AppContext) -> dict[str, Any]:
+    """Attached LoRA adapters (``models.adapters``); read at start (an adapter change
+    restarts the API front through the configuration workflow)."""
+    from local_ai_infra.core.errors import LocalAIError
+    from local_ai_infra.models import adapters
+
+    try:
+        return dict(adapters.routes(ctx.settings))
+    except (LocalAIError, OSError, ValueError) as exc:
+        logging.getLogger("local_ai.apifront").warning("LoRA adapters ignored: %s", exc)
+        return {}
 
 
 class _RedactFilter(logging.Filter):

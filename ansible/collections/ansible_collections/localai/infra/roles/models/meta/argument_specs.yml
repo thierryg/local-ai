@@ -24,3 +24,49 @@ argument_specs:
         type: int
         default: 14400
         description: Seconds allowed per download.
+      localai_model_imports:
+        type: list
+        elements: dict
+        default: []
+        description: >-
+          Local models imported into the verified store (local-ai models import). Give path
+          (on the host, under <state>/import), src (controller file) or url + checksum.
+        options:
+          name: {type: str, required: true, description: "Model id (letters, digits, '.', '_', '-')."}
+          path: {type: str, description: "File or directory on the host, inside <state>/import."}
+          src: {type: path, description: "File on the controller, copied into <state>/import."}
+          url: {type: str, description: "HTTPS URL of one file, downloaded into <state>/import (checksum required)."}
+          checksum: {type: str, description: "sha256:<hex> of the downloaded file."}
+          license: {type: str, description: "SPDX id or license name (license or license_file is required)."}
+          license_file: {type: str, description: "License text on the host (kept next to the files)."}
+          base_model: {type: str, description: "Model it was fine-tuned from (recorded in models.lock)."}
+          accept_license: {type: bool, default: false, description: "Accept a license that needs acceptance or review."}
+      localai_lora_adapters:
+        type: list
+        elements: dict
+        default: []
+        description: LoRA adapters registered and served on a selected base model (local-ai models adapters).
+        options:
+          name: {type: str, required: true, description: "Adapter name."}
+          base_model: {type: str, required: true, description: "Selected base model (id or alias of localai_models)."}
+          source:
+            type: str
+            required: true
+            description: "hf:<org>/<repo>@<40-hex commit SHA>, or an absolute host path (model store or <state>/import)."
+          format:
+            type: str
+            required: true
+            choices: [gguf, peft]
+            description: "gguf (llama.cpp, convert with convert_lora_to_gguf.py) or peft (vLLM)."
+          scale: {type: float, default: 1.0, description: "Adapter strength, 0 to 4."}
+          attached: {type: bool, default: true, description: "Serve it (false: registered only)."}
+          expose_as: {type: str, description: "Public model name (default <base>+<name>)."}
+          allowed_users: {type: list, elements: str, default: [], description: "Only these chat users (empty: everyone allowed to use the name)."}
+          allowed_groups: {type: list, elements: str, default: [], description: "Only these chat groups."}
+          license: {type: str, description: "SPDX id; required for a local source (hf: the repository's license)."}
+          accept_license: {type: bool, default: false, description: "Accept a license that needs acceptance."}
+          file: {type: str, description: "hf: glob of the adapter file(s) to download."}
+      localai_lora_adapters_prune:
+        type: bool
+        default: false
+        description: Remove registered adapters that localai_lora_adapters does not declare.

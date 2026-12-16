@@ -1,0 +1,10 @@
+---
+# Entry point `validate` (also run before any adapter change): checks the declared adapters
+# without touching a host (filter adapter_errors). Pinned sources only:
+# hf:<org>/<repo>@<full 40-hex commit SHA>, or an absolute host path with a license. The tool
+# re-checks the base model, format, hashes and license when it registers the adapter.
+- name: Check the declared LoRA adapters
+  ansible.builtin.assert:
+    that: localai_lora_adapters | localai.infra.adapter_errors | length == 0
+    fail_msg: "{{ localai_lora_adapters | localai.infra.adapter_errors | join('; ') }}"
+    quiet: true

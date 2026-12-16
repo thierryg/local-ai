@@ -1,0 +1,82 @@
+---
+# localai_lora_adapters: status (`models adapters list`) -> plan (filter adapter_plan) ->
+# apply (`models adapters add|remove`, one configuration change each: diff, restart of the
+# base model's runtime and of the API front, health check, rollback on failure, history
+# entry with actor ansible). Registered adapters are never replaced silently: a different
+# base model, format or pinned source fails until the adapter is removed.
+- name: Validate the declared adapters
+  ansible.builtin.include_tasks: validate.yml
+
+- name: List the registered adapters
+  ansible.builtin.command:
+    argv: ["{{ localai_cli }}", --json, --no-color, models, adapters, list]
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  register: localai_adapters_list
+  changed_when: false
+  check_mode: false
+  become: true
+
+- name: Compute the adapter changes
+  ansible.builtin.set_fact:
+    localai_adapters_plan: >-
+      {{ localai_lora_adapters | localai.infra.adapter_plan(localai_adapters_list.stdout | localai.infra.cli_json,
+                                                            localai_lora_adapters_prune | bool) }}
+
+- name: Refuse adapters registered differently
+  ansible.builtin.assert:
+    that: localai_adapters_plan.conflicts | length == 0
+    fail_msg: "{{ localai_adapters_plan.conflicts | join('; ') }}"
+    quiet: true
+
+- name: Report the adapter changes planned in check mode
+  ansible.builtin.debug:
+    msg:
+      add: "{{ localai_adapters_plan.add | map(attribute='name') | list }}"
+      update: "{{ localai_adapters_plan.update | map(attribute='name') | list }}"
+      remove: "{{ localai_adapters_plan.remove }}"
+  changed_when: (localai_adapters_plan.add + localai_adapters_plan.update + localai_adapters_plan.remove) | length > 0
+  when: ansible_check_mode
+
+- name: Register, update and attach adapters
+  ansible.builtin.command:
+    argv: >-
+      {{ [localai_cli, '--json', '--yes', '--no-color']
+         + (item | localai.infra.adapter_add_args)
+         + ['--actor', 'ansible', '--change-source', 'ansible', '--reason', 'ansible localai_lora_adapters'] }}
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  loop: "{{ localai_adapters_plan.add + localai_adapters_plan.update }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: localai_adapters_added
+  async: "{{ localai_models_timeout }}"
+  poll: 15
+  changed_when: (localai_adapters_added.stdout | localai.infra.cli_json).changed | default(false)
+  when: not ansible_check_mode
+  become: true
+
+- name: Remove adapters not declared (localai_lora_adapters_prune)
+  ansible.builtin.command:
+    argv:
+      - "{{ localai_cli }}"
+      - --json
+      - --yes
+      - --no-color
+      - models
+      - adapters
+      - remove
+      - "{{ item }}"
+      - --actor
+      - ansible
+      - --change-source
+      - ansible
+      - --reason
+      - ansible localai_lora_adapters_prune
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  loop: "{{ localai_adapters_plan.remove }}"
+  register: localai_adapters_removed
+  changed_when: (localai_adapters_removed.stdout | localai.infra.cli_json).changed | default(false)
+  when: not ansible_check_mode
+  become: true

@@ -81,3 +81,13 @@
   changed_when: not ansible_check_mode
   become: true
   tags: [localai_models]
+
+- name: Import local models
+  ansible.builtin.include_tasks: imports.yml
+  when: localai_model_imports | length > 0
+  tags: [localai_models, localai_model_imports]
+
+- name: Register and attach LoRA adapters
+  ansible.builtin.include_tasks: adapters.yml
+  when: (localai_lora_adapters | length > 0) or (localai_lora_adapters_prune | bool)
+  tags: [localai_models, localai_lora_adapters]

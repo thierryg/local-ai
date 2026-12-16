@@ -1,7 +1,7 @@
 VENV ?= .venv
 PY   := $(VENV)/bin/python
 
-.PHONY: help dev lint test coverage integration clients iac iac-static clean
+.PHONY: help dev lint test coverage integration clients iac iac-static docs-pdf docs-check clean
 
 help:            ## Show targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -29,6 +29,12 @@ iac:             ## Ansible IaC: lint, contract, unit, Molecule (containers)
 
 iac-static:      ## Ansible IaC static checks (no container)
 	tests/iac/run.sh static
+
+docs-pdf:        ## Documentation PDF + admin/user manuals (needs the docs extra)
+	$(PY) scripts/docs_to_pdf.py all
+
+docs-check:      ## Check documentation links and anchors (no rendering)
+	$(PY) scripts/docs_to_pdf.py all --check
 
 clean:           ## Remove caches
 	rm -rf .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov

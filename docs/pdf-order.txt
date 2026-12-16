@@ -1,0 +1,77 @@
+# Order of docs/local-ai-documentation.pdf (scripts/docs_to_pdf.py, `make docs-pdf`).
+#
+#   [Part title]     starts a part (outline level 1, divider page)
+#   path.md          a file, relative to docs/ (../README.md is the repository root)
+#   folder/*.md      every match not placed by another line; the folder's README.md or
+#                    index.md first, then the files it links to, then the others by name
+#   ?path.md         optional: no error while the file does not exist
+#   !glob            exclude
+#
+# A Markdown file under docs/ that no line places is appended to "Other documents" and
+# reported by `docs_to_pdf.py --check`: add it here.
+# PROGRESS.md is left out on purpose (status journal, changes daily); links to it and to
+# other repository files that are not in the PDF are printed as text.
+
+[Introduction]
+../README.md
+index.md
+
+[Concepts: AI primer]
+concepts/README.md
+concepts/ai-fundamentals.md
+concepts/model-taxonomy.md
+concepts/llm-anatomy.md
+concepts/model-parameters.md
+concepts/training-and-fine-tuning.md
+concepts/ai-landscape.md
+concepts/*.md
+
+[Installation]
+installation/prerequisites.md
+installation/dependencies.md
+installation/installation.md
+
+[Operations]
+operations/usage.md
+operations/workflows.md
+operations/update.md
+users/*.md
+models/catalog.md
+
+[Administration]
+administration/web-console.md
+administration/runtimes.md
+administration/hardware-inventory.md
+administration/performance-tuning.md
+administration/*.md
+
+[Architecture]
+architecture/overview.md
+architecture/software.md
+architecture/data-model.md
+architecture/deployment.md
+architecture/sequences.md
+architecture/security.md
+architecture/observability.md
+architecture/web-chat.md
+monitoring/*.md
+
+[Deployment and security]
+deployment/*.md
+security/*.md
+
+[Clients]
+clients/*.md
+
+[Development]
+../CONTRIBUTING.md
+development/*.md
+
+[Research (Phase 1)]
+research/*.md
+
+[Appendix: Glossary]
+concepts/glossary.md
+
+# The manuals are separate PDFs (docs/manuals/README.md).
+!manuals/**

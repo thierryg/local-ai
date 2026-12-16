@@ -187,7 +187,7 @@ sequenceDiagram
   W->>St: create() under lock + transaction
   W->>W: audit "chat-user.create"
   W->>F: sync_user (best effort, audited on failure)
-  W-->>A: created; the user must change the password at first login
+  W-->>A: created, the user must change the password at first login
 ```
 
 ## 7. Front ends *(implementation)*
@@ -316,7 +316,7 @@ sequenceDiagram
     S-->>B: "Welcome" (invite) or "Reset your password" form<br/>no-store, Referrer-Policy no-referrer
     B->>S: POST new password + CSRF
     S->>St: consume_link (single use) sets the password, under lock + transaction
-    S->>S: end the user's existing sessions; audit (path never logged)
+    S->>S: end the user's existing sessions, audit (path never logged)
     S-->>B: login page "You can log in now"
   end
 ```
@@ -514,7 +514,7 @@ sequenceDiagram
   S-->>L: ID token (RS256), access token
   L->>S: userinfo (through Caddy)
   L->>L: find user by sub, else create (role USER)
-  L-->>B: LibreChat session; logout → /_auth/oidc/logout → /_auth/logout (confirm)
+  L-->>B: LibreChat session, logout → /_auth/oidc/logout → /_auth/logout (confirm)
 ```
 
 **Containers.** LibreChat: host network, `HOST=127.0.0.1`, `PORT=chat.frontend_port`, runs
@@ -762,7 +762,7 @@ sequenceDiagram
   S->>K: POST token_endpoint (code, verifier, client auth)
   K-->>S: id_token (+ access_token)
   S->>S: verify JWS (JWKS, refresh once on unknown kid), iss/aud/azp/exp/iat/nonce/at_hash
-  S->>S: map claims → username, e-mail, groups; MFA decision
+  S->>S: map claims → username, e-mail, groups, MFA decision
   S->>U: sso_upsert: match (iss,sub) → update | first login → create (or conflict)
   S->>S: login_user (new session id, auth_time, sid, id_token server-side)
   S-->>B: 200 page with meta refresh to next + Set-Cookie session (Strict)

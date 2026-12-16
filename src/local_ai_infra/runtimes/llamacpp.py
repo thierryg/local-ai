@@ -23,7 +23,7 @@ import os
 import shutil
 import tarfile
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -38,6 +38,8 @@ from local_ai_infra.core.errors import (
     UnsupportedError,
 )
 from local_ai_infra.core.transaction import Transaction, sha256_file
+from local_ai_infra.models.adapters import AdapterMount, lora_ini_lines
+from local_ai_infra.models.adapters import mounts as adapter_mounts
 from local_ai_infra.runtimes import base as rt_base
 from local_ai_infra.runtimes import devices, systemd
 from local_ai_infra.runtimes.base import (
@@ -79,6 +81,10 @@ ALLOWED_EXTRA_FLAGS = frozenset(
         "--reasoning-budget", "--reasoning-effort", "--reasoning-format", "--rerank",
         "--reranking", "--rope-freq-base", "--rope-freq-scale", "--rope-scale", "--rope-scaling",
         "--yarn-orig-ctx", "--slot-prompt-similarity", "-sps", "--swa-full", "-cb", "-tb", "-to",
+        # Model configuration parameters, verified against tools/server/README.md of b12977
+        # on 2026-12-16 (MoE/FFN offload to CPU, tensor buffer overrides, --keep, warmup).
+        "--cpu-moe", "-cmoe", "--n-cpu-moe", "-ncmoe", "--n-cpu-ffn", "-ncffn",
+        "--override-tensor", "-ot", "--keep", "--warmup", "--no-warmup",
     }
 )  # fmt: skip
 
@@ -363,7 +369,13 @@ class LlamaCpp(Runtime):
         ctx.console.ok(f"{link} -> {target.name}" + (f" (was {previous})" if previous else ""))
 
     # -- configure ----------------------------------------------------------------------------
-    def render_presets(self, models: Sequence[ServedModel]) -> str:
+    def render_presets(
+        self,
+        models: Sequence[ServedModel],
+        adapters: Mapping[str, Sequence[AdapterMount]] | None = None,
+    ) -> str:
+        """``models.ini``; ``adapters`` (served name -> LoRA mounts, ``models.adapters``)
+        adds ``lora`` + ``lora-init-without-apply`` to the base model's section."""
         lines = [
             "; Managed by local-ai: router-mode presets for llama-server (--models-preset).",
             "; One section per model name exposed by the API; keys are llama-server long",
@@ -384,6 +396,8 @@ class LlamaCpp(Runtime):
                 lines.append(f"mmproj = {systemd.safe_token(str(mmproj), 'mmproj path')}")
             if model.context_length:
                 lines.append(f"ctx-size = {int(model.context_length)}")
+            if adapters and adapters.get(model.alias):
+                lines += lora_ini_lines(adapters[model.alias])
         return "\n".join(lines) + "\n"
 
     def exec_start(self, ctx: AppContext) -> list[str]:
@@ -449,8 +463,9 @@ class LlamaCpp(Runtime):
         systemd.require_systemd(ctx, "llama.cpp service")
         tx.mkdir(self.cache_dir(ctx), mode=0o750)
         tx.mkdir(self.preset_file(ctx).parent, mode=0o750)
+        lora = adapter_mounts(ctx.settings, self.name)
         presets_changed = tx.write_file(
-            self.preset_file(ctx), self.render_presets(models).encode(), mode=0o640
+            self.preset_file(ctx), self.render_presets(models, lora).encode(), mode=0o640
         )
         unit_changed = tx.write_file(
             systemd.unit_path(ctx, UNIT), self.render_unit(ctx).encode(), mode=0o644

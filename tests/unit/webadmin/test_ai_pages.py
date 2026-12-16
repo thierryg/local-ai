@@ -23,6 +23,8 @@ AI_PAGES = [
     "/admin/ai/runtimes/vllm",
     "/admin/ai/runtimes/ollama",
     "/admin/ai/presets",
+    "/admin/ai/presets?model=qwen3-8b-gguf",
+    "/admin/ai/adapters",
     "/admin/ai/routing",
     "/admin/ai/playground",
     "/admin/ai/benchmarks",

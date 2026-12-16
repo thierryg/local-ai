@@ -1,0 +1,8 @@
+{% if error %}{{ m.notice("error", error) }}{% elif result %}
+<p class="small">{{ _("Runtime: %(runtime)s", runtime=result.runtime) }}
+{% if result.applied %} · {{ _("from the preset:") }} {% for k in result.applied %}<code>{{ k }}</code> {% endfor %}{% endif %}
+{% if result.clamped %} · <span class="badge warn">{{ _("clamped:") }} {{ result.clamped|join(", ") }}</span>{% endif %}
+{% if result.stripped %} · <span class="badge warn">{{ _("removed (admin only):") }} {{ result.stripped|join(", ") }}</span>{% endif %}</p>
+{% if result.unsupported %}<p class="small muted">{{ _("Not supported by this runtime (not sent):") }} {% for k in result.unsupported %}<code>{{ k }}</code> {% endfor %}</p>{% endif %}
+<pre class="code small">{{ result.text }}</pre>
+{% endif %}

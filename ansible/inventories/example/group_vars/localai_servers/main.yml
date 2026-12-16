@@ -93,3 +93,35 @@ localai_smtp_alert_recipients: [secops@example.org]
 # localai_chat_sso_client_id: local-ai-chat
 # localai_chat_sso_group_mapping: {ai-users: [chat-users]}
 # localai_chat_sso_client_secret: "{{ vault_localai_chat_sso_client_secret }}"
+
+# Model configuration (docs/administration/ai-console.md, lora-adapters.md). Sampling
+# defaults live in presets only (per request, no restart); load-time options in
+# localai_runtime_params. Validated by the tool before anything is written.
+# localai_model_presets:
+#   "qwen3-8b-gguf":
+#     profile: chat
+#     temperature: 0.7
+#     top_p: 0.8
+#     top_k: 20
+#     presence_penalty: 1.5          # Qwen3 model card, non-thinking mode
+#     dry_multiplier: 0.8            # llama.cpp only (not sent to vLLM/Ollama)
+#     ranges: {temperature: {min: 0.0, max: 1.2}, max_tokens: {max: 8192}}
+#     logprobs_allowed: false
+#     enforce: [top_k]
+# localai_runtime_params:
+#   llama.cpp: {n_cpu_moe: 8, warmup: "off"}
+#   vllm: {max_loras: 2, max_lora_rank: "64", generation_config: vllm}
+
+# LoRA adapters (role models, playbook models.yml): pinned commit, never a branch.
+# localai_lora_adapters:
+#   - name: sql
+#     base_model: qwen3-8b-gguf
+#     source: "hf:acme/qwen3-8b-sql-lora-gguf@0123456789abcdef0123456789abcdef01234567"
+#     format: gguf                     # llama.cpp; peft for vLLM
+#     scale: 0.8
+#     allowed_groups: [data]
+# localai_lora_adapters_prune: false
+# Local models (fine-tuned elsewhere), copied into the verified store:
+# localai_model_imports:
+#   - {name: acme-qwen3-ft, path: /var/lib/local-ai/import/acme-qwen3-ft.Q4_K_M.gguf,
+#      license: apache-2.0, base_model: Qwen/Qwen3-8B}

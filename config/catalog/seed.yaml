@@ -34,6 +34,13 @@ entries:
     organization: Qwen (Alibaba)
     category: llm
     source: {hf_repo: Qwen/Qwen3.5-9B}
+    generation_defaults:  # official-card, retrieved 2026-12-16
+      - {mode: thinking, values: {temperature: 1.0, top_p: 0.95, top_k: 20, min_p: 0.0, presence_penalty: 1.5, repeat_penalty: 1.0},
+         source: "https://huggingface.co/Qwen/Qwen3.5-9B/blob/c202236235762e1c871ad0ccb60c8ee5ba337b9a/README.md"}
+      - {mode: thinking-coding, values: {temperature: 0.6, top_p: 0.95, top_k: 20, min_p: 0.0, presence_penalty: 0.0, repeat_penalty: 1.0},
+         source: "https://huggingface.co/Qwen/Qwen3.5-9B/blob/c202236235762e1c871ad0ccb60c8ee5ba337b9a/README.md"}
+      - {mode: non-thinking, values: {temperature: 0.7, top_p: 0.8, top_k: 20, min_p: 0.0, presence_penalty: 1.5, repeat_penalty: 1.0},
+         source: "https://huggingface.co/Qwen/Qwen3.5-9B/blob/c202236235762e1c871ad0ccb60c8ee5ba337b9a/README.md"}
     modalities: [text, image]
     parameters: 9650000000
     context_length: 262144
@@ -51,6 +58,13 @@ entries:
     organization: Qwen (Alibaba)
     category: llm
     source: {hf_repo: Qwen/Qwen3.5-4B}
+    generation_defaults:  # official-card, retrieved 2026-12-16
+      - {mode: thinking, values: {temperature: 1.0, top_p: 0.95, top_k: 20, min_p: 0.0, presence_penalty: 1.5, repeat_penalty: 1.0},
+         source: "https://huggingface.co/Qwen/Qwen3.5-4B/blob/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a/README.md"}
+      - {mode: thinking-coding, values: {temperature: 0.6, top_p: 0.95, top_k: 20, min_p: 0.0, presence_penalty: 0.0, repeat_penalty: 1.0},
+         source: "https://huggingface.co/Qwen/Qwen3.5-4B/blob/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a/README.md"}
+      - {mode: non-thinking, values: {temperature: 0.7, top_p: 0.8, top_k: 20, min_p: 0.0, presence_penalty: 1.5, repeat_penalty: 1.0},
+         source: "https://huggingface.co/Qwen/Qwen3.5-4B/blob/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a/README.md"}
     modalities: [text, image]
     parameters: 4660000000
     context_length: 262144
@@ -67,6 +81,11 @@ entries:
     organization: Qwen (Alibaba)
     category: llm
     source: {hf_repo: Qwen/Qwen3.8-27B}
+    generation_defaults:  # official-card, retrieved 2026-12-16
+      - {mode: thinking, values: {temperature: 1.0, top_p: 0.95, top_k: 20, min_p: 0.0, presence_penalty: 0.0, repeat_penalty: 1.0},
+         source: "https://huggingface.co/Qwen/Qwen3.8-27B/blob/37561816e66b5b9153b1b64c10968c18c1e6f4a0/README.md"}
+      - {mode: non-thinking, values: {temperature: 0.7, top_p: 0.8, top_k: 20, min_p: 0.0, presence_penalty: 1.5, repeat_penalty: 1.0},
+         source: "https://huggingface.co/Qwen/Qwen3.8-27B/blob/37561816e66b5b9153b1b64c10968c18c1e6f4a0/README.md"}
     modalities: [text, image]
     parameters: 27800000000
     context_length: 262144
@@ -85,6 +104,11 @@ entries:
     organization: Qwen (Alibaba)
     category: llm
     source: {hf_repo: Qwen/Qwen3-8B-GGUF, ollama: "qwen3:8b"}
+    generation_defaults:  # official-card, retrieved 2026-12-16
+      - {mode: thinking, values: {temperature: 0.6, top_p: 0.95, top_k: 20, min_p: 0.0, presence_penalty: 1.5, enable_thinking: true},
+         source: "https://huggingface.co/Qwen/Qwen3-8B-GGUF/blob/7c41481f57cb95916b40956ab2f0b139b296d974/README.md"}
+      - {mode: non-thinking, values: {temperature: 0.7, top_p: 0.8, top_k: 20, min_p: 0.0, presence_penalty: 1.5, enable_thinking: false},
+         source: "https://huggingface.co/Qwen/Qwen3-8B-GGUF/blob/7c41481f57cb95916b40956ab2f0b139b296d974/README.md"}
     parameters: 8190735360
     context_length: 40960
     formats: [gguf]
@@ -153,6 +177,9 @@ entries:
     organization: Google
     category: llm
     source: {hf_repo: google/gemma-4-E4B-it}
+    generation_defaults:  # official-card, retrieved 2026-12-16
+      - {mode: default, values: {temperature: 1.0, top_p: 0.95, top_k: 64},
+         source: "https://huggingface.co/google/gemma-4-E4B-it/blob/4ecc2ba63bcac23ba4a767fc87025b1450f84c9c/README.md"}
     modalities: [text, image, audio]
     parameters: 8000000000
     context_length: 131072
@@ -223,6 +250,11 @@ entries:
     organization: Z.ai
     category: llm
     source: {hf_repo: zai-org/GLM-4.7-Flash}
+    generation_defaults:  # official-card, retrieved 2026-12-16
+      - {mode: default, values: {temperature: 1.0, top_p: 0.95},
+         source: "https://huggingface.co/zai-org/GLM-4.7-Flash/blob/7dd20894a642a0aa287e9827cb1a1f7f91386b67/README.md"}
+      - {mode: agentic-coding, values: {temperature: 0.7, top_p: 1.0},
+         source: "https://huggingface.co/zai-org/GLM-4.7-Flash/blob/7dd20894a642a0aa287e9827cb1a1f7f91386b67/README.md"}
     modalities: [text]
     parameters: 31200000000
     context_length: 202752
@@ -277,6 +309,11 @@ entries:
     organization: NVIDIA
     category: llm
     source: {hf_repo: nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16}
+    generation_defaults:  # official-card, retrieved 2026-12-16
+      - {mode: reasoning, values: {temperature: 1.0, top_p: 1.0},
+         source: "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16/blob/bf77c3174f68ad409e1c2aa60daeb46e32d1c606/README.md"}
+      - {mode: tool-calling, values: {temperature: 0.6, top_p: 0.95},
+         source: "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16/blob/bf77c3174f68ad409e1c2aa60daeb46e32d1c606/README.md"}
     modalities: [text]
     parameters: 31600000000
     active_parameters: 3000000000
@@ -297,6 +334,9 @@ entries:
     organization: DeepSeek
     category: reasoning
     source: {hf_repo: deepseek-ai/DeepSeek-R1-0528-Qwen3-8B}
+    generation_defaults:  # official-card, retrieved 2026-12-16
+      - {mode: default, values: {temperature: 0.6, top_p: 0.95},
+         source: "https://huggingface.co/deepseek-ai/DeepSeek-R1-0528-Qwen3-8B/blob/6e8885a6ff5c1dc5201574c8fd700323f23c25fa/README.md"}
     modalities: [text]
     parameters: 8190000000
     context_length: 131072
@@ -313,6 +353,9 @@ entries:
     organization: Mistral AI
     category: reasoning
     source: {hf_repo: mistralai/Magistral-Small-2509}
+    generation_defaults:  # official-card, retrieved 2026-12-16
+      - {mode: default, values: {temperature: 0.7, top_p: 0.95},
+         source: "https://huggingface.co/mistralai/Magistral-Small-2509/blob/a31cc96ab10cf19bc42c628fedf1e359e0853c49/README.md"}
     modalities: [text, image]
     parameters: 24000000000
     context_length: 131072
@@ -330,6 +373,9 @@ entries:
     organization: Microsoft
     category: reasoning
     source: {hf_repo: microsoft/Phi-4-reasoning-plus}
+    generation_defaults:  # official-card, retrieved 2026-12-16
+      - {mode: default, values: {temperature: 0.8, top_k: 50, top_p: 0.95},
+         source: "https://huggingface.co/microsoft/Phi-4-reasoning-plus/blob/69baf8528e1bcf05f475034d9e5dd32875ed125f/README.md"}
     modalities: [text]
     parameters: 14700000000
     context_length: 32768
@@ -365,6 +411,9 @@ entries:
     organization: Qwen (Alibaba)
     category: code
     source: {hf_repo: Qwen/Qwen3-Coder-30B-A3B-Instruct}
+    generation_defaults:  # official-card, retrieved 2026-12-16
+      - {mode: default, values: {temperature: 0.7, top_p: 0.8, top_k: 20, repeat_penalty: 1.05},
+         source: "https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct/blob/b2cff646eb4bb1d68355c01b18ae02e7cf42d120/README.md"}
     modalities: [text]
     parameters: 30500000000
     context_length: 262144
@@ -381,6 +430,9 @@ entries:
     organization: Mistral AI
     category: code
     source: {hf_repo: mistralai/Devstral-Small-2-24B-Instruct-2512}
+    generation_defaults:  # official-card, retrieved 2026-12-16
+      - {mode: default, values: {temperature: 0.15},
+         source: "https://huggingface.co/mistralai/Devstral-Small-2-24B-Instruct-2512/blob/d9ff3a2e073c5593f4d4fef4513eb067e862839f/README.md"}
     modalities: [text, image]
     parameters: 24000000000
     context_length: 393216
@@ -418,6 +470,9 @@ entries:
     organization: Qwen (Alibaba)
     category: vision
     source: {hf_repo: Qwen/Qwen3-VL-8B-Instruct}
+    generation_defaults:  # official-card, retrieved 2026-12-16
+      - {mode: default, values: {temperature: 0.7, top_p: 0.8, top_k: 20, repeat_penalty: 1.0, presence_penalty: 1.5},
+         source: "https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct/blob/0c351dd01ed87e9c1b53cbc748cba10e6187ff3b/README.md"}
     modalities: [text, image, video]
     parameters: 8770000000
     context_length: 262144

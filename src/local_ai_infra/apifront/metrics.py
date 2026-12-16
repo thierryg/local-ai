@@ -56,6 +56,13 @@ class ApiMetrics:
                 ("client", "model", "type"),
             )
         )
+        self.preset_clamps = r.register(
+            Counter(
+                "local_ai_api_preset_clamps_total",
+                "Client generation values clamped into a model preset's allowed range",
+                ("model", "key"),
+            )
+        )
         self.in_flight = r.register(
             Gauge("local_ai_api_in_flight_requests", "Requests being proxied", ("endpoint",))
         )

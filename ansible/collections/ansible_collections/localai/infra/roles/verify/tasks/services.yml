@@ -74,6 +74,52 @@
              + (localai_verify_models_api.results | map('localai.infra.http_check', 'api.v1-models-with-token') | list)
              + (localai_verify_models_noauth.results | default([]) | map('localai.infra.http_check', 'api.v1-models-without-token-refused') | list) }}
 
+    - name: List the registered LoRA adapters
+      ansible.builtin.command:
+        argv: ["{{ localai_cli }}", --json, --no-color, models, adapters, list]
+        stdin: ""
+      environment: "{{ localai_cli_environment }}"
+      register: localai_verify_adapters
+      changed_when: false
+      check_mode: false
+      failed_when: false
+      become: true
+
+    - name: List the models of the API front (attached adapters must be served)
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ localai_effective_config.api_front.internal_port | default(8081) }}/v1/models"
+        headers:
+          Authorization: "Bearer {{ localai_verify_token.content | default('') | b64decode | trim }}"
+        timeout: "{{ localai_verify_http_timeout }}"
+        status_code: [200]
+        return_content: true
+      register: localai_verify_front_models
+      failed_when: false
+      no_log: true
+      when: localai_verify_attached_adapters | length > 0
+      vars:
+        localai_verify_attached_adapters: >-
+          {{ ((localai_verify_adapters.stdout | localai.infra.cli_json).adapters | default([]))
+             | selectattr('attached') | list }}
+
+    - name: Record the adapter check
+      vars:
+        localai_verify_attached: >-
+          {{ ((localai_verify_adapters.stdout | localai.infra.cli_json).adapters | default([]))
+             | selectattr('attached') | map(attribute='public') | list }}
+        localai_verify_listed: >-
+          {{ (localai_verify_front_models.json.data | default([])) | map(attribute='id') | list
+             if localai_verify_front_models.json is defined else [] }}
+        localai_verify_missing: "{{ localai_verify_attached | reject('in', localai_verify_listed) | list }}"
+      ansible.builtin.set_fact:
+        localai_verify_checks: >-
+          {{ localai_verify_checks + [{'name': 'models.adapters-served',
+              'status': ('skip' if localai_verify_attached | length == 0
+                         else 'pass' if localai_verify_missing | length == 0 else 'fail'),
+              'detail': ('no attached LoRA adapter' if localai_verify_attached | length == 0
+                         else 'missing from /v1/models: ' ~ (localai_verify_missing | join(', '))
+                         if localai_verify_missing else (localai_verify_attached | length) ~ ' adapter(s) served')}] }}
+
     - name: Probe the monitoring stack
       when:
         - localai_effective_config.monitoring.enabled | default(true)

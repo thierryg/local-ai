@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from local_ai_infra.configstore import _with_settings
 from local_ai_infra.core.context import AppContext
 from local_ai_infra.core.errors import (
     ConfigError,
@@ -18,6 +19,7 @@ from local_ai_infra.runtimes import ServedModel, get_runtime, runtime_names
 from local_ai_infra.runtimes.ollama import DROPIN_NAME, Ollama
 from local_ai_infra.runtimes.versions import RuntimeVersions, VllmPin, load_versions
 from local_ai_infra.runtimes.vllm import Vllm
+from local_ai_infra.settings import Settings
 from tests.conftest import FakeRunner
 from tests.unit.runtimes.conftest import ANY_ADDRESS, make_dev
 
@@ -204,3 +206,27 @@ def test_ollama_without_unit(ctx: AppContext, fake_runner: FakeRunner) -> None:
     fake_runner.script[("systemctl", "cat")] = (1, "", "No files found")
     with pytest.raises(PrecheckError, match="no systemd unit"), ctx.transaction("t") as tx:
         Ollama().configure(ctx, tx, [])
+
+
+def test_vllm_container_serves_attached_lora_adapters(nvidia: AppContext, tmp_path: Path) -> None:
+    settings = Settings.model_validate({
+        "runtimes": {"default": "vllm"},
+        "models": {
+            "selected": [{"id": "qwen3-8b", "alias": "qwen3-8b"}],
+            "adapters": [{"name": "sql", "base": "qwen3-8b", "format": "peft",
+                          "path": "/srv/models/sql", "rank": 32, "attached": True,
+                          "files": {"adapter_config.json": "a" * 64}}],
+        },
+    })  # fmt: skip
+    ctx = _with_settings(nvidia, settings)
+    argv = Vllm().container_argv(ctx, "/usr/bin/podman", _model(tmp_path), 8000)
+    assert "--volume=/srv/models/sql:/adapters/sql:ro" in argv
+    assert "--enable-lora" in argv
+    assert argv[argv.index("--max-lora-rank") + 1] == "32"
+    assert argv[argv.index("--lora-modules") + 1] == "qwen3-8b+sql=/adapters/sql"
+    image = next(i for i, a in enumerate(argv) if a.startswith("docker.io/vllm/"))
+    assert (
+        argv.index("--volume=/srv/models/sql:/adapters/sql:ro")
+        < image
+        < argv.index("--enable-lora")
+    )

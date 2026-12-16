@@ -15,6 +15,15 @@
   `localai_api_routing`, `localai_api_limits` (ai-policy.yaml), `localai_model_aliases`,
   `localai_api_front_settings` (api-front.yaml); declared keys merged over the host files,
   `/etc/local-ai/iac.yaml` markers, history record (`local-ai config record`) when available.
+- Model configuration: new preset keys in `localai_model_presets` (DRY, XTC, Mirostat,
+  dynatemp, top_n_sigma, samplers, response_format, logit_bias, bad_words, ranges, profile,
+  logprobs_allowed, enable_thinking, ...: validated by the tool), new load-time keys of
+  `localai_runtime_params` (llama.cpp MoE offload, override-tensor, keep, warmup; vLLM LoRA
+  limits, generation-config); preset iac.yaml markers per key (`presets.<model>.<key>`).
+- Role models: `localai_lora_adapters` (+ `_prune`, filters `adapter_plan`,
+  `adapter_add_args`, `adapter_errors`, entry point `validate`), `localai_model_imports`
+  (`local-ai models import`); iac.yaml marker `config.yaml:models.adapters`; role verify
+  check `models.adapters-served` (attached adapters listed by the API front).
 - Role uninstall: `localai_uninstall_components`, `localai_uninstall_keep_data`.
 - Role verify: chat login gate, API front smoke test, SMTP EHLO.
 - Chat single sign-on: `localai_chat_sso_*` (flat settings, `_extra`), `localai_chat_sso_client_secret`,

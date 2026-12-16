@@ -112,12 +112,15 @@ def settings_from_text(text: str | None) -> Settings:
 
 def validate_files(files: Mapping[str, str | None]) -> Settings:
     """Validate a full set of managed files (raises ConfigError/UsageError with details)."""
+    from local_ai_infra.models import adapters  # noqa: PLC0415
     from local_ai_infra.runtimes import llamacpp, params, vllm  # noqa: PLC0415
 
     settings = settings_from_text(files.get(CONFIG))
     rts = settings.runtimes
     llamacpp.validate_extra_args(rts.llama_cpp.extra_args)
     vllm.validate_extra_args(rts.vllm.extra_args)
+    adapters.check_settings(settings)
+    adapters.check_vllm_rank(settings, rts.vllm.extra_args)
     params.check_ollama_env(rts.ollama.env)
     if files.get(POLICY):
         parse_policy(str(files[POLICY]))
@@ -141,15 +144,43 @@ def unified_diff(name: str, before: str | None, after: str | None) -> str:
 
 
 def affected_targets(before: Settings, after: Settings) -> list[str]:
-    """Services whose configuration differs (runtimes enabled in either version, front)."""
+    """Services whose configuration differs (runtimes enabled in either version, front).
+
+    LoRA adapters (``models.adapters``): the runtime serving an affected base model is
+    re-rendered and restarted, and the API front restarted (it reads the adapter names at
+    start)."""
+    from local_ai_infra.models import adapters  # noqa: PLC0415
+
     out = []
     for name, key in SECTION.items():
         old, new = getattr(before.runtimes, key), getattr(after.runtimes, key)
-        if old != new and (old.enabled or new.enabled):
+        lora = name in adapters.SUPPORTED and adapter_plan(before, name) != adapter_plan(
+            after, name
+        )
+        if (old != new or lora) and (old.enabled or new.enabled):
             out.append(name)
-    if before.api_front != after.api_front:
+    routes_changed = _safe_routes(before) != _safe_routes(after)
+    if before.api_front != after.api_front or routes_changed:
         out.append(API_TARGET)
     return out
+
+
+def adapter_plan(settings: Settings, runtime: str) -> Any:
+    from local_ai_infra.models import adapters  # noqa: PLC0415
+
+    try:
+        return adapters.mounts(settings, runtime)
+    except (ConfigError, UsageError):
+        return None
+
+
+def _safe_routes(settings: Settings) -> Any:
+    from local_ai_infra.models import adapters  # noqa: PLC0415
+
+    try:
+        return adapters.routes(settings)
+    except (ConfigError, UsageError):
+        return None
 
 
 # -- change sets ---------------------------------------------------------------------------------
@@ -811,6 +842,8 @@ class HostApplyBackend:
                     text, list(old_cfg.extra_args), list(new_cfg.extra_args), replace
                 )
                 tx.write_file(path, new.encode(), mode=0o644)
+            if adapter_plan(before, target) != adapter_plan(after, target):
+                self._adapters(tx, target, rt, after)
         systemd.daemon_reload(tx)
         for unit in rt.units(ctx):
             tx.run(
@@ -818,6 +851,36 @@ class HostApplyBackend:
                 description=f"restart {unit}",
                 hint=f"journalctl -u {unit} -e",
             )
+
+    def _adapters(self, tx: Transaction, target: str, rt: Any, after: Settings) -> None:
+        """Re-render what carries the LoRA adapters: llama.cpp ``models.ini``, vLLM units."""
+        from local_ai_infra.models import adapters  # noqa: PLC0415
+        from local_ai_infra.models.store import ModelLock  # noqa: PLC0415
+        from local_ai_infra.runtimes import systemd  # noqa: PLC0415
+
+        adapters.verify_attached(after, target)
+        sub = _with_settings(self.ctx, after)
+        backend = model_switch.HostBackend(sub)
+        lock = ModelLock.load(sub.paths)
+        served = [backend._served(lock, s, target) for s in backend._selections(after, target)]
+        plan = adapters.mounts(after, target)
+        if target == "llama.cpp":
+            preset = rt.preset_file(sub)
+            tx.write_file(preset, rt.render_presets(served, plan).encode(), mode=0o640)
+            return
+        profile = rt.recorded_profile(sub)
+        if profile:
+            rt.apply_profile(
+                SimpleNamespace(args=profile.get("args", []), env=profile.get("env", {}))
+            )
+        ports = {str(u["model"]): int(u["port"]) for u in rt._state(sub).get("units", [])}
+        engine = rt.engine(sub)
+        for model in served:
+            if model.alias not in ports:
+                continue
+            unit = f"local-ai-vllm-{model.alias}.service"
+            text = rt.render_unit(sub, engine, model, ports[model.alias])
+            tx.write_file(systemd.unit_path(sub, unit), text.encode(), mode=0o644)
 
     def _ollama(self, tx: Transaction, rt: Any, old_cfg: Any, after: Settings) -> None:
         path = rt.dropin_path(self.ctx)

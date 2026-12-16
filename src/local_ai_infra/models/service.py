@@ -688,7 +688,7 @@ def verify_models(
     results: list[VerifyResult] = []
     for t in targets:
         problems: list[str] = []
-        if t.source == "hf":
+        if t.source in ("hf", "local"):
             base = Path(t.store_path) if t.store_path else store_dir(ctx.paths, t.repo, t.sha)
             for f in t.files:
                 path = base / f.path

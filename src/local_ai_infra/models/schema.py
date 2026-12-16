@@ -189,6 +189,16 @@ class Source(_Model):
         return self
 
 
+class GenerationDefaults(_Model):
+    """Sampling values recommended by the model card (preset keys, see apifront.presets)."""
+
+    mode: str = Field("default", max_length=40)
+    """``default`` or the card's mode name (``thinking``, ``non-thinking``, ``tool-calling``)."""
+    values: dict[str, float | int | str | bool]
+    source: str = Field(pattern=r"^https://huggingface\.co/[^\s]+/blob/[0-9a-f]{40}/README\.md$")
+    """Model card at the commit the values were read from."""
+
+
 class CatalogEntry(_Model):
     id: str = Field(pattern=ENTRY_ID_RE)
     name: str
@@ -222,6 +232,8 @@ class CatalogEntry(_Model):
     ollama_manifest: OllamaManifest | None = None
     tags: list[str] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
+    generation_defaults: list[GenerationDefaults] = Field(default_factory=list)
+    """Curated (seed only): sampling values published by the model card, with the source."""
     provenance: dict[str, Provenance] = Field(default_factory=dict)
     retrieved_at: str
     """ISO 8601 UTC time of the last retrieval of the facts above."""

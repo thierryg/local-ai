@@ -1,56 +1,124 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Model presets") }}{% endblock %}
 {% block content %}
+{% set group_titles = {"sampling": _("Sampling"), "repetition": _("Repetition control"), "output": _("Output format"), "reasoning": _("Reasoning & system prompt"), "context": _("Context & memory"), "tools": _("Tools")} %}
 <div class="pagehead"><h1>{{ _("Model presets") }}</h1>
-<p class="muted">{{ _("Generation defaults the API front applies per model (%(file)s, hot-reloaded, no restart). Precedence: a value sent by the client wins, unless the key is <strong>enforced</strong> here. Names are exact public model names or glob patterns (%(pattern)s); an exact name wins over a pattern.", file=m.code("ai-policy.yaml"), pattern=m.code("qwen3-*")) }}</p></div>
+<p class="muted">{{ _("Generation defaults the API front applies per model (%(file)s, hot-reloaded, no restart). Precedence: a value sent by the client wins, unless the key is <strong>enforced</strong> here. Names are exact public model names or glob patterns (%(pattern)s); an exact name wins over a pattern.", file=m.code("ai-policy.yaml"), pattern=m.code("qwen3-*")) }}</p>
+<p class="small muted">{{ _("Every parameter applies per request (no restart). Presets are the single place for sampling defaults: runtime parameters only cover what needs a restart.") }}</p></div>
 {{ m.unavailable(error) }}
 <div class="table-wrap"><table>
 <thead><tr><th scope="col">{{ _("Model / pattern") }}</th><th scope="col">{{ _("Defaults") }}</th><th scope="col">{{ _("Enforced") }}</th><th scope="col">{{ _("Description") }}</th><th scope="col"><span class="sr-only">{{ _("Actions") }}</span></th></tr></thead>
 <tbody>
 {% for name, p in presets.items() %}
 <tr>
-  <th scope="row"><code>{{ name }}</code></th>
-  <td class="small">{% for k, v in p.model_dump(exclude_none=True).items() %}{% if k not in ("enforce", "description") and v not in ([], ()) %}<code>{{ k }}={{ v|truncate(40) }}</code> {% endif %}{% endfor %}</td>
+  <th scope="row"><code>{{ name }}</code>{% if p.profile %} <span class="badge">{{ p.profile }}</span>{% endif %}</th>
+  <td class="small">{% for k, v in p.values().items() %}<code>{{ k }}={{ v|string|truncate(40) }}</code> {% endfor %}{% for k, b in p.ranges.items() %}<code>{{ k }}∈[{{ b.min if b.min is not none else "…" }}, {{ b.max if b.max is not none else "…" }}]</code> {% endfor %}</td>
   <td class="small">{% for k in p.enforce %}<span class="badge warn">{{ k }}</span> {% else %}<span class="muted">{{ _("none") }}</span>{% endfor %}</td>
   <td class="small">{{ p.description }}</td>
   <td><a class="btn small" href="/admin/ai/presets?model={{ name|urlencode }}">{{ _("Edit") }}</a></td>
 </tr>
 {% else %}<tr><td colspan="5" class="muted">{{ _("No preset: clients' values (or the engine defaults) apply.") }}</td></tr>{% endfor %}
 </tbody></table></div>
-<form method="post" action="/admin/ai/presets" class="card form">
+
+<section class="card" aria-labelledby="prof-h">
+  <h2 id="prof-h">{{ _("Use-case profiles") }}</h2>
+  <p class="small muted">{{ _("Documented starting points, merged into the preset of the model below (other keys are kept); review the change before applying. A model card recommendation, when known, is more specific than a profile.") }}</p>
+  <form method="post" action="/admin/ai/presets/profile" class="form">
+    {{ m.csrf_field(csrf) }}
+    <input type="hidden" name="model" value="{{ model }}">
+    <div class="table-wrap"><table>
+    <thead><tr><th scope="col">{{ _("Profile") }}</th><th scope="col">{{ _("Values") }}</th><th scope="col">{{ _("Sources") }}</th><th scope="col"><span class="sr-only">{{ _("Actions") }}</span></th></tr></thead>
+    <tbody>{% for pr in profiles %}
+    <tr><th scope="row">{{ pr.label }}<p class="small muted">{{ pr.summary }}</p></th>
+      <td class="small">{% for k, v in pr.values.items() %}<code>{{ k }}={{ v }}</code> {% endfor %}{% for n in pr.notes %}<p class="small muted">{{ n }}</p>{% endfor %}</td>
+      <td class="small">{% for s in pr.sources %}<a href="{{ s }}" target="_blank" rel="noopener noreferrer">{{ s|truncate(50) }} &#8599;</a><br>{% endfor %}</td>
+      <td>{% if model %}<button class="btn small" type="submit" name="profile" value="{{ pr.id }}">{{ _("Apply to %(name)s", name=model) }}</button>{% else %}<span class="muted small">{{ _("choose a model first") }}</span>{% endif %}</td></tr>
+    {% endfor %}</tbody></table></div>
+  </form>
+  {% if card %}
+  <h3>{{ _("From the model card") }} <span class="badge ok">{{ card_id }}</span></h3>
+  <form method="post" action="/admin/ai/presets/card" class="form">
+    {{ m.csrf_field(csrf) }}
+    <input type="hidden" name="model" value="{{ model }}"><input type="hidden" name="catalog_id" value="{{ card_id }}">
+    <ul class="small">{% for g in card %}<li><strong>{{ g.mode }}</strong>: {% for k, v in g["values"].items() %}<code>{{ k }}={{ v }}</code> {% endfor %}
+      <a href="{{ g.source }}" target="_blank" rel="noopener noreferrer">{{ _("model card") }} &#8599;</a>
+      <button class="btn small" type="submit" name="mode" value="{{ g.mode }}">{{ _("Apply") }}</button></li>{% endfor %}</ul>
+  </form>
+  {% endif %}
+</section>
+
+<form method="post" action="/admin/ai/presets" class="card form" id="presetform">
   {{ m.csrf_field(csrf) }}
   <h2>{{ _("Edit %(name)s", name=model) if editing else _("New preset") }}</h2>
   <div class="field"><label for="model">{{ _("Model or pattern") }}</label>
     <input id="model" name="model" value="{{ model }}" required maxlength="200" list="served-models" autocomplete="off">
     <datalist id="served-models">{% for s in served %}<option value="{{ s }}">{% endfor %}</datalist></div>
   {% set e = editing %}
-  <div class="pgrid">
-  {% for key, label, kind, hint in [
-      ("temperature", _("Temperature"), "num", "0 – 2"), ("top_p", _("Top-p"), "num", "0 – 1"),
-      ("top_k", _("Top-k"), "num", "0 – 1000 (llama.cpp, vLLM)"), ("min_p", _("Min-p"), "num", "0 – 1 (llama.cpp, vLLM)"),
-      ("typical_p", _("Typical-p"), "num", "0 – 1 (llama.cpp)"), ("repeat_penalty", _("Repetition penalty"), "num", "0 – 2 (llama.cpp, vLLM)"),
-      ("presence_penalty", _("Presence penalty"), "num", "-2 – 2"), ("frequency_penalty", _("Frequency penalty"), "num", "-2 – 2"),
-      ("max_tokens", _("Default max output tokens"), "num", _("applied when the client sends none")), ("seed", _("Seed"), "num", _("reproducible sampling")),
-      ("context_length", _("Max prompt context (tokens)"), "num", _("larger requests are refused (400)")),
-      ("reasoning_effort", _("Reasoning effort"), "sel", _("OpenAI reasoning_effort")), ("reasoning_budget", _("Reasoning budget (tokens)"), "num", "vLLM thinking_token_budget"),
-  ] %}
-    <div class="field"><label for="g-{{ key }}">{{ label }}</label>
-    {% if kind == "sel" %}<select id="g-{{ key }}" name="g_{{ key }}"><option value="">{{ _("not set") }}</option>{% for c in ("none", "minimal", "low", "medium", "high", "xhigh", "max") %}<option{% if e and e[key] == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>
-    {% else %}<input id="g-{{ key }}" name="g_{{ key }}" inputmode="decimal" maxlength="20" value="{{ e[key] if e and e[key] is not none else '' }}">{% endif %}
-    <p class="help small">{{ hint }}</p>
-    <label class="small"><input type="checkbox" name="enforce" value="{{ key }}"{% if e and key in e.enforce %} checked{% endif %}> {{ _("enforce") }}</label></div>
-  {% endfor %}
-    <div class="field"><label for="g-tools">{{ _("Tools") }}</label>
-      <select id="g-tools" name="g_tools_enabled"><option value="">{{ _("allowed (client decides)") }}</option><option value="off"{% if e and e.tools_enabled is sameas false %} selected{% endif %}>{{ _("removed from requests") }}</option></select>
-      <label class="small"><input type="checkbox" name="enforce" value="tools_enabled"{% if e and "tools_enabled" in e.enforce %} checked{% endif %}> {{ _("enforce") }}</label></div>
+  <p class="small muted">{{ _("Empty = not set (the client or the engine decides). The badges list the runtimes that accept the key; elsewhere it is not sent.") }}</p>
+  <div class="tabs" role="tablist" data-tabs>
+    {% for gkey, gtitle, specs in groups %}<a role="tab" href="#pg-{{ gkey }}" class="tab" data-tab="pg-{{ gkey }}">{{ group_titles.get(gkey, gtitle) }}</a>{% endfor %}
+    <a role="tab" href="#pg-ranges" class="tab" data-tab="pg-ranges">{{ _("Allowed ranges") }}</a>
   </div>
-  <div class="field"><label for="g-stop">{{ _("Stop sequences (one per line, max 8)") }}</label><textarea id="g-stop" name="g_stop" rows="2" maxlength="800">{{ e.stop|join("\n") if e and e.stop else "" }}</textarea>
-    <label class="small"><input type="checkbox" name="enforce" value="stop"{% if e and "stop" in e.enforce %} checked{% endif %}> {{ _("enforce") }}</label></div>
-  <div class="field"><label for="g-system">{{ _("System prompt (prepended; enforced = placed first and always kept)") }}</label><textarea id="g-system" name="g_system_prompt" rows="4" maxlength="8000">{{ e.system_prompt if e and e.system_prompt else "" }}</textarea>
-    <label class="small"><input type="checkbox" name="enforce" value="system_prompt"{% if e and "system_prompt" in e.enforce %} checked{% endif %}> {{ _("enforce") }}</label></div>
+  {% for gkey, gtitle, specs in groups %}
+  <fieldset class="pgroup" id="pg-{{ gkey }}" data-tabpanel="pg-{{ gkey }}">
+    <legend>{{ group_titles.get(gkey, gtitle) }}</legend>
+    <div class="pgrid">
+    {% for f in specs %}
+      {% set v = e[f.key] if e else none %}
+      <div class="field{% if f.kind in ('text', 'lines', 'json') %} wide{% endif %}">
+        <label for="g-{{ f.key }}">{{ f.label }}
+          {% for rt in runtimes %}{% if f.fields.get(rt) is not none %}<span class="badge ok small">{{ rt }}</span>{% endif %}{% endfor %}
+        </label>
+        {% if f.kind == "choice" %}
+          <select id="g-{{ f.key }}" name="g_{{ f.key }}" aria-describedby="gh-{{ f.key }}"><option value="">{{ _("not set") }}</option>
+          {% for c in f.choices %}<option{% if v is not none and v|string == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+        {% elif f.kind == "bool" %}
+          <select id="g-{{ f.key }}" name="g_{{ f.key }}" aria-describedby="gh-{{ f.key }}"><option value="">{{ _("not set") }}</option>
+          <option value="on"{% if v is sameas true %} selected{% endif %}>{{ _("on") }}</option><option value="off"{% if v is sameas false %} selected{% endif %}>{{ _("off") }}</option></select>
+        {% elif f.kind == "text" %}
+          <textarea id="g-{{ f.key }}" name="g_{{ f.key }}" rows="4" maxlength="8000" aria-describedby="gh-{{ f.key }}">{{ v or "" }}</textarea>
+        {% elif f.kind == "lines" %}
+          <textarea id="g-{{ f.key }}" name="g_{{ f.key }}" rows="2" maxlength="2000" spellcheck="false" aria-describedby="gh-{{ f.key }}">{{ v|join("\n") if v else "" }}</textarea>
+        {% elif f.kind == "json" %}
+          <textarea id="g-{{ f.key }}" name="g_{{ f.key }}" rows="2" maxlength="4000" spellcheck="false" placeholder='{"15043": -100}' aria-describedby="gh-{{ f.key }}">{{ v|tojson if v else "" }}</textarea>
+        {% else %}
+          <input id="g-{{ f.key }}" name="g_{{ f.key }}" inputmode="decimal" maxlength="20" value="{{ v if v is not none else '' }}" aria-describedby="gh-{{ f.key }}" autocomplete="off">
+        {% endif %}
+        <p class="help small" id="gh-{{ f.key }}">{{ f.help }}{% if f.low_high %} <span class="muted">{{ f.low_high }}.</span>{% endif %}{% if f.recommended and f.recommended != "-" %} <span class="muted">{{ _("Typical: %(value)s.", value=f.recommended) }}</span>{% endif %}</p>
+        {% if f.key not in ("logprobs_allowed",) %}<label class="small"><input type="checkbox" name="enforce" value="{{ f.key }}"{% if e and f.key in e.enforce %} checked{% endif %}> {{ _("enforce") }}</label>{% endif %}
+      </div>
+    {% endfor %}
+    </div>
+  </fieldset>
+  {% endfor %}
+  <fieldset class="pgroup" id="pg-ranges" data-tabpanel="pg-ranges">
+    <legend>{{ _("Allowed ranges") }}</legend>
+    <p class="small muted">{{ _("Guardrails: a client value outside the range is clamped into it (counted in the metric %(metric)s). Softer than enforce: clients keep their choice within the range.", metric=m.code("local_ai_api_preset_clamps_total")) }}</p>
+    <div class="pgrid">{% for k in range_keys %}{% set b = e.ranges.get(k) if e else none %}
+      <div class="field"><span class="label">{{ k }}</span>
+        <label class="small" for="r-{{ k }}-min">{{ _("min") }}</label> <input id="r-{{ k }}-min" name="r_{{ k }}_min" inputmode="decimal" maxlength="20" size="6" value="{{ b.min if b and b.min is not none else '' }}">
+        <label class="small" for="r-{{ k }}-max">{{ _("max") }}</label> <input id="r-{{ k }}-max" name="r_{{ k }}_max" inputmode="decimal" maxlength="20" size="6" value="{{ b.max if b and b.max is not none else '' }}"></div>
+    {% endfor %}</div>
+  </fieldset>
+  {% if diff %}
+  <section aria-labelledby="diff-h"><h3 id="diff-h">{{ _("What changed vs defaults") }}</h3>
+    <div class="table-wrap"><table><thead><tr><th scope="col">{{ _("Key") }}</th><th scope="col">{{ _("Preset") }}</th><th scope="col">{{ _("Profile") }}</th><th scope="col">{{ _("Model card") }}</th></tr></thead>
+    <tbody>{% for row in diff %}<tr><th scope="row"><code>{{ row.key }}</code></th><td>{{ row.value }}{% if row.enforced %} <span class="badge warn">{{ _("enforce") }}</span>{% endif %}</td><td class="muted">{{ row.profile }}</td><td class="muted">{{ row.card }}</td></tr>{% endfor %}</tbody></table></div>
+    <p class="small muted">{{ _("Keys not listed are not set: the client's value or the engine default applies.") }}</p></section>
+  {% endif %}
+  <section aria-labelledby="prev-h"><h3 id="prev-h">{{ _("Effective request preview") }}</h3>
+    <div class="field inline-field"><label for="preview_runtime">{{ _("Runtime") }}</label>
+      <select id="preview_runtime" name="preview_runtime">{% for rt in runtimes %}<option>{{ rt }}</option>{% endfor %}</select>
+      <label for="preview_sample">{{ _("Sample client request (JSON)") }}</label>
+      <input id="preview_sample" name="preview_sample" maxlength="4000" value='{"temperature": 1.9}' spellcheck="false">
+      <button class="btn small" type="button" hx-post="/admin/ai/partials/preset-preview" hx-include="#presetform" hx-target="#preset-preview" hx-swap="innerHTML">{{ _("Preview payload") }}</button></div>
+    <div id="preset-preview" aria-live="polite"><p class="muted small">{{ _("Shows the body the API front sends to the runtime for this sample, with the values above.") }}</p></div>
+  </section>
   <div class="field"><label for="desc">{{ _("Description") }}</label><input id="desc" name="description" maxlength="200" value="{{ e.description if e else '' }}"></div>
+  <input type="hidden" name="profile_id" value="{{ e.profile if e and e.profile else '' }}">
   <div class="field"><label for="reason">{{ _("Reason") }}</label><input id="reason" name="reason" maxlength="500"></div>
   <div class="actions"><button class="btn primary" type="submit" name="action" value="save">{{ _("Preview change") }}</button>
   {% if editing %}<button class="btn danger" type="submit" name="action" value="delete" formnovalidate>{{ _("Delete preset") }}</button>{% endif %}</div>
 </form>
+<script src="/admin/static/js/ai.js" defer></script>
 {% endblock %}

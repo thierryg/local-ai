@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ _("%(runtime)s parameters", runtime=rt) }}{% endblock %}
 {% block content %}
-{% set group_titles = {"memory": _("Memory & context"), "parallel": _("Parallelism & batching"), "gpu": _("GPU placement"), "kv": _("KV cache"), "perf": _("Performance"), "rope": _("Context extension (RoPE / YaRN)"), "template": _("Chat template, tools & reasoning"), "spec": _("Speculative decoding"), "endpoints": _("Endpoints & adapters"), "scheduler": _("Model scheduler")} %}
+{% set group_titles = {"memory": _("Memory & context"), "parallel": _("Parallelism & batching"), "gpu": _("GPU placement"), "kv": _("KV cache"), "perf": _("Performance"), "rope": _("Context extension (RoPE / YaRN)"), "template": _("Chat template, tools & reasoning"), "spec": _("Speculative decoding"), "endpoints": _("Endpoints & adapters"), "lora": _("LoRA adapters (fine-tuning)"), "scheduler": _("Model scheduler")} %}
 <div class="pagehead"><h1>{{ _("%(runtime)s · parameters", runtime=rt) }}</h1>
 <p class="muted">{{ _('Empty = engine default. <span class="badge warn">restart</span> marks parameters applied by restarting the service; <span class="badge">unverified</span> marks values not confirmed against the pinned upstream documentation. Reference:') }} <a href="{{ catalog.doc }}" target="_blank" rel="noopener noreferrer">{{ catalog.doc }} &#8599;</a></p>
 {% for n in catalog.notes %}<p class="small muted">{{ n }}</p>{% endfor %}</div>

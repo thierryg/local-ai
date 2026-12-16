@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Mapping
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 import yaml
@@ -16,11 +17,12 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from local_ai_infra.apifront.ai_policy import AiPolicyFile, dump_policy, parse_policy
 from local_ai_infra.apifront.config import load_api_front_settings
 from local_ai_infra.apifront.limits import LimitRule, ModelQueue
-from local_ai_infra.apifront.presets import PRESET_KEYS, ModelPreset
+from local_ai_infra.apifront.presets import PRESET_KEYS, RANGE_KEYS, RUNTIMES, ModelPreset
 from local_ai_infra.core.errors import LocalAIError, UsageError
 from local_ai_infra.i18n import SOURCE_LANGUAGE, gettext, use_language
 from local_ai_infra.runtimes import params as rp
 from local_ai_infra.webadmin.ai import changes as ch
+from local_ai_infra.webadmin.ai import model_config as mc
 from local_ai_infra.webadmin.ai import planner
 
 # Imported at load time: FastAPI resolves the dependency annotations (this module is
@@ -113,20 +115,7 @@ QUEUE_KEYS = {
 
 
 def preset_from_form(form: Mapping[str, str], enforce: list[str]) -> ModelPreset:
-    data: dict[str, Any] = {}
-    for key in PRESET_KEYS:
-        raw = (form.get(f"g_{key}") or "").strip()
-        if not raw:
-            continue
-        if key == "stop":
-            data["stop"] = tuple(s for s in raw.splitlines() if s.strip())
-        elif key == "tools_enabled":
-            data[key] = raw not in ("off", "false")
-        else:
-            data[key] = raw
-    data["description"] = (form.get("description") or "").strip()
-    data["enforce"] = tuple(k for k in enforce if k in PRESET_KEYS)
-    return ModelPreset.model_validate(data)
+    return mc.preset_from_form(form, enforce)
 
 
 # -- registration ---------------------------------------------------------------------------------
@@ -137,7 +126,8 @@ def register(
     render: Callable[..., Response],
     confirm_page: Callable[..., Response | None],
     submit_job: Callable[..., str],
-) -> None:
+) -> SimpleNamespace:
+    """Register the pages; returns the shared helpers (used by :mod:`.views_models`)."""
     state = ai.state
     del confirm_page  # the change page is the confirmation step
 
@@ -541,6 +531,8 @@ def register(
             err = exc.message
         presets = pol.presets if pol else {}
         editing = presets.get(model) if model else None
+        card_id = mc.catalog_id_for(settings_now(), model) if model else None
+        card = mc.card_defaults(card_id)
         return render(
             request,
             "ai/presets.html",
@@ -551,6 +543,13 @@ def register(
             model=model[:200],
             editing=editing,
             keys=PRESET_KEYS,
+            groups=mc.preset_groups(),
+            range_keys=RANGE_KEYS,
+            runtimes=RUNTIMES,
+            profiles=mc.profiles(),
+            card=card,
+            card_id=card_id,
+            diff=mc.diff_rows(editing, card),
             served=ai.served_models(),
         )
 
@@ -579,6 +578,7 @@ def register(
             )
         except (LocalAIError, ValueError) as exc:
             message = exc.message if isinstance(exc, LocalAIError) else _pydantic_text(exc)
+            audit(request, p, "ai.presets.invalid", "rejected", target=model[:200], error=message)
             flash(p, "error", gettext("Preset not saved: %(error)s", error=message))
             return back(f"/admin/ai/presets?model={model}" if model else "/admin/ai/presets")
         if not change.changed:
@@ -998,6 +998,23 @@ def register(
             raise invalid(exc) from None
         return api_change(request, p, body, change)
 
+    return SimpleNamespace(
+        audit=audit,
+        flash=flash,
+        back=back,
+        form_of=form_of,
+        api_json=api_json,
+        api_change=api_change,
+        change_page=change_page,
+        propose=propose,
+        policy=policy,
+        presets_change=presets_change,
+        current=current,
+        settings_now=settings_now,
+        invalid=invalid,
+        english=english,
+    )
+
 
 def _pydantic_text(exc: Exception) -> str:
     errors = getattr(exc, "errors", None)
@@ -1019,9 +1036,13 @@ def _safe_back(target: str | None) -> str:
 
 
 def _page_of(kind: str) -> str:
-    return {"runtime-params": "ai-params", "presets": "ai-presets", "routing": "ai-routing"}.get(
-        kind, "ai-history"
-    )
+    pages = {
+        "runtime-params": "ai-params",
+        "presets": "ai-presets",
+        "routing": "ai-routing",
+        "adapters": "ai-adapters",
+    }
+    return pages.get(kind, "ai-history")
 
 
 __all__ = ["format_rule_lines", "parse_aliases", "parse_rule_lines", "preset_from_form", "register"]

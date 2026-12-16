@@ -51,6 +51,7 @@ GROUPS: tuple[tuple[str, str], ...] = (
     ("template", "Chat template, tools & reasoning"),
     ("spec", "Speculative decoding"),
     ("endpoints", "Endpoints & adapters"),
+    ("lora", "LoRA adapters (fine-tuning)"),
     ("scheduler", "Model scheduler"),
 )
 
@@ -357,6 +358,59 @@ LLAMA_CPP = RuntimeParams(
             unit="index",
             default="0",
             help="GPU used for split-mode none, or for intermediate results with row.",
+        ),
+        _llama(
+            "cpu_moe",
+            "All MoE experts on CPU",
+            "flag",
+            "gpu",
+            "--cpu-moe",
+            aliases=("-cmoe",),
+            default="off",
+            help="Keep every Mixture-of-Experts expert weight in system RAM; attention and "
+            "shared layers stay on the GPU. Lets a large MoE model run on a small GPU (lower "
+            "tokens/s, much lower VRAM). Ignored by dense models.",
+        ),
+        _llama(
+            "n_cpu_moe",
+            "MoE layers on CPU",
+            "int",
+            "gpu",
+            "--n-cpu-moe",
+            aliases=("-ncmoe",),
+            ge=0,
+            le=1024,
+            unit="layers",
+            default="0",
+            help="Keep the MoE expert weights of the first N layers in system RAM. Raise it "
+            "until the model fits in VRAM; lower = faster. Partial form of --cpu-moe.",
+        ),
+        _llama(
+            "n_cpu_ffn",
+            "Dense FFN layers on CPU",
+            "int",
+            "gpu",
+            "--n-cpu-ffn",
+            aliases=("-ncffn",),
+            ge=0,
+            le=1024,
+            unit="layers",
+            default="0",
+            help="Dense models: keep the FFN weights of the first N layers in system RAM "
+            "(use --n-cpu-moe for MoE experts).",
+        ),
+        _llama(
+            "override_tensor",
+            "Tensor buffer overrides",
+            "str",
+            "gpu",
+            "--override-tensor",
+            aliases=("-ot",),
+            pattern=r"^[A-Za-z0-9_.]{1,80}=[A-Za-z0-9_]{1,32}(,[A-Za-z0-9_.]{1,80}=[A-Za-z0-9_]{1,32}){0,15}$",
+            default="none",
+            help="<tensor name pattern>=<buffer type>, comma-separated (e.g. ffn_up_exps=CPU). "
+            "Advanced placement; prefer --n-cpu-moe. Only letters, digits, '_' and '.' are "
+            "accepted in patterns (unit-file safety).",
         ),
         # -- KV cache --------------------------------------------------------------------------
         _llama(
@@ -723,6 +777,30 @@ LLAMA_CPP = RuntimeParams(
             help="Serve the /rerank endpoint (needs a reranker model).",
         ),
         _llama(
+            "keep",
+            "Prompt tokens kept on context shift",
+            "int",
+            "kv",
+            "--keep",
+            ge=-1,
+            le=4194304,
+            unit="tokens",
+            default="0",
+            help="Tokens of the initial prompt kept when the context is full and shifted "
+            "(-1 = all). Server-wide default of the request field n_keep.",
+        ),
+        _llama(
+            "warmup",
+            "Warm-up run",
+            "toggle",
+            "perf",
+            "--warmup",
+            off_flag="--no-warmup",
+            default="on",
+            help="Run an empty generation at load so the first request is not slower. "
+            "Off = faster model load (router mode loads models on demand).",
+        ),
+        _llama(
             "pooling",
             "Embedding pooling",
             "choice",
@@ -737,6 +815,10 @@ LLAMA_CPP = RuntimeParams(
     notes=(
         "Router mode: these arguments are inherited by every model instance; per-model "
         "context sizes come from the model selection (presets file).",
+        "Sampling defaults (--temp, --top-k, ...) are not runtime parameters here: model "
+        "presets (API front) are the single place for them.",
+        "LoRA adapters are attached on the Adapters page (models.adapters): lora and "
+        "lora-init-without-apply are written to the base model's preset section.",
         "Managed and never editable: --host, --port, --api-key-file, --metrics, "
         "--models-preset, --no-webui (decision D-02).",
     ),
@@ -1046,6 +1128,64 @@ VLLM = RuntimeParams(
             help="Upper bound of logprobs a client may ask.",
         ),
         _vllm(
+            "generation_config",
+            "Model generation defaults",
+            "choice",
+            "template",
+            "--generation-config",
+            choices=("auto", "vllm"),
+            default="auto",
+            help="auto: sampling defaults of the model's generation_config.json apply when a "
+            "request omits them (and its max_new_tokens caps output); vllm: ignore them. "
+            "Model presets (API front) are applied before and win either way.",
+        ),
+        _vllm(
+            "structured_outputs_backend",
+            "Structured output backend",
+            "choice",
+            "template",
+            "--structured-outputs-config.backend",
+            choices=("auto", "xgrammar", "guidance", "outlines"),
+            default="auto",
+            verified=False,
+            help="Engine of JSON-schema / regex constrained decoding (response_format "
+            "json_schema, structured_outputs). Dotted form of --structured-outputs-config.",
+        ),
+        _vllm(
+            "max_loras",
+            "LoRA adapters per batch",
+            "int",
+            "lora",
+            "--max-loras",
+            ge=1,
+            le=64,
+            unit="adapters",
+            default="1 (local-ai: number of attached adapters)",
+            help="Adapters active in one batch (GPU slots). Higher = more VRAM.",
+        ),
+        _vllm(
+            "max_lora_rank",
+            "Max LoRA rank",
+            "choice",
+            "lora",
+            "--max-lora-rank",
+            choices=("1", "8", "16", "32", "64", "128", "256", "320", "512"),
+            default="16 (local-ai: smallest that fits the attached adapters)",
+            help="Largest adapter rank accepted; memory is reserved for it.",
+        ),
+        _vllm(
+            "max_cpu_loras",
+            "LoRA adapters cached in RAM",
+            "int",
+            "lora",
+            "--max-cpu-loras",
+            ge=1,
+            le=1024,
+            unit="adapters",
+            default="= max LoRAs",
+            help="Adapters kept in host memory; must be >= LoRA adapters per batch.",
+        ),
+        _vllm(
             "spec_method",
             "Speculative method",
             "choice",
@@ -1077,7 +1217,8 @@ VLLM = RuntimeParams(
         "Managed and never editable: --host, --port, --model, --served-model-name, "
         "--trust-remote-code (decision D-09), the API key.",
         "Speculative decoding uses the dotted --speculative-config.<key> form (no JSON in "
-        "the unit). LoRA adapters need file paths: not exposed (see console-coverage.md).",
+        "the unit). LoRA adapters are attached on the Adapters page (models.adapters): "
+        "--enable-lora and --lora-modules are added to the base model's unit.",
     ),
 )
 
@@ -1354,6 +1495,9 @@ def _cross_checks(runtime: str, v: Mapping[str, Any]) -> None:
         if v.get("enable_auto_tool_choice") and not v.get("tool_call_parser"):
             errors["tool_call_parser"] = "automatic tool choice needs a tool-call parser"
         mnbt, mml = v.get("max_num_batched_tokens"), v.get("max_model_len")
+        mcl, ml = v.get("max_cpu_loras"), v.get("max_loras")
+        if mcl and ml and mcl < ml:
+            errors["max_cpu_loras"] = "must be >= LoRA adapters per batch"
         if mnbt and mml and v.get("enable_chunked_prefill") == "off" and mnbt < mml:
             errors["max_num_batched_tokens"] = (
                 "without chunked prefill it must be >= max model length"

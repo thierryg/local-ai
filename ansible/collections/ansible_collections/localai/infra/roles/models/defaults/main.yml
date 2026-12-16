@@ -12,3 +12,22 @@ localai_models_absent: []
 localai_models_switch: []
 # Seconds to wait for one download.
 localai_models_timeout: 14400
+
+# Local models (fine-tuned, converted...) imported with `local-ai models import` into the
+# verified store and models.lock (source "local"). Items:
+#   {name, path (file or directory on the host, under <state>/import), license | license_file,
+#    base_model, accept_license}
+# or, instead of `path`, `src` (a file on the controller, copied) or `url` + `checksum`
+# ("sha256:<hex>", downloaded on the host). Serve one with localai_models / `models switch`.
+localai_model_imports: []
+# LoRA adapters served on top of a selected base model (config.yaml models.adapters, applied
+# with `local-ai models adapters add|remove`; restarts the base model's runtime and the API
+# front with rollback on failure). Items:
+#   {name, base_model (selected id or alias), source ("hf:<org>/<repo>@<40-hex commit>" or an
+#    absolute host path in the store or <state>/import), format (gguf: llama.cpp, peft: vLLM),
+#    scale (0-4, default 1), attached (default true), expose_as, allowed_users,
+#    allowed_groups, license (SPDX; required for a local source), accept_license, file}
+# The Hugging Face token stays vault_localai_hf_token (role config writes it as a file).
+localai_lora_adapters: []
+# Remove registered adapters that localai_lora_adapters does not declare.
+localai_lora_adapters_prune: false

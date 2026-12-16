@@ -37,7 +37,7 @@ from starlette.routing import Route as StarletteRoute
 from starlette.types import Receive, Scope, Send
 
 from local_ai_infra import __version__
-from local_ai_infra.apifront.ai_policy import AiPolicy, PolicyRejected
+from local_ai_infra.apifront.ai_policy import AiPolicy, PolicyRejected, _groups_of
 from local_ai_infra.apifront.audit import AccessLog, AccessRecord
 from local_ai_infra.apifront.auth import (
     ChatGatewayUsers,
@@ -53,6 +53,7 @@ from local_ai_infra.apifront.metrics import ApiMetrics
 from local_ai_infra.apifront.policy import RateLimiter, StreamLimiter, retry_after
 from local_ai_infra.apifront.routing import RoutingTable, Upstream
 from local_ai_infra.apifront.usage import UsageTracker
+from local_ai_infra.models.adapters import AdapterRoute
 from local_ai_infra.monitoring.prometheus import CONTENT_TYPE, MetricFamily
 
 log = logging.getLogger("local_ai.apifront")
@@ -90,6 +91,8 @@ class FrontState:
     """Chat user store of gateway requests; ``None`` refuses every gateway token."""
     policy: AiPolicy | None = None
     """Presets, routing switches and limits (ai-policy.yaml, apifront.ai_policy)."""
+    adapters: dict[str, AdapterRoute] = field(default_factory=dict)
+    """Attached LoRA adapters by public name (``models.adapters``, models.adapters.routes)."""
 
     def __post_init__(self) -> None:
         if self.rate is None:
@@ -97,6 +100,9 @@ class FrontState:
         if self.streams is None:
             self.streams = StreamLimiter(self.cfg.max_concurrent_streams)
         self.metrics.add_upstream_callback(self._upstream_families)
+        if self.policy is not None and self.policy.on_clamp is None:
+            clamps = self.metrics.preset_clamps
+            self.policy.on_clamp = lambda model, key: clamps.inc({"model": model, "key": key})
 
     def _upstream_families(self) -> Iterable[MetricFamily]:
         up = MetricFamily("local_ai_api_upstream_up", "gauge", "Upstream answered /v1/models")
@@ -438,7 +444,20 @@ class Front:
         requested = call.requested
         if not requested or len(requested) > MAX_MODEL_NAME:
             raise Rejected(400, "the 'model' field is required")
+        rewrite = False
+        if call.payload is not None and "lora" in call.payload:
+            call.payload.pop("lora")  # adapters are chosen by model name only (models.adapters)
+            rewrite = True
+        adapter = self.state.adapters.get(requested)
+        if adapter is not None:
+            self._check_adapter(adapter, identity)
         resolved = routes.resolve(requested)
+        if resolved is None and adapter is not None and adapter.lora:
+            resolved = routes.resolve(adapter.base)
+            if resolved is not None and call.payload is not None:
+                call.payload["lora"] = adapter.lora_field()
+                call.payload["model"] = requested  # replaced by the base name below
+                rewrite = True
         if resolved is None:
             raise Rejected(
                 404, f"model '{requested[:80]}' is not served here; GET /v1/models lists them"
@@ -460,8 +479,22 @@ class Front:
             if call.payload is None:
                 raise Rejected(400, "model aliases are not supported on multipart endpoints")
             call.payload["model"] = target
+            rewrite = True
+        if rewrite and call.payload is not None:
             call.body = json.dumps(call.payload).encode("utf-8")
         return upstream
+
+    def _check_adapter(self, adapter: AdapterRoute, identity: ClientIdentity) -> None:
+        """An adapter needs its own name in the allow-lists, plus its user/group list."""
+        if not identity.may_use(adapter.public):
+            who = f"chat user '{identity.user}'" if identity.user else "this token"
+            raise Rejected(403, f"{who} may not use model '{adapter.public}'")
+        user = identity.user or identity.owner
+        groups: tuple[str, ...] = ()
+        if user and self.state.chat_users is not None:
+            groups = _groups_of(self.state.chat_users, user)
+        if not adapter.permits(user, groups):
+            raise Rejected(403, f"model '{adapter.public}' is restricted to other users")
 
     def _models(self, call: Call, identity: ClientIdentity) -> Response:
         table = self.state.routes
@@ -476,6 +509,11 @@ class Front:
             if any(c in alias for c in "*?[") or alias in items or target not in items:
                 continue
             items[alias] = (items[target][0], 0, target)
+        for name, adapter in self.state.adapters.items():
+            # llama.cpp adapters are not listed by the runtime (vLLM lists its own)
+            listed = adapter.lora and name not in items and adapter.base in items
+            if listed and identity.may_use(name):
+                items[name] = (items[adapter.base][0], 0, adapter.base)
         single = call.path != "/v1/models"
         if single:
             wanted = call.path[len("/v1/models/") :]

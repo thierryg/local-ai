@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import re
 from typing import Any
 
 
@@ -341,6 +342,129 @@ def alert_set_args(desired: Any, current: Any) -> list[str]:
     return out
 
 
+_ADAPTER_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+_ADAPTER_HF = re.compile(
+    r"^hf:[A-Za-z0-9][A-Za-z0-9._-]{0,95}/[A-Za-z0-9][A-Za-z0-9._-]{0,95}@[0-9a-f]{40}$"
+)
+
+
+def adapter_errors(declared: Any) -> list[str]:
+    """Problems of ``localai_lora_adapters`` found without a host (empty = valid): pinned
+    sources only (``hf:<org>/<repo>@<40-hex commit>`` or an absolute path without ``..``),
+    format gguf/peft, scale 0-4, a license for a local source, unique names."""
+    errors: list[str] = []
+    seen: set[str] = set()
+    for item in declared or []:
+        if not isinstance(item, dict):
+            errors.append("an item is not a mapping")
+            continue
+        name = str(item.get("name", ""))
+        label = f"adapter {name or '?'}"
+        if not _ADAPTER_NAME.match(name):
+            errors.append(f"{label}: invalid name")
+        if name in seen:
+            errors.append(f"{label}: declared twice")
+        seen.add(name)
+        source = str(item.get("source", ""))
+        if source.startswith("hf:"):
+            if not _ADAPTER_HF.match(source):
+                errors.append(f"{label}: source must be hf:<org>/<repo>@<full 40-hex commit SHA>")
+        elif not source.startswith("/") or ".." in source.split("/"):
+            errors.append(f"{label}: source must be hf:...@<sha> or an absolute host path")
+        elif not item.get("license"):
+            errors.append(f"{label}: a local source needs a license")
+        if item.get("format") not in ("gguf", "peft"):
+            errors.append(f"{label}: format must be gguf (llama.cpp) or peft (vLLM)")
+        try:
+            scale = float(item.get("scale", 1.0))
+        except (TypeError, ValueError):
+            scale = -1.0
+        if not 0.0 <= scale <= 4.0:
+            errors.append(f"{label}: scale must be between 0 and 4")
+    return errors
+
+
+_ADAPTER_MUTABLE = ("scale", "expose_as", "allowed_users", "allowed_groups", "attached")
+
+
+def _adapter_desired(item: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "scale": float(item.get("scale", 1.0)),
+        "expose_as": item.get("expose_as") or None,
+        "allowed_users": sorted(item.get("allowed_users") or []),
+        "allowed_groups": sorted(item.get("allowed_groups") or []),
+        "attached": bool(item.get("attached", True)),
+    }
+
+
+def adapter_plan(declared: Any, current: Any, prune: bool = False) -> dict[str, Any]:
+    """What ``localai_lora_adapters`` changes, from ``local-ai --json models adapters list``.
+
+    Returns ``{"add": [...], "update": [...], "remove": [names], "conflicts": [messages]}``:
+    ``add`` = declared adapters not registered; ``update`` = registered ones whose scale,
+    public name, allow-lists or attachment differ; ``conflicts`` = registered with another
+    base model, format or pinned source (never replaced silently: remove first);
+    ``remove`` = registered but not declared, only with ``prune``."""
+    rows = {}
+    if isinstance(current, dict):
+        rows = {str(r.get("name")): r for r in current.get("adapters") or [] if isinstance(r, dict)}
+    out: dict[str, Any] = {"add": [], "update": [], "remove": [], "conflicts": []}
+    names = set()
+    for item in declared or []:
+        name = str(item["name"])
+        names.add(name)
+        row = rows.get(name)
+        if row is None:
+            out["add"].append(item)
+            continue
+        source = str(item.get("source", ""))
+        pinned = source.startswith("hf:")
+        same_source = row.get("source") == source if pinned else row.get("source") == "local"
+        if row.get("base") != item.get("base_model") or row.get("format") != item.get("format") or not same_source:
+            out["conflicts"].append(
+                f"adapter {name}: registered with base {row.get('base')}, format "
+                f"{row.get('format')}, source {row.get('source')}: remove it first"
+            )
+            continue
+        have = {
+            "scale": float(row.get("scale", 1.0)),
+            "expose_as": row.get("expose_as") or None,
+            "allowed_users": sorted(row.get("allowed_users") or []),
+            "allowed_groups": sorted(row.get("allowed_groups") or []),
+            "attached": bool(row.get("attached")),
+        }
+        if have != _adapter_desired(item):
+            out["update"].append(item)
+    if prune:
+        out["remove"] = sorted(n for n in rows if n not in names)
+    return out
+
+
+def adapter_add_args(item: dict[str, Any]) -> list[str]:
+    """Arguments of ``local-ai models adapters add`` for one ``localai_lora_adapters`` item."""
+    args = [
+        "models", "adapters", "add", str(item["name"]),
+        "--base", str(item["base_model"]),
+        "--source", str(item["source"]),
+        "--format", str(item["format"]),
+        "--scale", str(float(item.get("scale", 1.0))),
+    ]  # fmt: skip
+    if item.get("license"):
+        args += ["--license", str(item["license"])]
+    if item.get("expose_as"):
+        args += ["--expose-as", str(item["expose_as"])]
+    if item.get("file"):
+        args += ["--file", str(item["file"])]
+    for user in item.get("allowed_users") or []:
+        args += ["--allow-user", str(user)]
+    for group in item.get("allowed_groups") or []:
+        args += ["--allow-group", str(group)]
+    if item.get("accept_license"):
+        args.append("--accept-license")
+    args.append("--attach" if item.get("attached", True) else "--no-attach")
+    return args
+
+
 class FilterModule:
     """Ansible filter plugin entry point."""
 
@@ -363,4 +487,7 @@ class FilterModule:
             "secret_violations": secret_violations,
             "sso_assignments": sso_assignments,
             "alert_set_args": alert_set_args,
+            "adapter_plan": adapter_plan,
+            "adapter_errors": adapter_errors,
+            "adapter_add_args": adapter_add_args,
         }

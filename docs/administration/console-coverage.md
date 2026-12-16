@@ -43,7 +43,7 @@ Versions and sources (fetched 2026-12-15): llama.cpp `b12977` server README and
 default were checked in those sources; **unverified** values are documented upstream
 only indirectly and are marked in the UI.
 
-### llama.cpp (50 typed parameters)
+### llama.cpp (56 typed parameters)
 
 Reference: <https://github.com/ggml-org/llama.cpp/blob/b12977/tools/server/README.md>
 
@@ -99,8 +99,14 @@ Reference: <https://github.com/ggml-org/llama.cpp/blob/b12977/tools/server/READM
 | `embeddings` | `--embeddings` | `extra_args` | flag | off | restart | yes |
 | `rerank` | `--rerank` | `extra_args` | flag | off | restart | yes |
 | `pooling` | `--pooling` | `extra_args` | none, mean, cls, last, rank | from the model | restart | yes |
+| `cpu_moe` | `--cpu-moe` | `extra_args` | flag | off | restart | yes |
+| `n_cpu_moe` | `--n-cpu-moe` | `extra_args` | 0 .. 1024 | 0 | restart | yes |
+| `n_cpu_ffn` | `--n-cpu-ffn` | `extra_args` | 0 .. 1024 | 0 | restart | yes |
+| `override_tensor` | `--override-tensor` | `extra_args` | pattern | none | restart | yes |
+| `keep` | `--keep` | `extra_args` | -1 .. 4194304 | 0 | restart | yes |
+| `warmup` | `--warmup` | `extra_args` | on, off | on | restart | yes |
 
-### vllm (27 typed parameters)
+### vllm (32 typed parameters)
 
 Reference: <https://docs.vllm.ai/en/v0.35.0/configuration/engine_args/>
 
@@ -133,6 +139,11 @@ Reference: <https://docs.vllm.ai/en/v0.35.0/configuration/engine_args/>
 | `max_logprobs` | `--max-logprobs` | `extra_args` | -1 .. 1024 | 20 | restart | yes |
 | `spec_method` | `--speculative-config.method` | `extra_args` | ngram, suffix, mtp | off | restart | **unverified** |
 | `spec_tokens` | `--speculative-config.num_speculative_tokens` | `extra_args` | 1 .. 64 | method default | restart | **unverified** |
+| `generation_config` | `--generation-config` | `extra_args` | auto, vllm | auto | restart | yes |
+| `structured_outputs_backend` | `--structured-outputs-config.backend` | `extra_args` | auto, xgrammar, guidance, outlines | auto | restart | **unverified** |
+| `max_loras` | `--max-loras` | `extra_args` | 1 .. 64 | 1 (local-ai: number of attached adapters) | restart | yes |
+| `max_lora_rank` | `--max-lora-rank` | `extra_args` | 1, 8, 16, 32, 64, 128, 256, 320, 512 | 16 (local-ai: smallest that fits the attached adapters) | restart | yes |
+| `max_cpu_loras` | `--max-cpu-loras` | `extra_args` | 1 .. 1024 | = max LoRAs | restart | yes |
 
 ### ollama (11 typed parameters)
 
@@ -160,26 +171,79 @@ break routing, authentication or the supply-chain policy); `OLLAMA_HOST`,
 `--tensor-split` style per-GPU lists are reachable through raw arguments only (free-form,
 validated by the allow-list).
 
+Sampling flags (`--temp`, `--top-k`, `--top-p`, `--min-p`, `--repeat-penalty`, vLLM
+`--override-generation-config`...) are deliberately **not** typed fields: generation
+defaults live in the model presets only (per request, no restart, one place). vLLM
+`--generation-config vllm` makes vLLM ignore the model's `generation_config.json` so that
+only presets and clients set sampling.
+
+Considered and rejected (flag absent from the pinned version, or unsafe in a unit file):
+llama.cpp `--mlock` / `--no-mmap` (replaced by `--load-mode` in b12977, a typed field),
+`--defrag-thold` (removed), `--grammar-file` / `--json-schema` / `--chat-template-kwargs`
+(paths or JSON on the command line; use the presets' `response_format` and
+`enable_thinking`), `--lora` / `--lora-scaled` (managed by the Adapters page); vLLM
+`--max-seq-len-to-capture` (absent from v0.35.0), `--override-generation-config`,
+`--default-chat-template-kwargs`, `--hf-overrides` (JSON values: not unit-safe and
+`--hf-overrides` can change the architecture), `--enable-lora` / `--lora-modules` (managed by
+the Adapters page), `--served-model-name` (owned by the installer); Ollama Modelfile
+`PARAMETER` lines (local-ai does not render Modelfiles, and Ollama's `/v1` endpoint has no
+`options` pass-through).
+
+## LoRA adapters (`config.yaml: models.adapters`)
+
+Console: **Inference > Adapters (fine-tuning)**; CLI `local-ai models adapters ...`; Ansible
+`localai_lora_adapters`. Each entry: `name`, `base` (selected model), `format` (`gguf` for
+llama.cpp, `peft` for vLLM), `path`, `source` (`local` or `hf:<repo>@<sha>`), `files`
+(SHA-256 per file), `base_model`, `architecture`, `rank`, `alpha`, `target_modules` (read from
+the adapter), `scale` (0 .. 4), `attached`, `expose_as`, `license`, `allowed_users`,
+`allowed_groups`. Attach / detach / scale restart the base model's runtime and the API
+front (safe apply, rollback on failure). Details: [lora-adapters.md](lora-adapters.md).
+
 ## Model presets (`ai-policy.yaml: presets`)
 
-| Key | Range | Mapping (OpenAI dialect) | Console | Restart |
-|---|---|---|---|---|
-| `temperature` | 0 .. 2 | `temperature` | yes | no (hot reload) |
-| `top_p` / `min_p` / `typical_p` | 0 .. 1 | `top_p`; `min_p` (llama.cpp, vLLM); `typical_p` (llama.cpp) | yes | no |
-| `top_k` | 0 .. 1000 | `top_k` (llama.cpp, vLLM; Anthropic `top_k`) | yes | no |
-| `repeat_penalty` | 0 .. 2 | `repeat_penalty` (llama.cpp), `repetition_penalty` (vLLM) | yes | no |
-| `presence_penalty` / `frequency_penalty` | -2 .. 2 | same names | yes | no |
-| `max_tokens` | 1 .. 1 048 576 | `max_tokens` (default when the client sends none) | yes | no |
-| `stop` | up to 8 strings | `stop` / `stop_sequences` | yes | no |
-| `seed` | integer | `seed` | yes | no |
-| `system_prompt` | 8000 characters | prepended system message (enforced = always first) | yes | no |
-| `reasoning_effort` | none .. max | `reasoning_effort` | yes | no |
-| `reasoning_budget` | tokens | `thinking_token_budget` (vLLM) | yes | no |
-| `tools_enabled` | bool | `false` removes `tools`/`tool_choice` | yes | no |
-| `context_length` | 256 .. 4 194 304 | prompt larger than this (estimated) is refused with 400 | yes | no |
-| `enforce` | list of the keys above | enforced keys override client values | yes | no |
+Console: **Inference > Model presets** (grouped editor, per-runtime support badges,
+allowed ranges, profiles, model-card values, effective payload preview). Every key is
+applied per request by the API front (hot reload, no restart). The per-runtime mapping is
+in [ai-console.md](ai-console.md#model-presets-keys); `GET /admin/api/ai/presets/catalog`
+returns it as JSON.
 
-Ollama's OpenAI endpoint ignores sampling keys outside the common set: they are not sent.
+| Key | Range | Notes |
+|---|---|---|
+| `temperature` | 0 .. 2 | |
+| `top_p`, `min_p`, `typical_p` | 0 .. 1 | `min_p`: llama.cpp, vLLM; `typical_p`: llama.cpp |
+| `top_k` | 0 .. 1000 | llama.cpp, vLLM, Anthropic dialect |
+| `top_n_sigma` | -1 .. 10 | llama.cpp; < 0 = off |
+| `dynatemp_range`, `dynatemp_exponent` | 0 .. 2, 0 .. 10 | llama.cpp |
+| `mirostat`, `mirostat_tau`, `mirostat_eta` | 0/1/2, 0 .. 20, 0 .. 1 | llama.cpp (replaces top-k/top-p when on) |
+| `xtc_probability`, `xtc_threshold` | 0 .. 1, 0 .. 1 | llama.cpp |
+| `samplers` | sampler names, max 16 | llama.cpp order (`penalties`, `dry`, `top_n_sigma`, `top_k`, `typ_p`, `top_p`, `min_p`, `xtc`, `temperature`, `infill`, `adaptive_p`) |
+| `repeat_penalty` | 0 .. 2 | `repeat_penalty` (llama.cpp), `repetition_penalty` (vLLM) |
+| `repeat_last_n` | -1 .. 1 048 576 | llama.cpp |
+| `presence_penalty`, `frequency_penalty` | -2 .. 2 | all runtimes |
+| `dry_multiplier`, `dry_base`, `dry_allowed_length`, `dry_penalty_last_n` | 0 .. 5, 1 .. 4, 0 .. 1024, 0 .. 1 048 576 | llama.cpp |
+| `max_tokens` | 1 .. 1 048 576 | default when the client sends none |
+| `min_tokens` | 0 .. 1 048 576 | vLLM |
+| `stop` | up to 8 strings | `stop` / `stop_sequences` |
+| `seed` | integer | |
+| `response_format` | `text`, `json_object` | sent as `{"type": ...}` |
+| `logit_bias` | ≤ 64 token ids, -100 .. 100 | llama.cpp, vLLM |
+| `bad_words` | ≤ 32 strings | vLLM |
+| `ignore_eos` | bool | administrator only; a client's value is removed |
+| `logprobs_allowed` | bool | false: `logprobs`, `top_logprobs`, `n_probs`... removed |
+| `system_prompt` | 8000 characters | prepended system message (enforced = always first) |
+| `reasoning_effort` | none .. max | |
+| `reasoning_budget` | tokens | `reasoning_budget_tokens` (llama.cpp), `thinking_token_budget` (vLLM) |
+| `enable_thinking` | bool | `chat_template_kwargs.enable_thinking` (llama.cpp, vLLM) |
+| `tools_enabled`, `parallel_tool_calls` | bool | false removes `tools`/`tool_choice`; `parallel_tool_calls`: llama.cpp, vLLM |
+| `cache_prompt` | bool | llama.cpp |
+| `truncate_prompt_tokens` | 1 .. 4 194 304 | vLLM |
+| `context_length` | 256 .. 4 194 304 | prompt larger than this (estimated) is refused with 400 |
+| `ranges` | `{key: {min, max}}` | clamp client values (`temperature`, `top_p`, `top_k`, `min_p`, `typical_p`, `repeat_penalty`, `presence_penalty`, `frequency_penalty`, `max_tokens`, `reasoning_budget`); metric `local_ai_api_preset_clamps_total` |
+| `profile` | id | profile the preset started from (informational) |
+| `enforce` | list of the keys above | enforced keys override client values |
+
+Keys a runtime does not accept are not sent to it (Ollama's `/v1` endpoint takes only the
+common OpenAI keys).
 
 ## Routing and limits
 
@@ -231,5 +295,10 @@ already applied items are skipped) and `local-ai tune status` for drift.
   v0.35.0 but was not tested against a running server.
 - Default of `OLLAMA_CONTEXT_LENGTH` (4k/32k/256k depending on VRAM) comes from the FAQ, not
   from code.
+- vLLM `--structured-outputs-config.backend` dotted form: same generic rule; the JSON form
+  (`--structured-outputs-config '{"backend": ...}'`) cannot be used in a unit file.
+- Catalog `generation_defaults` are copied from the vendors' model cards at the pinned
+  commits linked in `config/catalog/seed.yaml` (retrieved 2026-12-16); a refreshed catalog
+  does not carry them, the console reads them from the seed.
 - GPU memory estimates (planner, impact preview) are estimates: KV per token and runtime
   overhead are modeled, not measured.

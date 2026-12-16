@@ -43,6 +43,15 @@ web = [
 # otpauth:// URI and the secret as text. segno is pure Python, BSD-3-Clause, no dependencies,
 # renders SVG offline (no image service). Pinned to a release verified by hand.
 qr = ["segno==1.6.1"]
+# Documentation to PDF (scripts/docs_to_pdf.py, `make docs-pdf`; docs/development/
+# documentation-pdf.md). Development tool only: never imported by the server. WeasyPrint is
+# BSD-3-Clause and needs the Pango system library; pypdf (BSD-3-Clause) counts pages and is
+# used by the tests. Mermaid diagrams use mermaid-cli (Node.js, installed separately, pinned).
+docs = [
+  "weasyprint==70.0",
+  "pypdf==7.4.0",
+  "markdown-it-py==4.3.0",
+]
 
 [project.scripts]
 local-ai = "local_ai_infra.cli.main:run"
@@ -89,7 +98,7 @@ packages = ["local_ai_infra"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["pynvml", "amdsmi"]
+module = ["pynvml", "amdsmi", "weasyprint", "weasyprint.*", "pygments", "pygments.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

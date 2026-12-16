@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Adapters (fine-tuning)") }}{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>{{ _("Adapters (fine-tuning)") }}</h1>
+<p class="muted">{{ _("LoRA adapters trained elsewhere, served on top of an installed base model under their own model name. Attaching or detaching restarts the runtime of the base model and the API front through the safe-apply workflow (rollback on failure).") }}</p>
+<p class="small muted">{{ _("llama.cpp serves GGUF LoRA files (convert a PEFT adapter with convert_lora_to_gguf.py); vLLM serves PEFT directories (adapter_config.json + adapter_model.safetensors); Ollama adapters are not managed.") }}</p></div>
+{{ m.unavailable(error) }}
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">{{ _("Adapter") }}</th><th scope="col">{{ _("Base model") }}</th><th scope="col">{{ _("Format") }}</th><th scope="col">{{ _("Rank / alpha") }}</th><th scope="col">{{ _("Public name") }}</th><th scope="col">{{ _("Status") }}</th><th scope="col"><span class="sr-only">{{ _("Actions") }}</span></th></tr></thead>
+<tbody>
+{% for a in rows %}
+<tr>
+  <th scope="row"><code>{{ a.name }}</code><p class="small muted">{{ a.source }}{% if a.license %} · {{ a.license }}{% endif %}</p></th>
+  <td><code>{{ a.base }}</code>{% if a.runtime %} <span class="badge">{{ a.runtime }}</span>{% endif %}{% if a.base_model %}<p class="small muted">{{ _("trained on %(base)s", base=a.base_model) }}</p>{% endif %}</td>
+  <td>{{ a.format }}</td>
+  <td>{{ a.rank if a.rank else "-" }} / {{ a.alpha if a.alpha is not none else "-" }}{% if a.target_modules %}<p class="small muted">{{ a.target_modules|join(", ")|truncate(60) }}</p>{% endif %}</td>
+  <td><code>{{ a.public }}</code> <span class="small muted">× {{ a.scale }}</span></td>
+  <td>{% if a.attached %}<span class="badge ok">{{ _("attached") }}</span>{% else %}<span class="badge">{{ _("detached") }}</span>{% endif %}
+      {% if not a.supported %}<span class="badge warn">{{ _("not servable by this runtime") }}</span>{% endif %}
+      {% if a.allowed_users or a.allowed_groups %}<p class="small muted">{{ _("restricted to %(who)s", who=(a.allowed_users + a.allowed_groups)|join(", ")) }}</p>{% endif %}</td>
+  <td><form method="post" action="/admin/ai/adapters" class="inline">{{ m.csrf_field(csrf) }}<input type="hidden" name="name" value="{{ a.name }}">
+    {% if a.attached %}<button class="btn small" name="action" value="detach">{{ _("Detach") }}</button>{% else %}<button class="btn small" name="action" value="attach">{{ _("Attach") }}</button>{% endif %}
+    <button class="btn small danger" name="action" value="remove">{{ _("Remove") }}</button></form></td>
+</tr>
+{% else %}<tr><td colspan="7" class="muted">{{ _("No adapter registered.") }}</td></tr>{% endfor %}
+</tbody></table></div>
+
+<form method="post" action="/admin/ai/adapters" class="card form">
+  {{ m.csrf_field(csrf) }}
+  <h2>{{ _("Register an adapter") }}</h2>
+  <p class="small muted">{{ _("Files already in the model store (%(store)s). Downloads from Hugging Face and copies from the import directory need root: use the CLI or Ansible.", store=store) }}</p>
+  <div class="pgrid">
+    <div class="field"><label for="a-name">{{ _("Name") }}</label><input id="a-name" name="name" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,63}" autocomplete="off"></div>
+    <div class="field"><label for="a-base">{{ _("Base model") }}</label><select id="a-base" name="base" required>{% for b in bases %}<option>{{ b }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="a-format">{{ _("Format") }}</label><select id="a-format" name="format"><option value="gguf">{{ "gguf (llama.cpp)" }}</option><option value="peft">{{ "peft (vLLM)" }}</option></select></div>
+    <div class="field wide"><label for="a-path">{{ _("Path (directory or .gguf file)") }}</label><input id="a-path" name="path" required maxlength="400" spellcheck="false"></div>
+    <div class="field"><label for="a-license">{{ _("License (SPDX id)") }}</label><input id="a-license" name="license" required maxlength="100"></div>
+    <div class="field"><label for="a-scale">{{ _("Scale") }}</label><input id="a-scale" name="scale" inputmode="decimal" value="1.0" maxlength="8"></div>
+    <div class="field"><label for="a-expose">{{ _("Public name (optional)") }}</label><input id="a-expose" name="expose_as" maxlength="128" placeholder="{{ 'base+name' }}"></div>
+    <div class="field"><label for="a-users">{{ _("Allowed users (optional)") }}</label><input id="a-users" name="allowed_users" maxlength="500"></div>
+    <div class="field"><label for="a-groups">{{ _("Allowed groups (optional)") }}</label><input id="a-groups" name="allowed_groups" maxlength="500"></div>
+  </div>
+  <label class="small"><input type="checkbox" name="accept_license"> {{ _("I accept the license terms of this adapter") }}</label>
+  <div class="field"><label for="a-reason">{{ _("Reason") }}</label><input id="a-reason" name="reason" maxlength="500"></div>
+  <div class="actions"><button class="btn primary" type="submit" name="action" value="register">{{ _("Preview change") }}</button></div>
+</form>
+
+<section class="card" aria-labelledby="imp-h">
+  <h2 id="imp-h">{{ _("Import a local model or adapter") }}</h2>
+  <p class="small">{{ _("Copy the files into %(dir)s on the server, then run (as root):", dir=import_dir) }}</p>
+  <pre class="code small">local-ai models import {{ import_dir }}/my-model.Q4_K_M.gguf --name my-model --license apache-2.0
+local-ai models switch my-model --runtime llama.cpp
+local-ai models adapters add my-lora --base BASE --source {{ import_dir }}/my-lora.gguf --format gguf --license apache-2.0
+local-ai models adapters attach my-lora</pre>
+  {% if imports %}<p class="small">{{ _("In the import directory:") }} {% for i in imports %}<code>{{ i }}</code> {% endfor %}</p>{% endif %}
+</section>
+{% endblock %}

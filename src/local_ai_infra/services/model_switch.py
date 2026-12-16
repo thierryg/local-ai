@@ -58,6 +58,7 @@ from local_ai_infra.core.errors import (
     VerificationError,
 )
 from local_ai_infra.core.transaction import Transaction
+from local_ai_infra.models.adapters import mounts as adapter_mounts
 from local_ai_infra.models.store import LockEntry, ModelLock
 from local_ai_infra.runtimes import Runtime, ServedModel, get_runtime, systemd
 from local_ai_infra.runtimes import base as rt_base
@@ -309,7 +310,9 @@ class HostBackend:
         self.revision = target.sha
         runtime = get_runtime(runtime_name)
         expected_source = "ollama" if runtime.name == "ollama" else "hf"
-        if target.source != expected_source:
+        if target.source != expected_source and not (
+            target.source == "local" and expected_source == "hf"
+        ):
             raise UsageError(
                 f"{model_id}@{target.sha[:12]} comes from {target.source}: {runtime.name} "
                 f"serves {expected_source} models",
@@ -425,7 +428,8 @@ class HostBackend:
             )
         preset = rt.preset_file(ctx)
         tx.mkdir(preset.parent, mode=0o750)
-        tx.write_file(preset, rt.render_presets(plan.served).encode(), mode=0o640)
+        lora = adapter_mounts(plan.settings, rt.name)
+        tx.write_file(preset, rt.render_presets(plan.served, lora).encode(), mode=0o640)
         tx.run(["systemctl", "restart", unit], description=f"restart {unit}",
                hint=f"journalctl -u {unit} -e")  # fmt: skip
 

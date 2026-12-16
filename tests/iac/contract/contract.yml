@@ -36,6 +36,18 @@
         args: {localai_timezone: Europe/Paris, localai_ntp_enabled: true, localai_ntp_servers: [ntp1.example.org, 10.0.0.1],
                localai_ntp_client: chrony, localai_time_display: server}
       - {role: uninstall, args: {localai_uninstall_confirm: srv1}}
+      - role: models
+        args:
+          localai_lora_adapters:
+            - {name: sql, base_model: qwen3-8b-gguf, source: "hf:acme/qwen3-sql-lora-gguf@0123456789abcdef0123456789abcdef01234567",
+               format: gguf, scale: 0.8, allowed_groups: [data]}
+            - {name: legal, base_model: qwen3-8b-gguf, source: /var/lib/local-ai/import/legal.gguf, format: gguf,
+               license: apache-2.0, attached: false}
+          localai_lora_adapters_prune: true
+          localai_model_imports:
+            - {name: my-ft, path: /var/lib/local-ai/import/my-ft.Q4_K_M.gguf, license: apache-2.0, base_model: Qwen/Qwen3-8B}
+            - {name: other, url: "https://example.org/m.gguf", checksum: "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+               license_file: /var/lib/local-ai/import/LICENSE}
       - role: chat
         args:
           localai_chat_sso_enabled: true
@@ -115,6 +127,11 @@
       - {role: tuning, args: {localai_tuning_action: reset}}
       - {role: models, args: {localai_models_switch: [{id: x}]}}
       - {role: clients, args: {localai_clients_configure: [{model: m}]}}
+      - {role: models, args: {localai_lora_adapters: [{name: x, base_model: b, source: "hf:a/b@0123456789abcdef0123456789abcdef01234567", format: lora}]}}
+      - {role: models, args: {localai_lora_adapters: [{name: x, source: /srv/x.gguf, format: gguf}]}}
+      - {role: models, args: {localai_lora_adapters: [{name: x, base_model: b, source: /srv/x.gguf, format: gguf, attached: sometimes}]}}
+      - {role: models, args: {localai_lora_adapters_prune: maybe}}
+      - {role: models, args: {localai_model_imports: [{path: /var/lib/local-ai/import/x.gguf, license: mit}]}}
   tasks:
     - name: Check the environment
       ansible.builtin.assert:
@@ -216,6 +233,55 @@
           - plaintext_refused is not search('plaintext-in-inventory')
           - plaintext_refused is not search('sso-plaintext')
         fail_msg: "secret policy: {{ plaintext_refused | default('accepted') }}"
+
+    - name: Declared LoRA adapters with a pinned commit are accepted
+      ansible.builtin.include_role:
+        name: localai.infra.models
+        tasks_from: validate
+      vars:
+        localai_lora_adapters:
+          - {name: sql, base_model: qwen3-8b-gguf, source: "hf:acme/sql-lora@0123456789abcdef0123456789abcdef01234567", format: peft}
+          - {name: legal, base_model: qwen3-8b-gguf, source: /var/lib/local-ai/import/legal.gguf, format: gguf, license: mit}
+
+    - name: Check that moving or short revisions, relative paths and missing licenses are refused
+      ansible.builtin.assert:
+        that: ([item] | localai.infra.adapter_errors | length) > 0
+        fail_msg: "accepted although invalid: {{ item | to_json }}"
+        quiet: true
+      loop:
+        - {name: a, base_model: b, source: "hf:acme/sql-lora@main", format: peft}
+        - {name: a, base_model: b, source: "hf:acme/sql-lora@0123abc", format: peft}
+        - {name: a, base_model: b, source: "hf:acme/sql-lora", format: peft}
+        - {name: a, base_model: b, source: relative/path.gguf, format: gguf, license: mit}
+        - {name: a, base_model: b, source: /var/lib/local-ai/import/x.gguf, format: gguf}
+        - {name: a, base_model: b, source: /var/lib/local-ai/import/x.gguf, format: gguf, license: mit, scale: 9}
+
+    - name: A plaintext Hugging Face token is refused by the preflight (adapters download with it)
+      block:
+        - name: Run the secret check with a plaintext HF token
+          ansible.builtin.include_role:
+            name: localai.infra.preflight
+            tasks_from: secrets
+          vars:
+            localai_hf_token: "hf_plaintextContractToken"
+            localai_lora_adapters:
+              - {name: sql, base_model: qwen3-8b-gguf, source: "hf:acme/sql@0123456789abcdef0123456789abcdef01234567", format: gguf}
+
+        - name: Record that the plaintext token was accepted (a defect)
+          ansible.builtin.set_fact:
+            hf_plaintext_accepted: true
+      rescue:
+        - name: Record the token refusal
+          ansible.builtin.set_fact:
+            hf_plaintext_refused: "{{ ansible_failed_result.msg | default('') }}"
+
+    - name: Check the HF token verdict
+      ansible.builtin.assert:
+        that:
+          - not (hf_plaintext_accepted | default(false))
+          - hf_plaintext_refused is search('localai_hf_token')
+          - hf_plaintext_refused is not search('hf_plaintextContractToken')
+        fail_msg: "HF token policy: {{ hf_plaintext_refused | default('accepted') }}"
 
     - name: Render config.yaml from the example inventory
       ansible.builtin.include_role:

@@ -62,6 +62,27 @@ flowchart LR
 | [../integrations/README.md](../integrations/README.md) | Per-client integration notes and example files |
 | [research/README.md](research/README.md) | Phase 1 research synthesis and decisions D-01 to D-12 |
 
+## AI concepts (reference guide)
+
+| Document | Content |
+|---|---|
+| [concepts/README.md](concepts/README.md) | Index and reading paths (end user, operator, developer) |
+| [concepts/ai-fundamentals.md](concepts/ai-fundamentals.md) | AI, machine learning, deep learning, generative AI; what a model is; how networks learn; history |
+| [concepts/model-taxonomy.md](concepts/model-taxonomy.md) | LLM, VLM, MLLM, LRM, LAM, VLA, SAM, LCM, MoE, SSM, HRM, SLM, MLM: what each acronym classifies |
+| [concepts/llm-anatomy.md](concepts/llm-anatomy.md) | Building blocks of an LLM: tokenizer, attention, KV cache, MoE, quantization, inference, RAG, tool calling |
+| [concepts/model-parameters.md](concepts/model-parameters.md) | Sampling and serving parameters, their effects, where to set them here; hallucination; troubleshooting |
+| [concepts/training-and-fine-tuning.md](concepts/training-and-fine-tuning.md) | Model life cycle, LoRA/QLoRA, hardware estimates, serving a fine-tuned model on this server |
+| [concepts/ai-landscape.md](concepts/ai-landscape.md) | Agents, evaluation, safety, privacy, licenses, EU AI Act, hardware and energy |
+| [concepts/glossary.md](concepts/glossary.md) | Glossary of AI terms and acronyms |
+
+## PDF editions
+
+| Document | Content |
+|---|---|
+| [local-ai-documentation.pdf](local-ai-documentation.pdf) | The whole documentation as one PDF (table of contents, bookmarks, rendered diagrams) |
+| [manuals/README.md](manuals/README.md) | Admin manual (en, fr) and user manual (12 languages) as PDF, built from the built-in guides |
+| [development/documentation-pdf.md](development/documentation-pdf.md) | How to regenerate the PDFs (`make docs-pdf`, `make docs-check`) |
+
 ## Research (Phase 1)
 
 [runtimes](research/runtimes.md) ·

@@ -37,11 +37,11 @@ class LockEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: str
-    source: Literal["hf", "ollama"]
+    source: Literal["hf", "ollama", "local"]
     repo: str
-    """HF repo id, or Ollama ``name:tag``."""
+    """HF repo id, Ollama ``name:tag``, or ``local/<name>`` (``models import``)."""
     sha: str
-    """HF commit SHA, or Ollama manifest digest."""
+    """HF commit SHA, Ollama manifest digest, or the content digest of a local import."""
     files: list[LockedFile] = Field(default_factory=list)
     license: str | None = None
     license_class: str | None = None
@@ -50,6 +50,8 @@ class LockEntry(BaseModel):
     installed_at: str
     active: bool = True
     store_path: str | None = None
+    base_model: str | None = None
+    """Local imports: the model it was fine-tuned from (informational)."""
 
 
 class ModelLock:
@@ -105,14 +107,20 @@ class ModelLock:
         data = {
             "version": LOCK_VERSION,
             "models": [
-                e.model_dump(mode="json")
-                for e in sorted(self.entries, key=lambda e: (e.id, e.installed_at))
+                _entry_json(e) for e in sorted(self.entries, key=lambda e: (e.id, e.installed_at))
             ],
         }
         return json.dumps(data, indent=2, sort_keys=True).encode() + b"\n"
 
     def save(self, tx: Transaction) -> bool:
         return tx.write_file(self.path, self.to_bytes(), mode=0o644)
+
+
+def _entry_json(entry: LockEntry) -> dict[str, object]:
+    data = entry.model_dump(mode="json")
+    if data.get("base_model") is None:
+        data.pop("base_model", None)  # lock files written before the field stay identical
+    return data
 
 
 def store_dir(paths: Paths, repo: str, sha: str) -> Path:

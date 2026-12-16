@@ -31,6 +31,8 @@ from local_ai_infra.core.errors import (
     UnsupportedError,
 )
 from local_ai_infra.core.transaction import Transaction
+from local_ai_infra.models.adapters import mounts as adapter_mounts
+from local_ai_infra.models.adapters import vllm_args
 from local_ai_infra.runtimes import devices, systemd
 from local_ai_infra.runtimes.base import (
     Endpoint,
@@ -60,6 +62,11 @@ ALLOWED_EXTRA_FLAGS = frozenset(
         "--enable-expert-parallel", "-ep", "--kv-offloading-size",
         "--long-prefill-token-threshold", "--max-logprobs", "--optimization-level",
         "--speculative-config.method", "--speculative-config.num_speculative_tokens",
+        # Model configuration parameters, verified against engine/arg_utils.py and
+        # config/{lora,model,structured_outputs}.py of v0.35.0 on 2026-12-16 (LoRA flags
+        # are added by models.adapters; these only size the LoRA slots).
+        "--max-loras", "--max-lora-rank", "--max-cpu-loras", "--generation-config",
+        "--structured-outputs-config.backend",
     }
 )  # fmt: skip
 
@@ -227,6 +234,9 @@ class Vllm(Runtime):
         if ctx.settings.security.require_token:
             argv.append(f"--env-file={self.env_file(ctx)}")
         argv += [f"--env={k}={v}" for k, v in sorted(self.profile_env.items())]
+        lora = adapter_mounts(ctx.settings, self.name).get(model.alias, [])
+        volumes, lora_args = vllm_args(lora, cfg.extra_args) if lora else ([], [])
+        argv += volumes
         if Path(engine).name == "podman":
             argv.append("--device=nvidia.com/gpu=all")
         else:
@@ -242,6 +252,7 @@ class Vllm(Runtime):
         if model.context_length:
             argv += ["--max-model-len", str(model.context_length)]
         argv += self.profile_args
+        argv += lora_args  # before extra_args: the operator tail stays last (swap_exec_args)
         argv += validate_extra_args(cfg.extra_args)
         return [systemd.safe_token(a, "vLLM argument") for a in argv]
 

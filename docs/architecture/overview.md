@@ -22,6 +22,7 @@ component is above **Unit tested**: no real installation has been run on a host 
 | [data-model.md](data-model.md) | Entity-relationship model of catalog, lock file, managed files, journal and settings |
 | [web-chat.md](web-chat.md) | Web chat ("prompt web"): accounts, 2FA, SSO, three front ends, API gateway identity, IaC |
 | [sequences.md](sequences.md) | Installation, catalog refresh, client onboarding, Ansible deployment; readiness and tuning flows |
+| [../concepts/README.md](../concepts/README.md) | AI concepts reference guide (outside this section): models and LLMs, taxonomy, LLM anatomy, model parameters, training and fine-tuning, landscape, glossary |
 
 ## 2. Layered reference architecture
 

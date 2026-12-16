@@ -393,7 +393,7 @@ def model_components(ctx: AppContext, notes: list[str]) -> list[Component]:
     out: list[Component] = []
     for entry in lock.entries:
         files: list[Component] = []
-        if entry.source == "hf":
+        if entry.source in ("hf", "local"):
             base = (
                 Path(entry.store_path)
                 if entry.store_path

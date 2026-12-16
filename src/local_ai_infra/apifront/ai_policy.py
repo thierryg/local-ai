@@ -42,8 +42,10 @@ from local_ai_infra.apifront.presets import (
     ModelPreset,
     apply_preset,
     cap_output,
+    clamp_ranges,
     find_preset,
     requested_output,
+    strip_client_only,
 )
 from local_ai_infra.core.errors import ConfigError
 from local_ai_infra.settings.base import StrictModel
@@ -138,6 +140,8 @@ class AiPolicy:
     policy: AiPolicyFile = field(default_factory=AiPolicyFile)
     engine: LimitsEngine = field(default_factory=LimitsEngine)
     tickets: dict[str, Ticket] = field(default_factory=dict)
+    on_clamp: Callable[[str, str], None] | None = None
+    """Called with (model, key) for every client value clamped into a preset range."""
     _stamp: _Stamp = field(default_factory=_Stamp)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -194,11 +198,18 @@ class AiPolicy:
         endpoint = call.route.template if call.route is not None else ""
         payload = call.payload
         changed = False
+        if payload is not None and strip_client_only(payload):
+            changed = True  # ignore_eos is reserved to the administrator (presets)
         found = find_preset(policy.presets, call.target, call.requested)
         if payload is not None and found is not None:
             _, preset = found
             payload, applied = apply_preset(payload, preset, endpoint=endpoint, runtime=runtime)
-            changed = bool(applied)
+            clamped = clamp_ranges(payload, preset, endpoint=endpoint, runtime=runtime)
+            for key in clamped:
+                log.info("preset range: %s clamped for model %s", key, target)
+                if self.on_clamp is not None:
+                    self.on_clamp(str(target), key)
+            changed = changed or bool(applied) or bool(clamped)
             if preset.context_length:
                 approx = estimate_tokens(call.body)
                 if approx > preset.context_length:

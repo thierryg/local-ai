@@ -412,7 +412,8 @@ def model_components(ctx: AppContext) -> list[Component]:
     seen: dict[str, Component] = {}
     for entry in lock.entries:
         active = lock.active(entry.id)
-        if active is not None and entry.id not in seen:
+        # Local imports (``models import``) have no upstream to check for updates.
+        if active is not None and entry.id not in seen and active.source != "local":
             seen[entry.id] = ModelComponent(active)
     return list(seen.values())
 

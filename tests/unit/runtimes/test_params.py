@@ -101,3 +101,57 @@ def test_ollama_env_section() -> None:
     section = rp.build_section("ollama", values, [], {})
     assert section["env"]["OLLAMA_FLASH_ATTENTION"] == "1"
     assert section["env"]["OLLAMA_KV_CACHE_TYPE"] == "q8_0"
+
+
+# -- model configuration parameters (MoE offload, warmup, LoRA, generation config) ---------
+def test_new_llamacpp_load_params_round_trip() -> None:
+    values = rp.validate_params(
+        "llama.cpp",
+        {"n_cpu_moe": "10", "override_tensor": "ffn_up_exps=CPU,ffn_down_exps=CPU",
+         "keep": "256", "warmup": "off", "cpu_moe": "true"},
+    )  # fmt: skip
+    compiled = rp.compile_params("llama.cpp", values)
+    for flag in ("--n-cpu-moe", "--override-tensor", "--keep", "--no-warmup", "--cpu-moe"):
+        assert flag in compiled.args, flag
+    parsed, raw = rp.parse_args("llama.cpp", compiled.args)
+    assert raw == []
+    assert parsed["n_cpu_moe"] == values["n_cpu_moe"]
+    assert parsed["override_tensor"] == "ffn_up_exps=CPU,ffn_down_exps=CPU"
+
+
+@pytest.mark.parametrize(
+    ("runtime", "values", "key"),
+    [
+        ("llama.cpp", {"override_tensor": "a=CPU;rm -rf"}, "override_tensor"),
+        ("llama.cpp", {"n_cpu_moe": "-1"}, "n_cpu_moe"),
+        ("vllm", {"max_lora_rank": "12"}, "max_lora_rank"),
+        ("vllm", {"generation_config": "/etc/passwd"}, "generation_config"),
+        ("vllm", {"max_loras": "4", "max_cpu_loras": "2"}, "max_cpu_loras"),
+    ],
+)
+def test_new_params_rejected(runtime: str, values: dict[str, str], key: str) -> None:
+    with pytest.raises(rp.ParamErrors) as info:
+        rp.validate_params(runtime, values)
+    assert key in info.value.errors
+
+
+def test_new_vllm_params_and_verification_flags() -> None:
+    values = rp.validate_params(
+        "vllm", {"generation_config": "vllm", "max_loras": "2", "max_lora_rank": "64",
+                 "max_cpu_loras": "4"},
+    )  # fmt: skip
+    args = rp.compile_params("vllm", values).args
+    assert args[args.index("--max-lora-rank") + 1] == "64"
+    assert args[args.index("--generation-config") + 1] == "vllm"
+    specs = {s.key: s for s in rp.runtime_params("vllm").specs}
+    assert specs["structured_outputs_backend"].verified is False  # dotted form: not in docs
+    for key in ("generation_config", "max_loras", "max_lora_rank", "max_cpu_loras"):
+        assert specs[key].verified, key
+        assert specs[key].doc, key
+    llama = {s.key: s for s in rp.runtime_params("llama.cpp").specs}
+    for key in ("n_cpu_moe", "cpu_moe", "override_tensor", "keep", "warmup", "n_cpu_ffn"):
+        assert llama[key].verified, key
+        assert llama[key].doc, key
+    # sampling defaults live in the presets only: no --temp/--top-k typed field
+    flags = {s.flag for s in rp.runtime_params("llama.cpp").specs}
+    assert not flags & {"--temp", "--top-k", "--top-p", "--min-p", "--repeat-penalty"}

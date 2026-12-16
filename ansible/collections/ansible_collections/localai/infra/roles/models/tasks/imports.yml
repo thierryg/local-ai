@@ -1,0 +1,110 @@
+---
+# localai_model_imports: local models copied into the verified store by the tool
+# (`local-ai models import`: allow-listed files only, no symlinks, SHA-256 recorded in
+# models.lock with source "local", license policy). Status -> stage -> import; an id already
+# in models.lock is left alone (remove it with `local-ai models remove` to re-import).
+- name: Check the declared imports
+  ansible.builtin.assert:
+    that:
+      - ([item.path | default(none), item.src | default(none), item.url | default(none)] | select | list | length) == 1
+      - (item.license | default(none)) or (item.license_file | default(none))
+      - (item.url | default(none)) is none or (item.checksum | default('')) is match('^sha256:[0-9a-f]{64}$')
+      - (item.url | default(none)) is none or (item.url is match('^https://'))
+      - (item.path | default(none)) is none or (item.path is match('^' ~ (localai_state_dir ~ '/import/') | regex_escape))
+      - item.name is match('^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$')
+    fail_msg: >-
+      localai_model_imports item {{ item.name | default('?') }}: give exactly one of path (under
+      {{ localai_state_dir }}/import/), src or url (https, with checksum sha256:<hex>), and a
+      license or license_file
+    quiet: true
+  loop: "{{ localai_model_imports }}"
+  loop_control:
+    label: "{{ item.name | default('?') }}"
+
+- name: Read models.lock
+  ansible.builtin.slurp:
+    src: "{{ localai_state_dir }}/models.lock"
+  register: localai_models_lock
+  failed_when: false
+  check_mode: false
+  become: true
+
+- name: Compute the imports to run
+  vars:
+    localai_models_local_ids: >-
+      {{ ((localai_models_lock.content | b64decode | from_json).models | default([])
+          | selectattr('source', 'equalto', 'local') | map(attribute='id') | list)
+         if localai_models_lock.content is defined else [] }}
+  ansible.builtin.set_fact:
+    localai_model_imports_todo: "{{ localai_model_imports | rejectattr('name', 'in', localai_models_local_ids) | list }}"
+
+- name: Create the import directory
+  ansible.builtin.file:
+    path: "{{ localai_state_dir }}/import/{{ item.name }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop: "{{ localai_model_imports_todo | rejectattr('path', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  become: true
+
+- name: Copy model files from the controller
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ localai_state_dir }}/import/{{ item.name }}/{{ item.src | basename }}"
+    owner: root
+    group: root
+    mode: "0600"
+  loop: "{{ localai_model_imports_todo | selectattr('src', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  become: true
+
+- name: Download model files (checksum verified)
+  ansible.builtin.get_url:
+    url: "{{ item.url }}"
+    dest: "{{ localai_state_dir }}/import/{{ item.name }}/{{ item.url | urlsplit('path') | basename }}"
+    checksum: "{{ item.checksum }}"
+    owner: root
+    group: root
+    mode: "0600"
+    timeout: 60
+  loop: "{{ localai_model_imports_todo | selectattr('url', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  become: true
+
+- name: Import the models (local-ai models import)
+  vars:
+    localai_import_source: >-
+      {{ item.path if item.path is defined
+         else localai_state_dir ~ '/import/' ~ item.name ~ '/'
+              ~ ((item.src | basename) if item.src is defined else (item.url | urlsplit('path') | basename)) }}
+  ansible.builtin.command:
+    argv: >-
+      {{ [localai_cli, '--json', '--yes', '--no-color'] + (['--dry-run'] if ansible_check_mode else [])
+         + ['models', 'import', localai_import_source, '--name', item.name]
+         + (['--license', item.license] if item.license | default(none) else [])
+         + (['--license-file', item.license_file] if item.license_file | default(none) else [])
+         + (['--base-model', item.base_model] if item.base_model | default(none) else [])
+         + (['--accept-license'] if item.accept_license | default(false) else []) }}
+    stdin: ""
+  environment: "{{ localai_cli_environment }}"
+  # Check mode: a file still to be copied/downloaded cannot be planned by the tool.
+  loop: "{{ localai_model_imports_todo | selectattr('path', 'defined') | list if ansible_check_mode else localai_model_imports_todo }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: localai_models_imported
+  check_mode: false
+  async: "{{ localai_models_timeout }}"
+  poll: 15
+  changed_when: not ansible_check_mode and ((localai_models_imported.stdout | localai.infra.cli_json).imported | default(none)) is not none
+  become: true
+
+- name: Report the imports planned in check mode
+  ansible.builtin.debug:
+    msg: "would import {{ localai_model_imports_todo | map(attribute='name') | list }}"
+  changed_when: localai_model_imports_todo | length > 0
+  when: ansible_check_mode

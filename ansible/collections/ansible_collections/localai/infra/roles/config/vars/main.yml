@@ -60,5 +60,11 @@ localai_iac_markers:
         | localai.infra.iac_patterns('config.yaml'))
        + ({'components': localai_config_document.components | default({})}
           | localai.infra.iac_patterns('config.yaml', 3))
-       + (localai_ai_policy_declared | localai.infra.iac_patterns('ai-policy.yaml'))
-       + (localai_api_front_declared | localai.infra.iac_patterns('api-front.yaml')) }}
+       + (localai_ai_policy_declared | dict2items | rejectattr('key', 'equalto', 'presets') | items2dict
+          | localai.infra.iac_patterns('ai-policy.yaml'))
+       + ({'presets': localai_ai_policy_declared.presets | default({})}
+          | localai.infra.iac_patterns('ai-policy.yaml', 3))
+       + (localai_api_front_declared | localai.infra.iac_patterns('api-front.yaml'))
+       + (['config.yaml:models.adapters']
+          if (localai_lora_adapters | default([]) | length > 0) or (localai_lora_adapters_prune | default(false) | bool)
+          else []) }}
