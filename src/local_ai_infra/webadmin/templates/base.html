@@ -25,6 +25,7 @@
 <header class="topbar lai-header">
   {% if nav %}<button class="lai-iconbtn navtoggle" type="button" data-drawer-toggle aria-controls="sidenav" aria-expanded="false">{{ m.shell_icon("menu") }}<span class="sr-only">{{ _("Menu") }}</span></button>{% endif %}
   <a class="brand lai-brand" href="/admin/"><img src="/admin/static/img/logo-icon.svg" alt="" width="28" height="28"> local-ai <span class="lai-suffix">admin</span></a>
+  <span class="lai-sovereign" title="{{ _("Sovereign AI: your data, models and conversations stay on your own servers.") }}">{{ _("Sovereign AI") }}</span>
   {% if dev %}<span class="badge warn" title="{{ _("Development mode") }}">{{ _("DEV MODE · demo data") }}</span>{% endif %}
   <div class="lai-tools">
     {% if user %}

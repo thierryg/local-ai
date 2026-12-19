@@ -274,6 +274,8 @@
   "The connection to the server failed.": "與伺服器的連線失敗。",
   "The server answered with HTTP status %(status)s.": "伺服器回應了 HTTP 狀態 %(status)s。",
   "Local AI, made simple.": "本地 AI，化繁為簡。",
+  "Sovereign AI": "主權 AI",
+  "Sovereign AI: your data, models and conversations stay on your own servers.": "主權 AI：您的資料、模型與對話都留在您自己的伺服器上。",
   "Notifications": "通知",
   "All notifications": "所有通知",
   "No notifications.": "沒有通知。",

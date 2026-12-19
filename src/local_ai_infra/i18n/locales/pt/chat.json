@@ -278,6 +278,8 @@
   "The connection to the server failed.": "A ligação ao servidor falhou.",
   "The server answered with HTTP status %(status)s.": "O servidor respondeu com o estado HTTP %(status)s.",
   "Local AI, made simple.": "IA local, de forma simples.",
+  "Sovereign AI": "IA soberana",
+  "Sovereign AI: your data, models and conversations stay on your own servers.": "IA soberana: os seus dados, modelos e conversas ficam nos seus próprios servidores.",
   "Notifications": "Notificações",
   "All notifications": "Todas as notificações",
   "No notifications.": "Nenhuma notificação.",

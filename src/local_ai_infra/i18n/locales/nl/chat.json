@@ -278,6 +278,8 @@
   "The connection to the server failed.": "De verbinding met de server is mislukt.",
   "The server answered with HTTP status %(status)s.": "De server antwoordde met HTTP-status %(status)s.",
   "Local AI, made simple.": "Lokale AI, gewoon simpel.",
+  "Sovereign AI": "Soevereine AI",
+  "Sovereign AI: your data, models and conversations stay on your own servers.": "Soevereine AI: uw gegevens, modellen en gesprekken blijven op uw eigen servers.",
   "Notifications": "Meldingen",
   "All notifications": "Alle meldingen",
   "No notifications.": "Geen meldingen.",

@@ -274,6 +274,8 @@
   "The connection to the server failed.": "サーバーへの接続に失敗しました。",
   "The server answered with HTTP status %(status)s.": "サーバーが HTTP ステータス %(status)s を返しました。",
   "Local AI, made simple.": "ローカルAIを、もっとシンプルに。",
+  "Sovereign AI": "ソブリンAI",
+  "Sovereign AI: your data, models and conversations stay on your own servers.": "ソブリンAI：データ、モデル、会話はすべて自社のサーバー上に留まります。",
   "Notifications": "通知",
   "All notifications": "すべての通知",
   "No notifications.": "通知はありません。",

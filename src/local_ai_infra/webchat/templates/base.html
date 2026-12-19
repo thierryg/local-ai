@@ -25,6 +25,7 @@
 <header class="lai-header banner">
   {% if body_class == "chat" %}<button class="lai-iconbtn lai-drawer-btn" type="button" data-drawer-toggle aria-controls="sidebar" aria-expanded="false">{{ ui.shell_icon("menu") }}<span class="sr-only">{{ _("Conversations") }}</span></button>{% endif %}
   {% if builtin and user %}<a class="lai-brand brand" href="/">{% else %}<span class="lai-brand brand">{% endif %}<img src="/_auth/static/logo-icon.svg" alt="" width="28" height="28"> local-ai{% if builtin %} <span class="lai-suffix">{{ _("chat") }}</span>{% endif %}{% if builtin and user %}</a>{% else %}</span>{% endif %}
+  <span class="lai-sovereign" title="{{ _("Sovereign AI: your data, models and conversations stay on your own servers.") }}">{{ _("Sovereign AI") }}</span>
   <div class="lai-tools">
     {% if user %}
     <nav class="who{% if shell %} who-wide{% endif %}">

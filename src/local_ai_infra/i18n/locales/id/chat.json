@@ -274,6 +274,8 @@
   "The connection to the server failed.": "Koneksi ke server gagal.",
   "The server answered with HTTP status %(status)s.": "Server menjawab dengan status HTTP %(status)s.",
   "Local AI, made simple.": "AI lokal, jadi sederhana.",
+  "Sovereign AI": "AI berdaulat",
+  "Sovereign AI: your data, models and conversations stay on your own servers.": "AI berdaulat: data, model, dan percakapan Anda tetap di server Anda sendiri.",
   "Notifications": "Notifikasi",
   "All notifications": "Semua notifikasi",
   "No notifications.": "Tidak ada notifikasi.",

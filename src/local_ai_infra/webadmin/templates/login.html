@@ -18,7 +18,7 @@
 </head>
 <body class="login-page lai-shell">
 <header class="lai-header">
-  <span class="lai-brand"><img src="/admin/static/img/logo-icon.svg" alt="" width="28" height="28"> local-ai <span class="lai-suffix">admin</span></span>
+  <span class="lai-brand"><img src="/admin/static/img/logo-icon.svg" alt="" width="28" height="28"> local-ai <span class="lai-suffix">admin</span> <span class="lai-sovereign" title="{{ _("Sovereign AI: your data, models and conversations stay on your own servers.") }}">{{ _("Sovereign AI") }}</span></span>
   <div class="lai-tools">
     {{ m.language_form(csrf, request) }}
     {{ m.theme_form(csrf, request) }}
@@ -30,6 +30,7 @@
     <img src="/admin/static/img/logo-icon.svg" alt="" width="56" height="56">
     <p class="lai-name">local-ai</p>
     <p class="lai-tagline">{{ _("Local AI, made simple.") }}</p>
+    <p class="lai-sovereign-line">{{ _("Sovereign AI: your data, models and conversations stay on your own servers.") }}</p>
   </div>
   <h1>{{ _("Sign in") }} <span class="muted">{{ _("admin console") }}</span></h1>
   {% if dev %}<p class="badge warn">{{ _("Development mode: demo data") }}</p>{% endif %}

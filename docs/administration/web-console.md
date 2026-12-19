@@ -211,7 +211,8 @@ motion. `lai-shell.js` is the same file in both UIs (`webadmin/static/js/`,
 ### Look and theme
 
 Both web UIs (this console and the web chat) share one visual identity: the local-ai logo
-top left, a flat dark-first palette (graphite surfaces, cyan accent, light mode too),
+top left with a **Sovereign AI** badge (translated; its tooltip, also shown under the tagline
+of the login card, says that data, models and conversations stay on your own servers), a flat dark-first palette (graphite surfaces, cyan accent, light mode too),
 system fonts only, monospace for technical values. The CSS is
 [Pico.css](https://picocss.com) 2.1.1, vendored and pinned (`config/web-versions.toml`,
 `[pico]`), with `lai-theme.css` on top (brand tokens `--lai-*` mapped onto Pico's

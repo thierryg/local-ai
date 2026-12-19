@@ -174,6 +174,20 @@ code, kbd, pre, samp, .lai-mono { font-family: var(--lai-mono); }
   border: 1px solid var(--lai-border); border-radius: 999px; padding: .05rem .5rem;
   letter-spacing: .02em;
 }
+/* sovereignty badge next to the brand, and the line under the tagline */
+.lai-sovereign {
+  display: inline-flex; align-items: center; gap: .3rem; font-size: .72rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; color: var(--lai-accent);
+  background: var(--lai-accent-soft); border: 1px solid var(--lai-accent); border-radius: 999px;
+  padding: .1rem .55rem; margin-right: auto; cursor: help;
+}
+.lai-sovereign::before {
+  content: ""; width: .45rem; height: .45rem; border-radius: 50%; background: currentColor;
+}
+.lai-sovereign-line {
+  margin: var(--lai-space-2) 0 0; font-size: .9rem; font-weight: 500; color: var(--lai-accent);
+}
+@media (max-width: 40rem) { .lai-header .lai-sovereign { display: none; } }
 .lai-tools { display: flex; align-items: center; gap: var(--lai-space-3); flex-wrap: wrap; }
 
 /* language selector: compact, aligned with the theme switcher */

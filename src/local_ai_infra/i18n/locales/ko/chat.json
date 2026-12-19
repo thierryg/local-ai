@@ -274,6 +274,8 @@
   "The connection to the server failed.": "서버 연결에 실패했습니다.",
   "The server answered with HTTP status %(status)s.": "서버가 HTTP 상태 %(status)s(으)로 응답했습니다.",
   "Local AI, made simple.": "로컬 AI, 쉽고 간단하게.",
+  "Sovereign AI": "소버린 AI",
+  "Sovereign AI: your data, models and conversations stay on your own servers.": "소버린 AI: 데이터, 모델, 대화가 모두 자체 서버에 머무릅니다.",
   "Notifications": "알림",
   "All notifications": "모든 알림",
   "No notifications.": "알림이 없습니다.",

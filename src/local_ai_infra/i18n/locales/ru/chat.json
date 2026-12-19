@@ -282,6 +282,8 @@
   "The connection to the server failed.": "Не удалось подключиться к серверу.",
   "The server answered with HTTP status %(status)s.": "Сервер ответил с HTTP-статусом %(status)s.",
   "Local AI, made simple.": "Локальный ИИ — это просто.",
+  "Sovereign AI": "Суверенный ИИ",
+  "Sovereign AI: your data, models and conversations stay on your own servers.": "Суверенный ИИ: ваши данные, модели и разговоры остаются на ваших собственных серверах.",
   "Notifications": "Уведомления",
   "All notifications": "Все уведомления",
   "No notifications.": "Уведомлений нет.",

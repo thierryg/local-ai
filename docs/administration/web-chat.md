@@ -98,7 +98,9 @@ and your recovery codes? Ask the administrator to reset your 2FA
   `theme` cookie for the login page). On the login page the language and theme forms stay
   in the top bar, and the status bar shows only the connection state and the clock.
 * Every page shows the local-ai logo at the top left; the login card and the empty chat show
-  the logo, the name and the tagline "Local AI, made simple." (translated). The chat shares
+  the logo, the name and the tagline "Local AI, made simple." (translated), followed by the
+  line "Sovereign AI: your data, models and conversations stay on your own servers."; the
+  header shows a **Sovereign AI** badge next to the logo (hidden on narrow screens). The chat shares
   its look (Pico.css with the `lai-theme.css` identity, logo files in `webchat/static/`) with
   the administration console, see [Web console: look and theme](web-console.md#look-and-theme).
 

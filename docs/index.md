@@ -1,5 +1,8 @@
 # Documentation map
 
+`local-ai` is a **sovereign** AI: models, inference, conversations and data stay on your
+own servers (see [A sovereign AI](../README.md#a-sovereign-ai)).
+
 All documents describe version `0.1.0.dev0` (pre-alpha). Statuses follow
 [PROGRESS.md](../PROGRESS.md). As of 2026-12-15, nothing is above **Unit tested**.
 

@@ -1,6 +1,6 @@
 # local-ai-infra
 
-Install, operate and monitor a local AI inference server on GNU/Linux.
+Install, operate and monitor a **sovereign** local AI inference server on GNU/Linux.
 
 `local-ai` is a Python 3.11+ command-line tool. It turns a supported Linux host into an
 inference server and keeps it operable:
@@ -25,6 +25,28 @@ automation.
 > **Status: pre-alpha (`0.1.0.dev0`).** Nothing has been installed on a real host yet. The
 > highest status reached is **Unit tested**. Do not use it in production. Details are in
 > [PROGRESS.md](PROGRESS.md).
+
+## A sovereign AI
+
+`local-ai` is a **sovereign** AI (in French: *une IA souveraine*): the whole inference chain
+runs on hardware you own and control, under your own jurisdiction.
+
+- **Your data stays home.** Prompts, answers, conversations, documents and logs are
+  processed and stored on your servers only. No third-party AI service is called, and the
+  tool sends no telemetry.
+- **Your models.** Open-weight models are downloaded once, pinned to a commit SHA, verified
+  by SHA-256 and served locally. Inference keeps working with the Internet cut off.
+- **Your infrastructure.** Runtimes listen on loopback only; the web console, the chat and the
+  API are behind your own TLS, accounts, SSO and firewall.
+- **Your choice of outbound traffic.** The Internet is needed only for what an administrator
+  starts: package and model downloads, updates, vulnerability databases, certificates. It can
+  be limited with the firewall's egress restriction
+  ([firewall.md](docs/administration/firewall.md#6-egress-restriction-advanced-risky-off-by-default)).
+- **Free software.** The tool and every component it installs are open source; nothing locks
+  you to a vendor.
+
+Both web UIs show it: a **Sovereign AI** badge next to the logo, and the line "Sovereign AI:
+your data, models and conversations stay on your own servers." under the tagline.
 
 ## Status
 
